@@ -7,6 +7,7 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const state = { user:null, profile:null, activities:[], announcements:[], registrations:[], memberships:[], documents:[] };
 let loginEmail = "";
+let sessionLoading = false;
 
 function toast(message){const el=$("#toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),3200)}
 function escapeHtml(value=""){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -60,15 +61,18 @@ async function loadProfile(){
   const form=$("#profile-form");form.elements.full_name.value=state.profile.full_name||"";form.elements.email.value=state.user.email||"";form.elements.phone.value=state.profile.phone||"";
 }
 async function startSession(user){
+  if(sessionLoading)return;
+  sessionLoading=true;
   state.user=user;
   try{await loadProfile();setConnected(true);$("#today").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(new Date());await loadData();showPage("home")}
   catch(error){console.error(error);toast("Impossible de charger votre profil : "+error.message);await supabase.auth.signOut()}
+  finally{sessionLoading=false}
 }
 $("#login-form").addEventListener("submit",async e=>{e.preventDefault();loginEmail=$("#email").value.trim();const btn=e.submitter;btn.disabled=true;btn.textContent="Envoi…";const {error}=await supabase.auth.signInWithOtp({email:loginEmail,options:{shouldCreateUser:true}});btn.disabled=false;btn.textContent="Recevoir mon code de connexion";if(error){$("#auth-message").textContent=error.message;return}$("#login-form").classList.add("hidden");$("#otp-form").classList.remove("hidden");$("#auth-message").textContent="Un code à 8 chiffres vient d'être envoyé à "+loginEmail+"."});
 $("#otp-form").addEventListener("submit",async e=>{e.preventDefault();const token=$("#otp").value.trim();const {data,error}=await supabase.auth.verifyOtp({email:loginEmail,token,type:"email"});if(error){$("#auth-message").textContent="Code invalide ou expiré : "+error.message;return}$("#otp-form").classList.add("hidden");$("#auth-message").textContent="Connexion…";if(data.user)await startSession(data.user)});
 $("#back-email").addEventListener("click",()=>{$("#otp-form").classList.add("hidden");$("#login-form").classList.remove("hidden");$("#auth-message").textContent="Saisissez votre adresse e-mail."});
 $("#logout").addEventListener("click",async()=>{await supabase.auth.signOut();state.user=null;state.profile=null;setConnected(false);$("#login-form").classList.remove("hidden");$("#otp-form").classList.add("hidden");$("#auth-message").textContent="Vous êtes déconnecté."});
-supabase.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!state.user)startSession(session.user);if(!session){state.user=null;setConnected(false)}});
+supabase.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!state.user){setTimeout(()=>{if(!state.user)startSession(session.user)},0)}if(!session){state.user=null;state.profile=null;setConnected(false)}});
 $$(".tab").forEach(t=>t.addEventListener("click",()=>showPage(t.dataset.page)));
 document.addEventListener("click",e=>{const go=e.target.closest("[data-go]");if(go)showPage(go.dataset.go);const btn=e.target.closest(".register-btn");if(btn){$("#register-title").textContent="S'inscrire · "+btn.dataset.title;$("#register-form").elements.activity_id.value=btn.dataset.id;$("#register-dialog").showModal()}});
 $("#register-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget;const payload={activity_id:f.elements.activity_id.value,profile_id:state.user.id,participant_name:f.elements.participant_name.value.trim(),participant_count:Number(f.elements.participant_count.value),phone:f.elements.phone.value.trim()||null};const {error}=await supabase.from("registrations").insert(payload);if(error){toast("Inscription non enregistrée : "+error.message);return}$("#register-dialog").close();f.reset();toast("Votre demande d'inscription est envoyée !");await loadData()});
