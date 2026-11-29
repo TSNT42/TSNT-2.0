@@ -29,7 +29,7 @@
           </form>
           <form id="otp-form" class="hidden">
             <label for="otp">Code reçu par e-mail</label>
-            <input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required>
+            <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" minlength="8" pattern="[0-9]{8}" placeholder="12345678" required>
             <button class="button button-primary full" type="submit">Valider le code</button>
             <button id="back-email" class="button button-quiet full" type="button">Changer d'adresse e-mail</button>
           </form>
