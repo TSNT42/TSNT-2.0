@@ -21,7 +21,7 @@ async function loadData(){
   const [acts,news,regs,members,docs]=await Promise.all([
     supabase.from("activities").select("*").neq("status","annulee").gte("start_at",now).order("start_at").limit(30),
     supabase.from("announcements").select("*").eq("published",true).order("created_at",{ascending:false}).limit(20),
-    supabase.from("registrations").select("*, activities(title,start_at)").eq("profile_id",state.user.id).order("created_at",{ascending:false}).limit(50),
+    (isStaff()?supabase.from("registrations").select("*, activities(title,start_at)").order("created_at",{ascending:false}).limit(100):supabase.from("registrations").select("*, activities(title,start_at)").eq("profile_id",state.user.id).order("created_at",{ascending:false}).limit(50)),
     supabase.from("memberships").select("*").eq("profile_id",state.user.id).order("year",{ascending:false}).limit(5),
     supabase.from("documents").select("*").order("created_at",{ascending:false}).limit(50)
   ]);
