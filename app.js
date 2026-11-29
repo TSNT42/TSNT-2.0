@@ -76,7 +76,7 @@ function renderAdminMemberships(){
   $("#admin-memberships").innerHTML=rows.length?`<table><thead><tr><th>Adhérent</th><th>Année</th><th>Montant</th><th>Règlement</th><th>Statut</th><th>Action</th></tr></thead><tbody>${rows.map(m=>`<tr><td><b>${escapeHtml(m.profiles?.full_name||"Nom à compléter")}</b><small class="table-sub">${escapeHtml(m.profiles?.email||"")}</small><small class="table-sub">${escapeHtml(m.profiles?.phone||"")}</small></td><td>${m.year}</td><td>${money(m.amount)}</td><td>${escapeHtml(m.payment_method||"—")}</td><td><span class="status-pill status-${escapeHtml(m.payment_status)}">${statusLabel(m.payment_status)}</span></td><td>${m.payment_status==="en_attente"?'<button class="button button-small button-primary" data-membership-action="paye" data-id="'+m.id+'">Valider payé</button> <button class="button button-small button-outline" data-membership-action="offert" data-id="'+m.id+'">Offerte</button>':"—"}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucune demande d’adhésion reçue depuis l’application pour le moment.</p>';
 }
 function renderLegacyMembers(){
-  $("#admin-legacy-members").innerHTML=state.legacy.length?`<table><thead><tr><th>Nom</th><th>Contact</th><th>Foyer</th><th>Tarif</th><th>Règlement indiqué</th><th>À faire</th></tr></thead><tbody>${state.legacy.map(m=>`<tr><td><b>${escapeHtml(m.first_name)} ${escapeHtml(m.last_name)}</b></td><td>${escapeHtml(m.email)}<small class="table-sub">${escapeHtml(m.phone||"")}</small></td><td>${m.household_size||"—"}</td><td>${money(m.membership_amount)}</td><td>${escapeHtml(m.payment_method||"Non indiqué")}</td><td><span class="status-pill status-a_verifier">À rattacher</span></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucun dossier historique.</p>';
+  $("#admin-legacy-members").innerHTML=state.legacy.length?`<table><thead><tr><th>Nom</th><th>Contact</th><th>Foyer</th><th>Tarif</th><th>Règlement indiqué</th><th>Relance</th></tr></thead><tbody>${state.legacy.map(m=>`<tr><td><b>${escapeHtml(m.first_name)} ${escapeHtml(m.last_name)}</b></td><td>${escapeHtml(m.email)}<small class="table-sub">${escapeHtml(m.phone||"")}</small></td><td>${m.household_size||"—"}</td><td>${money(m.membership_amount)}</td><td>${escapeHtml(m.payment_method||"Non indiqué")}</td><td><button class="button button-small button-outline" data-legacy-remind="${m.id}" ${!m.email||["paye","offert"].includes(m.payment_status)?"disabled":""}>Relancer</button></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucun dossier historique.</p>';
 }
 function renderAdminActivities(){
   const activities=state.activities;
@@ -139,6 +139,12 @@ $$(".tab").forEach(t=>t.addEventListener("click",()=>showPage(t.dataset.page)));
 document.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]");if(go)showPage(go.dataset.go);
   const btn=e.target.closest(".register-btn");if(btn){$("#register-title").textContent="S'inscrire · "+btn.dataset.title;$("#register-form").elements.activity_id.value=btn.dataset.id;$("#register-dialog").showModal()}
+  const legacyRemind=e.target.closest("[data-legacy-remind]");if(legacyRemind&&isStaff()){
+    legacyRemind.disabled=true;legacyRemind.textContent="Envoi…";
+    const {data,error}=await supabase.functions.invoke("relance-adhesion",{body:{member_id:legacyRemind.dataset.legacyRemind}});
+    if(error||data?.error){toast("E-mail non envoyé : "+(data?.error||error.message));legacyRemind.disabled=false;legacyRemind.textContent="Relancer";return}
+    toast("Relance envoyée à "+data.sent_to);legacyRemind.textContent="Envoyé";
+  }
   const regAction=e.target.closest("[data-registration-action]");if(regAction&&isStaff()){
     const value=regAction.dataset.registrationAction;regAction.disabled=true;
     const {error}=await supabase.from("registrations").update({payment_status:value}).eq("id",regAction.dataset.id);
