@@ -17,7 +17,7 @@ function fmtDate(value,opts={dateStyle:"medium",timeStyle:"short"}){if(!value)re
 function money(value){return Number(value||0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})}
 function isStaff(){return ["president","tresorier","secretaire","animateur"].includes(state.profile?.role)}
 function membershipPrice(q){q=Number(q);return q<=400?5:q<=600?10:q<=800?15:q<=1000?20:q<=1200?25:30}
-function statusLabel(s){return s==="paye"?"Payée":s==="offert"?"Offerte":s==="en_attente"?"En attente":s==="a_verifier"?"À vérifier":"—"}
+function statusLabel(s){return s==="paye"?"Payé":s==="offert"?"Offerte":s==="gratuit"?"Gratuit":s==="en_attente"?"En attente":s==="a_verifier"?"À vérifier":"—"}
 function setConnected(yes){$("#auth-screen").classList.toggle("hidden",yes);$("#app-screen").classList.toggle("hidden",!yes);$("#logout").classList.toggle("hidden",!yes);$("#connection").textContent=yes?"● Connecté":"● Déconnecté";$("#connection").classList.toggle("offline",!yes)}
 function showPage(name){if(name==="admin"&&!isStaff())name="home";$$(".page").forEach(p=>p.classList.add("hidden"));$("#page-"+name)?.classList.remove("hidden");$$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.page===name))}
 function activityRegistrationStats(activityId){const rows=state.registrations.filter(r=>r.activity_id===activityId);return {registrations:rows.length,people:rows.reduce((n,r)=>n+Number(r.participant_count||0),0)}}
@@ -32,7 +32,7 @@ async function loadData(){
   if(!state.user)return;
   const now=new Date().toISOString();
   const regQuery=isStaff()
-    ?supabase.from("registrations").select("*, activities(title,start_at), profiles(full_name,email)").order("created_at",{ascending:false}).limit(300)
+    ?supabase.from("registrations").select("*, activities(title,start_at), profiles(full_name,email,phone)").order("created_at",{ascending:false}).limit(300)
     :supabase.from("registrations").select("*, activities(title,start_at)").eq("profile_id",state.user.id).order("created_at",{ascending:false}).limit(100);
   const membershipQuery=isStaff()
     ?supabase.from("memberships").select("*, profiles(full_name,email,phone)").order("created_at",{ascending:false}).limit(300)
