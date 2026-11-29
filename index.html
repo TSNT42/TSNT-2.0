@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173b32">
+  <meta name="description" content="L'application officielle de Tous Solidaires Néo-Tuileries.">
+  <title>TSNT — Espace association</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Accueil TSNT"><span class="brand-mark">T</span><span><b>TSNT</b><small>Tous Solidaires Néo-Tuileries</small></span></a>
+      <div class="top-actions"><span id="connection" class="connection">● Connexion</span><button id="logout" class="button button-quiet hidden">Déconnexion</button></div>
+    </header>
+    <main>
+      <section id="auth-screen" class="auth-wrap">
+        <div class="auth-card">
+          <div class="eyebrow">L'ASSOCIATION, ENSEMBLE</div>
+          <h1>Bienvenue chez <span>TSNT.</span></h1>
+          <p class="muted">L'espace des adhérents et des dirigeants de Tous Solidaires Néo-Tuileries.</p>
+          <form id="login-form">
+            <label for="email">Adresse e-mail</label>
+            <input id="email" type="email" autocomplete="email" placeholder="vous@exemple.fr" required>
+            <button class="button button-primary full" type="submit">Recevoir mon code de connexion</button>
+          </form>
+          <form id="otp-form" class="hidden">
+            <label for="otp">Code reçu par e-mail</label>
+            <input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required>
+            <button class="button button-primary full" type="submit">Valider le code</button>
+            <button id="back-email" class="button button-quiet full" type="button">Changer d'adresse e-mail</button>
+          </form>
+          <p id="auth-message" class="notice" role="status">Un code à usage unique vous sera envoyé par e-mail.</p>
+          <p class="tiny muted">Accès sécurisé par e-mail. Aucun mot de passe à retenir.</p>
+        </div>
+        <div class="auth-aside"><div class="sun-icon">✳</div><h2>Créer du lien.<br>Faire vivre le quartier.</h2><p>Activités, inscriptions, informations et documents de l'association réunis au même endroit.</p></div>
+      </section>
+
+      <section id="app-screen" class="hidden">
+        <div class="welcome-row">
+          <div><div class="eyebrow">ESPACE ASSOCIATION</div><h1>Bonjour <span id="user-name">!</span></h1><p class="muted" id="user-role">Votre espace TSNT</p></div>
+          <div class="date-pill" id="today"></div>
+        </div>
+        <nav class="tabs" aria-label="Navigation principale">
+          <button class="tab active" data-page="home">Accueil</button>
+          <button class="tab" data-page="activities">Activités</button>
+          <button class="tab" data-page="news">Actualités</button>
+          <button class="tab" data-page="documents">Documents</button>
+          <button class="tab staff-only hidden" data-page="admin">Dirigeants</button>
+          <button class="tab" data-page="profile">Mon profil</button>
+        </nav>
+        <div id="page-home" class="page">
+          <div class="section-heading"><div><div class="eyebrow">EN UN COUP D'ŒIL</div><h2>Votre tableau de bord</h2></div><button class="button button-outline" id="refresh">Actualiser ↻</button></div>
+          <div class="stats-grid">
+            <article class="stat-card"><span class="stat-icon">◷</span><span class="stat-label">Activités à venir</span><strong id="stat-activities">—</strong><small>À découvrir et rejoindre</small></article>
+            <article class="stat-card"><span class="stat-icon">✓</span><span class="stat-label">Mes inscriptions</span><strong id="stat-registrations">—</strong><small>Vos participations</small></article>
+            <article class="stat-card"><span class="stat-icon">♥</span><span class="stat-label">Adhésion</span><strong id="stat-membership">—</strong><small id="stat-membership-note">Année en cours</small></article>
+          </div>
+          <div class="content-grid">
+            <section class="panel"><div class="panel-head"><h3>Prochaines activités</h3><button class="text-button" data-go="activities">Tout voir →</button></div><div id="home-activities" class="stack"><p class="muted">Chargement…</p></div></section>
+            <section class="panel"><div class="panel-head"><h3>Les dernières nouvelles</h3><button class="text-button" data-go="news">Tout voir →</button></div><div id="home-news" class="stack"><p class="muted">Chargement…</p></div></section>
+          </div>
+        </div>
+        <div id="page-activities" class="page hidden">
+          <div class="section-heading"><div><div class="eyebrow">SE RETROUVER</div><h2>Les activités</h2><p class="muted">Découvrez les rendez-vous et inscrivez votre famille.</p></div></div>
+          <div id="activities-list" class="cards-grid"></div>
+        </div>
+        <div id="page-news" class="page hidden">
+          <div class="section-heading"><div><div class="eyebrow">LA VIE DE L'ASSOCIATION</div><h2>Actualités</h2></div></div>
+          <div id="news-list" class="stack"></div>
+        </div>
+        <div id="page-documents" class="page hidden">
+          <div class="section-heading"><div><div class="eyebrow">RESSOURCES</div><h2>Documents utiles</h2><p class="muted">Les documents partagés par l'association.</p></div></div>
+          <div id="documents-list" class="stack"></div>
+        </div>
+        <div id="page-admin" class="page hidden">
+          <div class="section-heading"><div><div class="eyebrow">ESPACE RESTREINT</div><h2>Gestion dirigeants</h2><p class="muted">Les outils de gestion de l'association.</p></div></div>
+          <div class="admin-grid">
+            <section class="panel"><h3>Créer une activité</h3><form id="activity-form" class="form-grid">
+              <label>Titre<input name="title" required maxlength="100"></label>
+              <label>Lieu<input name="location" maxlength="160"></label>
+              <label>Date et heure de début<input name="start_at" type="datetime-local" required></label>
+              <label>Date et heure de fin<input name="end_at" type="datetime-local"></label>
+              <label>Places disponibles<input name="capacity" type="number" min="1"></label>
+              <label>Participation (€)<input name="price" type="number" min="0" step="0.01" value="0"></label>
+              <label class="span-2">Description<textarea name="description" rows="3"></textarea></label>
+              <button class="button button-primary span-2" type="submit">Publier l'activité</button>
+            </form></section>
+            <section class="panel"><h3>Publier une actualité</h3><form id="news-form" class="form-grid">
+              <label class="span-2">Titre<input name="title" required maxlength="120"></label>
+              <label class="span-2">Message<textarea name="content" rows="5" required></textarea></label>
+              <button class="button button-primary span-2" type="submit">Publier l'actualité</button>
+            </form></section>
+          </div>
+          <section class="panel admin-lists"><h3>Suivi des inscriptions</h3><div id="admin-registrations" class="table-wrap">Chargement…</div></section>
+          <p class="tiny muted">Les opérations sensibles restent contrôlées par les règles de sécurité de la base Supabase.</p>
+        </div>
+        <div id="page-profile" class="page hidden">
+          <div class="section-heading"><div><div class="eyebrow">VOTRE COMPTE</div><h2>Mon profil</h2></div></div>
+          <section class="panel profile-panel"><form id="profile-form" class="form-grid">
+            <label>Nom et prénom<input name="full_name" required></label>
+            <label>Adresse e-mail<input name="email" type="email" disabled></label>
+            <label>Téléphone<input name="phone" type="tel"></label>
+            <div class="span-2"><button class="button button-primary" type="submit">Enregistrer mon profil</button></div>
+          </form><p id="profile-message" class="notice"></p></section>
+        </div>
+        <footer class="footer">Tous Solidaires Néo-Tuileries · TSNT <span>Ensemble, faisons vivre le quartier.</span></footer>
+      </section>
+    </main>
+    <div id="toast" class="toast" role="status"></div>
+    <dialog id="register-dialog" class="dialog"><form id="register-form" method="dialog">
+      <div class="dialog-head"><div><div class="eyebrow">PARTICIPATION</div><h2 id="register-title">S'inscrire</h2></div><button class="icon-button" value="cancel" aria-label="Fermer">×</button></div>
+      <input type="hidden" name="activity_id">
+      <label>Nom du participant ou de la famille<input name="participant_name" required placeholder="Nom et prénom"></label>
+      <label>Nombre de participants<input name="participant_count" type="number" min="1" value="1" required></label>
+      <label>Téléphone (facultatif)<input name="phone" type="tel"></label>
+      <button class="button button-primary full" type="submit">Confirmer l'inscription</button>
+    </form></dialog>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
