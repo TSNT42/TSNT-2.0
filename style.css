@@ -31,3 +31,5 @@
 @media(max-width:760px){.admin-summary{grid-template-columns:1fr 1fr}.membership-price{grid-column:span 1;align-items:flex-start;gap:8px;flex-direction:column}.activity-detail summary{align-items:flex-start}.activity-total>b{font-size:18px}}
 
 select{width:100%;border:1px solid #dce4dd;background:#fff;border-radius:10px;padding:12px 13px;color:#1c2b26;outline:none;min-width:0}select:focus{border-color:#5b927b;box-shadow:0 0 0 3px #5b927b20}
+
+.admin-row-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.admin-row-actions .button{padding:5px 7px;font-size:10px}.register-btn:disabled{opacity:.55;cursor:not-allowed}
