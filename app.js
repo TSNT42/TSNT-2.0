@@ -73,7 +73,7 @@ function renderAdminMemberships(){
   const pending=current.filter(m=>m.payment_status==="en_attente").length;
   const total=current.reduce((n,m)=>n+Number(m.amount||0),0);
   $("#admin-membership-summary").innerHTML=`<div class="admin-stat"><strong>${current.length}</strong><span>Demandes ${year}</span></div><div class="admin-stat"><strong>${paid}</strong><span>Payées</span></div><div class="admin-stat"><strong>${pending}</strong><span>En attente</span></div><div class="admin-stat"><strong>${money(total)}</strong><span>Montant demandé</span></div>`;
-  $("#admin-memberships").innerHTML=rows.length?`<table><thead><tr><th>Adhérent</th><th>Année</th><th>Montant</th><th>Règlement</th><th>Statut</th><th>Action</th></tr></thead><tbody>${rows.map(m=>`<tr><td><b>${escapeHtml(m.profiles?.full_name||"Nom à compléter")}</b><small class="table-sub">${escapeHtml(m.profiles?.email||"")}</small><small class="table-sub">${escapeHtml(m.profiles?.phone||"")}</small></td><td>${m.year}</td><td>${money(m.amount)}</td><td>${escapeHtml(m.payment_method||"—")}</td><td><span class="status-pill status-${escapeHtml(m.payment_status)}">${statusLabel(m.payment_status)}</span></td><td>${m.payment_status==="en_attente"?'<button class="button button-small button-primary" data-membership-action="paye" data-id="'+m.id+'">Valider payé</button> <button class="button button-small button-outline" data-membership-action="offert" data-id="'+m.id+'">Offerte</button>':"—"}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucune demande d’adhésion reçue depuis l’application pour le moment.</p>';
+  $("#admin-memberships").innerHTML=rows.length?`<table><thead><tr><th>Adhérent</th><th>Année</th><th>Montant</th><th>Règlement fait</th><th>Date du paiement</th><th>Moyen de règlement</th><th>Action</th></tr></thead><tbody>${rows.map(m=>`<tr data-membership-row="${m.id}"><td><b>${escapeHtml(m.profiles?.full_name||"Nom à compléter")}</b><small class="table-sub">${escapeHtml(m.profiles?.email||"")}</small><small class="table-sub">${escapeHtml(m.profiles?.phone||"")}</small></td><td>${m.year}</td><td>${money(m.amount)}</td><td><label class="payment-check"><input type="checkbox" data-payment-done ${m.payment_status==="paye"?"checked":""}> Oui</label><small class="table-sub status-pill status-${escapeHtml(m.payment_status)}">${statusLabel(m.payment_status)}</small></td><td><input type="date" data-payment-date value="${m.paid_at?new Date(m.paid_at).toISOString().slice(0,10):""}" aria-label="Date du paiement"></td><td><input type="text" data-payment-method value="${escapeHtml(m.payment_method||"")}" placeholder="Ex. Virement, espèces…" aria-label="Moyen de règlement"></td><td><button class="button button-small button-primary" data-membership-save="${m.id}">Enregistrer</button>${m.payment_status==="en_attente"?' <button class="button button-small button-outline" data-membership-action="offert" data-id="'+m.id+'">Offerte</button>':""}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucune demande d’adhésion reçue depuis l’application pour le moment.</p>';
 }
 function renderLegacyMembers(){
   $("#admin-legacy-members").innerHTML=state.legacy.length?`<table><thead><tr><th>Nom</th><th>Contact</th><th>Foyer</th><th>Tarif</th><th>Règlement indiqué</th><th>Relance</th></tr></thead><tbody>${state.legacy.map(m=>`<tr><td><b>${escapeHtml(m.first_name)} ${escapeHtml(m.last_name)}</b></td><td>${escapeHtml(m.email)}<small class="table-sub">${escapeHtml(m.phone||"")}</small></td><td>${m.household_size||"—"}</td><td>${money(m.membership_amount)}</td><td>${escapeHtml(m.payment_method||"Non indiqué")}</td><td><button class="button button-small button-outline" data-legacy-remind="${m.id}" ${!m.email||["paye","offert"].includes(m.payment_status)?"disabled":""}>Relancer</button></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucun dossier historique.</p>';
@@ -156,6 +156,18 @@ document.addEventListener("click",async e=>{
     const {error}=await supabase.from("registrations").update({presence_status:value}).eq("id",presenceAction.dataset.id);
     if(error){toast("Mise à jour impossible : "+error.message);presenceAction.disabled=false;return}
     toast(value==="present"?"Présence enregistrée.":"Absence enregistrée.");await loadData();
+  }
+  const saveMembership=e.target.closest("[data-membership-save]");if(saveMembership&&isStaff()){
+    const row=saveMembership.closest("[data-membership-row]");
+    const paid=row.querySelector("[data-payment-done]").checked;
+    const date=row.querySelector("[data-payment-date]").value;
+    const method=row.querySelector("[data-payment-method]").value.trim();
+    if(paid&&(!date||!method)){toast("Indique la date et le moyen de règlement avant de cocher « Règlement fait ».");return}
+    saveMembership.disabled=true;saveMembership.textContent="Enregistrement…";
+    const patch={payment_status:paid?"paye":"en_attente",paid_at:paid?new Date(date+"T12:00:00").toISOString():null,payment_method:method||null};
+    const {error}=await supabase.from("memberships").update(patch).eq("id",saveMembership.dataset.membershipSave);
+    if(error){toast("Enregistrement impossible : "+error.message);saveMembership.disabled=false;saveMembership.textContent="Enregistrer";return}
+    toast(paid?"Règlement enregistré.":"Règlement remis en attente.");await loadData();
   }
   const payment=e.target.closest("[data-membership-action]");if(payment&&isStaff()){
     const status=payment.dataset.membershipAction;payment.disabled=true;
