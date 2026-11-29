@@ -23,7 +23,9 @@ function showPage(name){if(name==="admin"&&!isStaff())name="home";$$(".page").fo
 function activityRegistrationStats(activityId){const rows=state.registrations.filter(r=>r.activity_id===activityId);return {registrations:rows.length,people:rows.reduce((n,r)=>n+Number(r.participant_count||0),0)}}
 function activityCard(a){
   const stats=activityRegistrationStats(a.id);
-  return `<article class="activity-card"><span class="activity-date">${escapeHtml(fmtDate(a.start_at))}</span><h3>${escapeHtml(a.title)}</h3><p>${escapeHtml(a.description||"Retrouvez-nous pour ce moment convivial.")}</p><div class="activity-meta"><span>⌖ ${escapeHtml(a.location||"Lieu à confirmer")}</span><span>€ ${Number(a.price||0).toLocaleString("fr-FR",{minimumFractionDigits:0,maximumFractionDigits:2})}</span>${a.capacity?'<span>♧ '+a.capacity+' places</span>':""}</div>${isStaff()?'<div class="activity-admin-count">'+stats.registrations+' inscription(s) · '+stats.people+' participant(s)</div>':""}<button class="button button-primary register-btn" data-id="${a.id}" data-title="${escapeHtml(a.title)}">M'inscrire</button></article>`
+  const full=Boolean(a.capacity&&stats.people>=a.capacity);
+  const seats=a.capacity?Math.max(0,a.capacity-stats.people):null;
+  return `<article class="activity-card"><span class="activity-date">${escapeHtml(fmtDate(a.start_at))}</span><h3>${escapeHtml(a.title)}</h3><p>${escapeHtml(a.description||"Retrouvez-nous pour ce moment convivial.")}</p><div class="activity-meta"><span>⌖ ${escapeHtml(a.location||"Lieu à confirmer")}</span><span>€ ${Number(a.price||0).toLocaleString("fr-FR",{minimumFractionDigits:0,maximumFractionDigits:2})}</span>${a.capacity?'<span>♧ '+a.capacity+' places</span>':""}</div><div class="activity-admin-count">${stats.registrations} inscription(s) · ${stats.people} participant(s)${seats!==null?' · '+seats+' place(s) restante(s)':''}</div><button class="button button-primary register-btn" data-id="${a.id}" data-title="${escapeHtml(a.title)}" ${full?'disabled':''}>${full?'Activité complète':"M'inscrire"}</button></article>`
 }
 function announcementItem(a){return `<article class="list-item"><b>${escapeHtml(a.title)}</b><small>${escapeHtml(fmtDate(a.created_at,{dateStyle:"medium"}))}</small><p class="muted" style="font-size:13px;margin:8px 0 0;white-space:pre-wrap">${escapeHtml(a.content)}</p></article>`}
 async function loadData(){
@@ -81,7 +83,8 @@ function renderAdminActivities(){
   $("#admin-activities").innerHTML=activities.length?activities.map(a=>{
     const rows=state.registrations.filter(r=>r.activity_id===a.id);
     const people=rows.reduce((n,r)=>n+Number(r.participant_count||0),0);
-    return `<details class="activity-detail"><summary><span><b>${escapeHtml(a.title)}</b><small>${escapeHtml(fmtDate(a.start_at))} · ${escapeHtml(a.location||"Lieu à confirmer")}</small></span><span class="activity-total"><b>${people}</b> participant(s)<small>${rows.length} inscription(s)</small></span></summary><div class="table-wrap activity-detail-table">${rows.length?`<table><thead><tr><th>Inscrit</th><th>Participants</th><th>Téléphone</th><th>Paiement</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${escapeHtml(r.participant_name)}</b><small class="table-sub">${escapeHtml(r.profiles?.email||"")}</small></td><td>${r.participant_count}</td><td>${escapeHtml(r.phone||r.profiles?.phone||"—")}</td><td>${escapeHtml(statusLabel(r.payment_status))}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">Personne ne s’est encore inscrit à cette activité.</p>'}</div></details>`;
+    const capacity=a.capacity?Math.max(0,a.capacity-people):null;
+    return `<details class="activity-detail"><summary><span><b>${escapeHtml(a.title)}</b><small>${escapeHtml(fmtDate(a.start_at))} · ${escapeHtml(a.location||"Lieu à confirmer")}</small></span><span class="activity-total"><b>${rows.length}</b> inscription(s)<small>${people} participant(s)${capacity!==null?' · '+capacity+' place(s) libre(s)':''}</small></span></summary><div class="table-wrap activity-detail-table">${rows.length?`<table><thead><tr><th>Inscrit</th><th>Participants</th><th>Téléphone</th><th>Paiement</th><th>Présence</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${escapeHtml(r.participant_name)}</b><small class="table-sub">${escapeHtml(r.profiles?.email||"")}</small></td><td>${r.participant_count}</td><td>${escapeHtml(r.phone||r.profiles?.phone||"—")}</td><td><span class="status-pill">${escapeHtml(statusLabel(r.payment_status))}</span><div class="admin-row-actions"><button class="button button-small button-outline" data-registration-action="paye" data-id="${r.id}">Payé</button><button class="button button-small button-outline" data-registration-action="gratuit" data-id="${r.id}">Gratuit</button></div></td><td><span class="status-pill">${r.presence_status==="present"?"Présent":r.presence_status==="absent"?"Absent":"À pointer"}</span><div class="admin-row-actions"><button class="button button-small button-outline" data-presence-action="present" data-id="${r.id}">Présent</button><button class="button button-small button-outline" data-presence-action="absent" data-id="${r.id}">Absent</button></div></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Personne ne s’est encore inscrit à cette activité.</p>'}</div></details>`;
   }).join(""):'<p class="muted">Aucune activité à venir.</p>';
 }
 function renderData(){
@@ -136,6 +139,18 @@ $$(".tab").forEach(t=>t.addEventListener("click",()=>showPage(t.dataset.page)));
 document.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]");if(go)showPage(go.dataset.go);
   const btn=e.target.closest(".register-btn");if(btn){$("#register-title").textContent="S'inscrire · "+btn.dataset.title;$("#register-form").elements.activity_id.value=btn.dataset.id;$("#register-dialog").showModal()}
+  const regAction=e.target.closest("[data-registration-action]");if(regAction&&isStaff()){
+    const value=regAction.dataset.registrationAction;regAction.disabled=true;
+    const {error}=await supabase.from("registrations").update({payment_status:value}).eq("id",regAction.dataset.id);
+    if(error){toast("Mise à jour impossible : "+error.message);regAction.disabled=false;return}
+    toast(value==="paye"?"Paiement de l'inscription validé.":"Inscription marquée gratuite.");await loadData();
+  }
+  const presenceAction=e.target.closest("[data-presence-action]");if(presenceAction&&isStaff()){
+    const value=presenceAction.dataset.presenceAction;presenceAction.disabled=true;
+    const {error}=await supabase.from("registrations").update({presence_status:value}).eq("id",presenceAction.dataset.id);
+    if(error){toast("Mise à jour impossible : "+error.message);presenceAction.disabled=false;return}
+    toast(value==="present"?"Présence enregistrée.":"Absence enregistrée.");await loadData();
+  }
   const payment=e.target.closest("[data-membership-action]");if(payment&&isStaff()){
     const status=payment.dataset.membershipAction;payment.disabled=true;
     const patch={payment_status:status,paid_at:status==="paye"?new Date().toISOString():null};
