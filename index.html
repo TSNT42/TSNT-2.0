@@ -47,6 +47,7 @@
         <nav class="tabs" aria-label="Navigation principale">
           <button class="tab active" data-page="home">Accueil</button>
           <button class="tab" data-page="activities">Activités</button>
+          <button class="tab" data-page="membership">Adhésion</button>
           <button class="tab" data-page="news">Actualités</button>
           <button class="tab" data-page="documents">Documents</button>
           <button class="tab staff-only hidden" data-page="admin">Dirigeants</button>
@@ -67,6 +68,25 @@
         <div id="page-activities" class="page hidden">
           <div class="section-heading"><div><div class="eyebrow">SE RETROUVER</div><h2>Les activités</h2><p class="muted">Découvrez les rendez-vous et inscrivez votre famille.</p></div></div>
           <div id="activities-list" class="cards-grid"></div>
+        </div>
+        <div id="page-membership" class="page hidden">
+          <div class="section-heading"><div><div class="eyebrow">REJOINDRE L'ASSOCIATION</div><h2>Mon adhésion</h2><p class="muted">Votre demande et son suivi, au même endroit.</p></div></div>
+          <section class="panel" id="membership-status-panel"><div id="membership-status">Chargement de votre adhésion…</div></section>
+          <section class="panel membership-form-panel" id="membership-form-panel">
+            <h3>Faire une demande d'adhésion</h3>
+            <p class="muted">Indiquez les informations de votre foyer. Le tarif est calculé automatiquement selon votre quotient familial.</p>
+            <form id="membership-form" class="form-grid">
+              <label>Nom et prénom<input name="full_name" required maxlength="120" autocomplete="name"></label>
+              <label>Téléphone<input name="phone" type="tel" required autocomplete="tel"></label>
+              <label>Nombre de personnes dans le foyer<input name="household_size" type="number" min="1" max="30" value="1" required></label>
+              <label>Quotient familial (€)<input name="family_quotient" type="number" min="0" max="100000" required></label>
+              <label>Mode de règlement prévu<select name="payment_method" required><option value="">Choisir…</option><option>Virement</option><option>Espèces</option><option>Chèque</option><option>Autre</option></select></label>
+              <label>Autorisation photo / vidéo<select name="photo_consent" required><option value="">Choisir…</option><option value="true">Oui</option><option value="false">Non</option></select></label>
+              <div class="membership-price span-2">Montant de l'adhésion : <strong id="membership-price">—</strong></div>
+              <button class="button button-primary span-2" type="submit">Envoyer ma demande d'adhésion</button>
+            </form>
+            <p class="tiny muted">Votre demande apparaîtra dans l'espace dirigeants. Elle ne sera considérée comme réglée qu'après validation du paiement.</p>
+          </section>
         </div>
         <div id="page-news" class="page hidden">
           <div class="section-heading"><div><div class="eyebrow">LA VIE DE L'ASSOCIATION</div><h2>Actualités</h2></div></div>
@@ -95,7 +115,9 @@
               <button class="button button-primary span-2" type="submit">Publier l'actualité</button>
             </form></section>
           </div>
-          <section class="panel admin-lists"><h3>Suivi des inscriptions</h3><div id="admin-registrations" class="table-wrap">Chargement…</div></section>
+          <section class="panel admin-lists"><div class="panel-head"><div><h3>Suivi des adhésions</h3><p class="muted">Les demandes envoyées depuis l'application apparaissent ici automatiquement.</p></div></div><div id="admin-membership-summary" class="admin-summary"></div><div id="admin-memberships" class="table-wrap">Chargement…</div></section>
+          <section class="panel admin-lists"><h3>Adhérents importés de l'ancien fichier</h3><p class="muted">Ces dossiers historiques sont conservés à part en attendant que les personnes se connectent à leur compte TSNT 2.0.</p><div id="admin-legacy-members" class="table-wrap">Chargement…</div></section>
+          <section class="panel admin-lists"><h3>Suivi des activités et des participants</h3><p class="muted">Ouvrez une activité pour voir chaque inscription et le nombre total de personnes.</p><div id="admin-activities" class="stack">Chargement…</div></section>
           <p class="tiny muted">Les opérations sensibles restent contrôlées par les règles de sécurité de la base Supabase.</p>
         </div>
         <div id="page-profile" class="page hidden">
