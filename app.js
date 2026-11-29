@@ -48,7 +48,7 @@ async function loadData(){
 }
 function renderMembershipPage(){
   const currentYear=new Date().getFullYear();
-  const current=state.memberships.find(m=>m.year===currentYear);
+  const current=state.memberships.find(m=>m.year===currentYear&&m.profile_id===state.user.id);
   const status=$("#membership-status");
   const formPanel=$("#membership-form-panel");
   if(current){
@@ -88,7 +88,7 @@ function renderData(){
   const upcoming=state.activities.filter(a=>a.status==="ouverte");
   $("#stat-activities").textContent=upcoming.length;
   $("#stat-registrations").textContent=state.registrations.length;
-  const current=state.memberships.find(m=>m.year===new Date().getFullYear());
+  const current=state.memberships.find(m=>m.year===new Date().getFullYear()&&m.profile_id===state.user.id);
   $("#stat-membership").textContent=current?(current.payment_status==="paye"?"À jour":current.payment_status==="offert"?"Offerte":"En attente"):"À faire";
   $("#stat-membership-note").textContent="Adhésion "+new Date().getFullYear();
   $("#home-activities").innerHTML=state.activities.slice(0,3).map(a=>`<div class="list-item"><b>${escapeHtml(a.title)}</b><small>${escapeHtml(fmtDate(a.start_at))} · ${escapeHtml(a.location||"Lieu à confirmer")}</small></div>`).join("")||'<p class="muted">Aucune activité programmée pour le moment.</p>';
