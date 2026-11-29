@@ -5,48 +5,99 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xLCKTso6eMPaMRrHlnAoRQ_29t_3CyG
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const state = { user:null, profile:null, activities:[], announcements:[], registrations:[], memberships:[], documents:[] };
+const state = { user:null, profile:null, activities:[], announcements:[], registrations:[], memberships:[], legacy:[], documents:[] };
 let loginEmail = "";
 let sessionLoading = false;
+let realtimeChannel = null;
+let reloadQueued = false;
 
 function toast(message){const el=$("#toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),3200)}
 function escapeHtml(value=""){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmtDate(value,opts={dateStyle:"medium",timeStyle:"short"}){if(!value)return "Date à préciser";return new Intl.DateTimeFormat("fr-FR",opts).format(new Date(value))}
+function money(value){return Number(value||0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})}
 function isStaff(){return ["president","tresorier","secretaire","animateur"].includes(state.profile?.role)}
+function membershipPrice(q){q=Number(q);return q<=400?5:q<=600?10:q<=800?15:q<=1000?20:q<=1200?25:30}
+function statusLabel(s){return s==="paye"?"Payée":s==="offert"?"Offerte":s==="en_attente"?"En attente":s==="a_verifier"?"À vérifier":"—"}
 function setConnected(yes){$("#auth-screen").classList.toggle("hidden",yes);$("#app-screen").classList.toggle("hidden",!yes);$("#logout").classList.toggle("hidden",!yes);$("#connection").textContent=yes?"● Connecté":"● Déconnecté";$("#connection").classList.toggle("offline",!yes)}
-function showPage(name){$$(".page").forEach(p=>p.classList.add("hidden"));$("#page-"+name)?.classList.remove("hidden");$$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.page===name))}
-function activityCard(a){const date=fmtDate(a.start_at);return `<article class="activity-card"><span class="activity-date">${escapeHtml(date)}</span><h3>${escapeHtml(a.title)}</h3><p>${escapeHtml(a.description||"Retrouvez-nous pour ce moment convivial.")}</p><div class="activity-meta"><span>⌖ ${escapeHtml(a.location||"Lieu à confirmer")}</span><span>€ ${Number(a.price||0).toLocaleString("fr-FR",{minimumFractionDigits:0,maximumFractionDigits:2})}</span>${a.capacity?'<span>♧ '+a.capacity+' places</span>':""}</div><button class="button button-primary register-btn" data-id="${a.id}" data-title="${escapeHtml(a.title)}">M'inscrire</button></article>`}
+function showPage(name){if(name==="admin"&&!isStaff())name="home";$$(".page").forEach(p=>p.classList.add("hidden"));$("#page-"+name)?.classList.remove("hidden");$$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.page===name))}
+function activityRegistrationStats(activityId){const rows=state.registrations.filter(r=>r.activity_id===activityId);return {registrations:rows.length,people:rows.reduce((n,r)=>n+Number(r.participant_count||0),0)}}
+function activityCard(a){
+  const stats=activityRegistrationStats(a.id);
+  return `<article class="activity-card"><span class="activity-date">${escapeHtml(fmtDate(a.start_at))}</span><h3>${escapeHtml(a.title)}</h3><p>${escapeHtml(a.description||"Retrouvez-nous pour ce moment convivial.")}</p><div class="activity-meta"><span>⌖ ${escapeHtml(a.location||"Lieu à confirmer")}</span><span>€ ${Number(a.price||0).toLocaleString("fr-FR",{minimumFractionDigits:0,maximumFractionDigits:2})}</span>${a.capacity?'<span>♧ '+a.capacity+' places</span>':""}</div>${isStaff()?'<div class="activity-admin-count">'+stats.registrations+' inscription(s) · '+stats.people+' participant(s)</div>':""}<button class="button button-primary register-btn" data-id="${a.id}" data-title="${escapeHtml(a.title)}">M'inscrire</button></article>`
+}
 function announcementItem(a){return `<article class="list-item"><b>${escapeHtml(a.title)}</b><small>${escapeHtml(fmtDate(a.created_at,{dateStyle:"medium"}))}</small><p class="muted" style="font-size:13px;margin:8px 0 0;white-space:pre-wrap">${escapeHtml(a.content)}</p></article>`}
 async function loadData(){
+  if(!state.user)return;
   const now=new Date().toISOString();
-  const [acts,news,regs,members,docs]=await Promise.all([
-    supabase.from("activities").select("*").neq("status","annulee").gte("start_at",now).order("start_at").limit(30),
-    supabase.from("announcements").select("*").eq("published",true).order("created_at",{ascending:false}).limit(20),
-    (isStaff()?supabase.from("registrations").select("*, activities(title,start_at)").order("created_at",{ascending:false}).limit(100):supabase.from("registrations").select("*, activities(title,start_at)").eq("profile_id",state.user.id).order("created_at",{ascending:false}).limit(50)),
-    supabase.from("memberships").select("*").eq("profile_id",state.user.id).order("year",{ascending:false}).limit(5),
-    supabase.from("documents").select("*").order("created_at",{ascending:false}).limit(50)
+  const regQuery=isStaff()
+    ?supabase.from("registrations").select("*, activities(title,start_at), profiles(full_name,email)").order("created_at",{ascending:false}).limit(300)
+    :supabase.from("registrations").select("*, activities(title,start_at)").eq("profile_id",state.user.id).order("created_at",{ascending:false}).limit(100);
+  const membershipQuery=isStaff()
+    ?supabase.from("memberships").select("*, profiles(full_name,email,phone)").order("created_at",{ascending:false}).limit(300)
+    :supabase.from("memberships").select("*").eq("profile_id",state.user.id).order("year",{ascending:false}).limit(10);
+  const [acts,news,regs,members,docs,legacy]=await Promise.all([
+    supabase.from("activities").select("*").neq("status","annulee").gte("start_at",now).order("start_at").limit(50),
+    supabase.from("announcements").select("*").eq("published",true).order("created_at",{ascending:false}).limit(30),
+    regQuery,membershipQuery,
+    supabase.from("documents").select("*").order("created_at",{ascending:false}).limit(50),
+    isStaff()?supabase.from("legacy_member_import").select("id,last_name,first_name,email,phone,household_size,family_quotient,membership_year,membership_amount,payment_method,payment_status,duplicate_count,source_last_submitted_at").order("last_name").limit(500):Promise.resolve({data:[],error:null})
   ]);
-  if(acts.error)console.warn("activities",acts.error);if(news.error)console.warn("announcements",news.error);
-  state.activities=acts.data||[];state.announcements=news.data||[];state.registrations=regs.data||[];state.memberships=members.data||[];state.documents=docs.data||[];
+  for(const [name,result] of [["activités",acts],["actualités",news],["inscriptions",regs],["adhésions",members],["documents",docs],["import historique",legacy]])if(result.error)console.warn("Chargement "+name,result.error);
+  state.activities=acts.data||[];state.announcements=news.data||[];state.registrations=regs.data||[];state.memberships=members.data||[];state.documents=docs.data||[];state.legacy=legacy.data||[];
   renderData();
+}
+function renderMembershipPage(){
+  const currentYear=new Date().getFullYear();
+  const current=state.memberships.find(m=>m.year===currentYear);
+  const status=$("#membership-status");
+  const formPanel=$("#membership-form-panel");
+  if(current){
+    status.innerHTML=`<div class="membership-current"><span class="eyebrow">ADHÉSION ${currentYear}</span><h3>${statusLabel(current.payment_status)}</h3><p>Montant : <b>${money(current.amount)}</b></p><p class="muted">${current.payment_status==="paye"?"Votre adhésion est validée.":current.payment_status==="offert"?"Votre adhésion a été offerte.":"Votre demande est enregistrée. Les dirigeants confirmeront le règlement."}</p></div>`;
+    formPanel.classList.add("hidden");
+  }else{
+    status.innerHTML='<h3>Aucune adhésion enregistrée pour cette année</h3><p class="muted">Remplissez le formulaire ci-dessous pour envoyer votre demande aux dirigeants.</p>';
+    formPanel.classList.remove("hidden");
+    const f=$("#membership-form");
+    if(!f.elements.full_name.value)f.elements.full_name.value=state.profile?.full_name||"";
+    if(!f.elements.phone.value)f.elements.phone.value=state.profile?.phone||"";
+    updateMembershipPrice();
+  }
+}
+function renderAdminMemberships(){
+  const rows=state.memberships;
+  const year=new Date().getFullYear();
+  const current=rows.filter(m=>m.year===year);
+  const paid=current.filter(m=>m.payment_status==="paye").length;
+  const pending=current.filter(m=>m.payment_status==="en_attente").length;
+  const total=current.reduce((n,m)=>n+Number(m.amount||0),0);
+  $("#admin-membership-summary").innerHTML=`<div class="admin-stat"><strong>${current.length}</strong><span>Demandes ${year}</span></div><div class="admin-stat"><strong>${paid}</strong><span>Payées</span></div><div class="admin-stat"><strong>${pending}</strong><span>En attente</span></div><div class="admin-stat"><strong>${money(total)}</strong><span>Montant demandé</span></div>`;
+  $("#admin-memberships").innerHTML=rows.length?`<table><thead><tr><th>Adhérent</th><th>Année</th><th>Montant</th><th>Règlement</th><th>Statut</th><th>Action</th></tr></thead><tbody>${rows.map(m=>`<tr><td><b>${escapeHtml(m.profiles?.full_name||"Nom à compléter")}</b><small class="table-sub">${escapeHtml(m.profiles?.email||"")}</small><small class="table-sub">${escapeHtml(m.profiles?.phone||"")}</small></td><td>${m.year}</td><td>${money(m.amount)}</td><td>${escapeHtml(m.payment_method||"—")}</td><td><span class="status-pill status-${escapeHtml(m.payment_status)}">${statusLabel(m.payment_status)}</span></td><td>${m.payment_status==="en_attente"?'<button class="button button-small button-primary" data-membership-action="paye" data-id="'+m.id+'">Valider payé</button> <button class="button button-small button-outline" data-membership-action="offert" data-id="'+m.id+'">Offerte</button>':"—"}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucune demande d’adhésion reçue depuis l’application pour le moment.</p>';
+}
+function renderLegacyMembers(){
+  $("#admin-legacy-members").innerHTML=state.legacy.length?`<table><thead><tr><th>Nom</th><th>Contact</th><th>Foyer</th><th>Tarif</th><th>Règlement indiqué</th><th>À faire</th></tr></thead><tbody>${state.legacy.map(m=>`<tr><td><b>${escapeHtml(m.first_name)} ${escapeHtml(m.last_name)}</b></td><td>${escapeHtml(m.email)}<small class="table-sub">${escapeHtml(m.phone||"")}</small></td><td>${m.household_size||"—"}</td><td>${money(m.membership_amount)}</td><td>${escapeHtml(m.payment_method||"Non indiqué")}</td><td><span class="status-pill status-a_verifier">À rattacher</span></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucun dossier historique.</p>';
+}
+function renderAdminActivities(){
+  const activities=state.activities;
+  $("#admin-activities").innerHTML=activities.length?activities.map(a=>{
+    const rows=state.registrations.filter(r=>r.activity_id===a.id);
+    const people=rows.reduce((n,r)=>n+Number(r.participant_count||0),0);
+    return `<details class="activity-detail"><summary><span><b>${escapeHtml(a.title)}</b><small>${escapeHtml(fmtDate(a.start_at))} · ${escapeHtml(a.location||"Lieu à confirmer")}</small></span><span class="activity-total"><b>${people}</b> participant(s)<small>${rows.length} inscription(s)</small></span></summary><div class="table-wrap activity-detail-table">${rows.length?`<table><thead><tr><th>Inscrit</th><th>Participants</th><th>Téléphone</th><th>Paiement</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${escapeHtml(r.participant_name)}</b><small class="table-sub">${escapeHtml(r.profiles?.email||"")}</small></td><td>${r.participant_count}</td><td>${escapeHtml(r.phone||r.profiles?.phone||"—")}</td><td>${escapeHtml(statusLabel(r.payment_status))}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">Personne ne s’est encore inscrit à cette activité.</p>'}</div></details>`;
+  }).join(""):'<p class="muted">Aucune activité à venir.</p>';
 }
 function renderData(){
   const upcoming=state.activities.filter(a=>a.status==="ouverte");
   $("#stat-activities").textContent=upcoming.length;
   $("#stat-registrations").textContent=state.registrations.length;
   const current=state.memberships.find(m=>m.year===new Date().getFullYear());
-  $("#stat-membership").textContent=current?(current.payment_status==="paye"?"À jour":current.payment_status==="offert"?"Offerte":"En attente"):"Non renseignée";
+  $("#stat-membership").textContent=current?(current.payment_status==="paye"?"À jour":current.payment_status==="offert"?"Offerte":"En attente"):"À faire";
   $("#stat-membership-note").textContent="Adhésion "+new Date().getFullYear();
   $("#home-activities").innerHTML=state.activities.slice(0,3).map(a=>`<div class="list-item"><b>${escapeHtml(a.title)}</b><small>${escapeHtml(fmtDate(a.start_at))} · ${escapeHtml(a.location||"Lieu à confirmer")}</small></div>`).join("")||'<p class="muted">Aucune activité programmée pour le moment.</p>';
   $("#home-news").innerHTML=state.announcements.slice(0,3).map(a=>`<div class="list-item"><b>${escapeHtml(a.title)}</b><small>${escapeHtml(fmtDate(a.created_at,{dateStyle:"medium"}))}</small></div>`).join("")||'<p class="muted">Aucune actualité publiée.</p>';
   $("#activities-list").innerHTML=state.activities.map(activityCard).join("")||'<div class="panel"><p class="muted">Aucune activité à venir pour le moment. Revenez bientôt !</p></div>';
   $("#news-list").innerHTML=state.announcements.map(announcementItem).join("")||'<p class="muted">Aucune actualité publiée.</p>';
   $("#documents-list").innerHTML=state.documents.map(d=>`<div class="list-item"><b>▤ ${escapeHtml(d.title)}</b><small>${escapeHtml(d.description||"Document partagé")} · ${escapeHtml(d.visibility)}</small><p><a href="${escapeHtml(d.file_path)}" target="_blank" rel="noopener">Ouvrir le document ↗</a></p></div>`).join("")||'<p class="muted">Aucun document partagé pour le moment.</p>';
-  $("#admin-registrations").innerHTML=isStaff()?renderAdminRegistrations():"";
-}
-function renderAdminRegistrations(){
-  const rows=state.registrations;
-  return rows.length?'<table><thead><tr><th>Activité</th><th>Participant</th><th>Personnes</th><th>Paiement</th></tr></thead><tbody>'+rows.map(r=>`<tr><td>${escapeHtml(r.activities?.title||"—")}</td><td>${escapeHtml(r.participant_name)}</td><td>${r.participant_count}</td><td>${escapeHtml(r.payment_status)}</td></tr>`).join("")+'</tbody></table>':'<p class="muted">Aucune inscription visible dans cet espace.</p>';
+  renderMembershipPage();
+  if(isStaff()){renderAdminMemberships();renderLegacyMembers();renderAdminActivities()}
 }
 async function loadProfile(){
   const {data,error}=await supabase.from("profiles").select("*").eq("id",state.user.id).maybeSingle();
@@ -60,22 +111,53 @@ async function loadProfile(){
   $$(".staff-only").forEach(el=>el.classList.toggle("hidden",!isStaff()));
   const form=$("#profile-form");form.elements.full_name.value=state.profile.full_name||"";form.elements.email.value=state.user.email||"";form.elements.phone.value=state.profile.phone||"";
 }
+function startRealtime(){
+  if(realtimeChannel)supabase.removeChannel(realtimeChannel);
+  realtimeChannel=supabase.channel("tsnt-live-updates")
+    .on("postgres_changes",{event:"*",schema:"public",table:"memberships"},queueReload)
+    .on("postgres_changes",{event:"*",schema:"public",table:"registrations"},queueReload)
+    .on("postgres_changes",{event:"*",schema:"public",table:"activities"},queueReload)
+    .subscribe();
+}
+function queueReload(){if(reloadQueued)return;reloadQueued=true;setTimeout(()=>{reloadQueued=false;loadData().catch(console.error)},500)}
 async function startSession(user){
   if(sessionLoading)return;
-  sessionLoading=true;
-  state.user=user;
-  try{await loadProfile();setConnected(true);$("#today").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(new Date());await loadData();showPage("home")}
+  sessionLoading=true;state.user=user;
+  try{await loadProfile();setConnected(true);$("#today").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(new Date());await loadData();startRealtime();showPage("home")}
   catch(error){console.error(error);toast("Impossible de charger votre profil : "+error.message);await supabase.auth.signOut()}
   finally{sessionLoading=false}
 }
 $("#login-form").addEventListener("submit",async e=>{e.preventDefault();loginEmail=$("#email").value.trim();const btn=e.submitter;btn.disabled=true;btn.textContent="Envoi…";const {error}=await supabase.auth.signInWithOtp({email:loginEmail,options:{shouldCreateUser:true}});btn.disabled=false;btn.textContent="Recevoir mon code de connexion";if(error){$("#auth-message").textContent=error.message;return}$("#login-form").classList.add("hidden");$("#otp-form").classList.remove("hidden");$("#auth-message").textContent="Un code à 8 chiffres vient d'être envoyé à "+loginEmail+"."});
 $("#otp-form").addEventListener("submit",async e=>{e.preventDefault();const token=$("#otp").value.trim();const {data,error}=await supabase.auth.verifyOtp({email:loginEmail,token,type:"email"});if(error){$("#auth-message").textContent="Code invalide ou expiré : "+error.message;return}$("#otp-form").classList.add("hidden");$("#auth-message").textContent="Connexion…";if(data.user)await startSession(data.user)});
 $("#back-email").addEventListener("click",()=>{$("#otp-form").classList.add("hidden");$("#login-form").classList.remove("hidden");$("#auth-message").textContent="Saisissez votre adresse e-mail."});
-$("#logout").addEventListener("click",async()=>{await supabase.auth.signOut();state.user=null;state.profile=null;setConnected(false);$("#login-form").classList.remove("hidden");$("#otp-form").classList.add("hidden");$("#auth-message").textContent="Vous êtes déconnecté."});
+$("#logout").addEventListener("click",async()=>{if(realtimeChannel){await supabase.removeChannel(realtimeChannel);realtimeChannel=null}await supabase.auth.signOut();state.user=null;state.profile=null;setConnected(false);$("#login-form").classList.remove("hidden");$("#otp-form").classList.add("hidden");$("#auth-message").textContent="Vous êtes déconnecté."});
 supabase.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!state.user){setTimeout(()=>{if(!state.user)startSession(session.user)},0)}if(!session){state.user=null;state.profile=null;setConnected(false)}});
 $$(".tab").forEach(t=>t.addEventListener("click",()=>showPage(t.dataset.page)));
-document.addEventListener("click",e=>{const go=e.target.closest("[data-go]");if(go)showPage(go.dataset.go);const btn=e.target.closest(".register-btn");if(btn){$("#register-title").textContent="S'inscrire · "+btn.dataset.title;$("#register-form").elements.activity_id.value=btn.dataset.id;$("#register-dialog").showModal()}});
-$("#register-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget;const payload={activity_id:f.elements.activity_id.value,profile_id:state.user.id,participant_name:f.elements.participant_name.value.trim(),participant_count:Number(f.elements.participant_count.value),phone:f.elements.phone.value.trim()||null};const {error}=await supabase.from("registrations").insert(payload);if(error){toast("Inscription non enregistrée : "+error.message);return}$("#register-dialog").close();f.reset();toast("Votre demande d'inscription est envoyée !");await loadData()});
+document.addEventListener("click",async e=>{
+  const go=e.target.closest("[data-go]");if(go)showPage(go.dataset.go);
+  const btn=e.target.closest(".register-btn");if(btn){$("#register-title").textContent="S'inscrire · "+btn.dataset.title;$("#register-form").elements.activity_id.value=btn.dataset.id;$("#register-dialog").showModal()}
+  const payment=e.target.closest("[data-membership-action]");if(payment&&isStaff()){
+    const status=payment.dataset.membershipAction;payment.disabled=true;
+    const patch={payment_status:status,paid_at:status==="paye"?new Date().toISOString():null};
+    const {error}=await supabase.from("memberships").update(patch).eq("id",payment.dataset.id);
+    if(error){toast("Mise à jour impossible : "+error.message);payment.disabled=false;return}
+    toast(status==="paye"?"Paiement validé.":"Adhésion marquée comme offerte.");await loadData();
+  }
+});
+$("#register-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget;const payload={activity_id:f.elements.activity_id.value,profile_id:state.user.id,participant_name:f.elements.participant_name.value.trim(),participant_count:Number(f.elements.participant_count.value),phone:f.elements.phone.value.trim()||null};const {error}=await supabase.from("registrations").insert(payload);if(error){toast("Inscription non enregistrée : "+error.message);return}$("#register-dialog").close();f.reset();toast("Votre inscription est enregistrée !");await loadData()});
+$("#membership-form").elements.family_quotient.addEventListener("input",updateMembershipPrice);
+function updateMembershipPrice(){const f=$("#membership-form");if(!f)return;const q=f.elements.family_quotient.value;$("#membership-price").textContent=q===""?"—":money(membershipPrice(q))}
+$("#membership-form").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget;const q=Number(f.elements.family_quotient.value);const amount=membershipPrice(q);const year=new Date().getFullYear();
+  const profilePatch={full_name:f.elements.full_name.value.trim(),phone:f.elements.phone.value.trim()};
+  const {data:profile,error:profileError}=await supabase.from("profiles").update(profilePatch).eq("id",state.user.id).select().single();
+  if(profileError){toast("Impossible d'enregistrer vos coordonnées : "+profileError.message);return}
+  state.profile=profile;$("#user-name").textContent=profile.full_name.split(" ")[0];
+  const payload={profile_id:state.user.id,year,amount,payment_status:"en_attente",payment_method:f.elements.payment_method.value,family_quotient:q,household_size:Number(f.elements.household_size.value),photo_consent:f.elements.photo_consent.value==="true"};
+  const {error}=await supabase.from("memberships").insert(payload);
+  if(error){toast(error.code==="23505"?"Une demande existe déjà pour cette année.": "Demande non enregistrée : "+error.message);await loadData();return}
+  toast("Votre demande d'adhésion a bien été envoyée !");await loadData();showPage("membership");
+});
 $("#activity-form").addEventListener("submit",async e=>{e.preventDefault();if(!isStaff())return;const f=e.currentTarget;const payload={title:f.elements.title.value.trim(),location:f.elements.location.value.trim()||null,start_at:new Date(f.elements.start_at.value).toISOString(),end_at:f.elements.end_at.value?new Date(f.elements.end_at.value).toISOString():null,capacity:f.elements.capacity.value?Number(f.elements.capacity.value):null,price:Number(f.elements.price.value||0),description:f.elements.description.value.trim()||null,status:"ouverte",created_by:state.user.id};const {error}=await supabase.from("activities").insert(payload);if(error){toast("Erreur : "+error.message);return}f.reset();toast("Activité publiée.");await loadData()});
 $("#news-form").addEventListener("submit",async e=>{e.preventDefault();if(!isStaff())return;const f=e.currentTarget;const {error}=await supabase.from("announcements").insert({title:f.elements.title.value.trim(),content:f.elements.content.value.trim(),published:true,created_by:state.user.id});if(error){toast("Erreur : "+error.message);return}f.reset();toast("Actualité publiée.");await loadData()});
 $("#profile-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget;const {data,error}=await supabase.from("profiles").update({full_name:f.elements.full_name.value.trim(),phone:f.elements.phone.value.trim()||null}).eq("id",state.user.id).select().single();if(error){$("#profile-message").textContent="Erreur : "+error.message;return}state.profile=data;$("#user-name").textContent=(data.full_name||state.user.email).split(" ")[0];$("#profile-message").textContent="Profil enregistré."});
