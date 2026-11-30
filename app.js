@@ -205,7 +205,11 @@ document.addEventListener("click",async e=>{
     const kind=memberRemind.dataset.kind;
     memberRemind.disabled=true;memberRemind.textContent="Envoi…";
     const {data,error}=await supabase.functions.invoke("relance-adhesion",{body:{member_id:memberRemind.dataset.id,member_type:kind==="membership"?"membership":"legacy"}});
-    if(error||data?.error){toast("E-mail non envoyé : "+(data?.error||error.message));memberRemind.disabled=false;memberRemind.textContent="Relancer";return}
+    if(error||data?.error){
+      let detail=data?.error||error?.message||"Erreur inconnue.";
+      try{if(error?.context){const response=error.context.clone?error.context.clone():error.context;const payload=await response.json();if(payload?.error)detail=payload.error;}}catch{}
+      toast("E-mail non envoyé : "+detail);memberRemind.disabled=false;memberRemind.textContent="Relancer";return
+    }
     toast("Relance envoyée à "+data.sent_to);memberRemind.textContent="Envoyé";
   }
   const regAction=e.target.closest("[data-registration-action]");if(regAction&&isStaff()){
