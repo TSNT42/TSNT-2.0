@@ -358,3 +358,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .feedback-empty{display:grid;place-items:center;text-align:center;min-height:220px;gap:8px;color:#52645a}
 .feedback-empty span{font-size:30px}
 @media(max-width:760px){.feedback-layout{grid-template-columns:minmax(0,1fr)}.feedback-messages{max-height:48vh}.feedback-message{max-width:94%}.feedback-thread-top{flex-wrap:wrap}}
+
+
+/* Bibliothèque de documents partagés */
+.document-upload-panel{margin-bottom:18px}
+.document-upload-panel>p{margin-bottom:16px}
+.document-card{display:flex;align-items:center;gap:14px;padding:17px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.document-icon{width:44px;height:44px;flex:0 0 44px;border-radius:12px;background:var(--mint);color:var(--green2);display:grid;place-items:center;font-size:23px}
+.document-info{min-width:0;flex:1}
+.document-info>b{display:block;font:700 15px Manrope;overflow-wrap:anywhere}
+.document-info p{margin:5px 0;color:var(--muted);font-size:13px;line-height:1.45}
+.document-info small{color:var(--muted);font-size:11px}
+.document-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.document-actions a{text-decoration:none;display:inline-flex;align-items:center}
+@media(max-width:600px){.document-card{align-items:flex-start;flex-wrap:wrap;padding:14px}.document-info{width:calc(100% - 60px);flex:auto}.document-actions{width:100%;padding-left:58px}.document-actions .button{flex:1;justify-content:center}}
