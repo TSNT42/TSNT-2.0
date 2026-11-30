@@ -299,7 +299,12 @@ function renderData(){
   $("#home-news").innerHTML=state.announcements.slice(0,3).map(a=>`<div class="list-item"><b>${escapeHtml(a.title)}</b><small>${escapeHtml(fmtDate(a.created_at,{dateStyle:"medium"}))}</small></div>`).join("")||'<p class="muted">Aucune actualité publiée.</p>';
   $("#activities-list").innerHTML=state.activities.map(activityCard).join("")||'<div class="panel"><p class="muted">Aucune activité à venir pour le moment. Revenez bientôt !</p></div>';
   $("#news-list").innerHTML=state.announcements.map(announcementItem).join("")||'<p class="muted">Aucune actualité publiée.</p>';
-  $("#documents-list").innerHTML=state.documents.map(d=>`<div class="list-item"><b>▤ ${escapeHtml(d.title)}</b><small>${escapeHtml(d.description||"Document partagé")} · ${escapeHtml(d.visibility)}</small><p><a href="${escapeHtml(d.file_path)}" target="_blank" rel="noopener">Ouvrir le document ↗</a></p></div>`).join("")||'<p class="muted">Aucun document partagé pour le moment.</p>';
+  $("#documents-list").innerHTML=state.documents.map(d=>{
+    const visibility=d.visibility==="dirigeants"?"Dirigeants uniquement":d.visibility==="adherents"?"Adhérents":"Tous les comptes connectés";
+    const open=d.signed_url?'<a class="button button-outline" href="'+escapeHtml(d.signed_url)+'" target="_blank" rel="noopener">Ouvrir ↗</a>':'<span class="muted tiny">Fichier indisponible</span>';
+    const remove=isStaff()?'<button class="button button-small button-outline" type="button" data-document-delete="'+d.id+'">Supprimer</button>':"";
+    return '<article class="document-card"><div class="document-icon">▤</div><div class="document-info"><b>'+escapeHtml(d.title)+'</b><p>'+escapeHtml(d.description||"Document partagé par l’association.")+'</p><small>'+visibility+' · '+escapeHtml(fmtDate(d.created_at,{dateStyle:"medium"}))+'</small></div><div class="document-actions">'+open+remove+'</div></article>';
+  }).join("")||'<div class="panel"><p class="muted">Aucun document partagé pour le moment.</p></div>';
   renderMembershipPage();
   if(isStaff()){renderAdminMemberships();renderAdminActivities()}
 }
