@@ -18,6 +18,7 @@ function money(value){return Number(value||0).toLocaleString("fr-FR",{style:"cur
 function isStaff(){return ["president","tresorier","secretaire","animateur"].includes(state.profile?.role)}
 function membershipPrice(q){q=Number(q);return q<=400?5:q<=600?10:q<=800?15:q<=1000?20:q<=1200?25:30}
 function statusLabel(s){return s==="paye"?"Payé":s==="offert"?"Offerte":s==="gratuit"?"Gratuit":s==="en_attente"?"En attente":s==="a_verifier"?"À vérifier":"—"}
+function decisionLabel(s){return s==="acceptee"?"Acceptée":s==="refusee"?"Refusée":"À traiter"}
 function setConnected(yes){$("#auth-screen").classList.toggle("hidden",yes);$("#app-screen").classList.toggle("hidden",!yes);$("#logout").classList.toggle("hidden",!yes);$("#connection").textContent=yes?"● Connecté":"● Déconnecté";$("#connection").classList.toggle("offline",!yes)}
 function showPage(name){if(name==="admin"&&!isStaff())name="home";$$(".page").forEach(p=>p.classList.add("hidden"));$("#page-"+name)?.classList.remove("hidden");$$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.page===name))}
 function activityRegistrationStats(activityId){const rows=state.registrations.filter(r=>r.activity_id===activityId);return {registrations:rows.length,people:rows.reduce((n,r)=>n+Number(r.participant_count||0),0)}}
@@ -54,7 +55,7 @@ function renderMembershipPage(){
   const status=$("#membership-status");
   const formPanel=$("#membership-form-panel");
   if(current){
-    status.innerHTML=`<div class="membership-current"><span class="eyebrow">ADHÉSION ${currentYear}</span><h3>${statusLabel(current.payment_status)}</h3><p>Montant : <b>${money(current.amount)}</b></p><p class="muted">${current.payment_status==="paye"?"Votre adhésion est validée.":current.payment_status==="offert"?"Votre adhésion a été offerte.":"Votre demande est enregistrée. Les dirigeants confirmeront le règlement."}</p></div>`;
+    status.innerHTML=`<div class="membership-current"><span class="eyebrow">ADHÉSION ${currentYear}</span><h3>${decisionLabel(current.decision_status)}</h3><p>Montant : <b>${money(current.amount)}</b></p><p class="muted">${current.decision_status==="acceptee"?(current.payment_status==="offert"?"Votre adhésion a été acceptée et offerte.":current.payment_status==="paye"?"Votre adhésion est acceptée et votre paiement est enregistré.":"Votre adhésion est acceptée. Le règlement reste à suivre.") :current.decision_status==="refusee"?"Votre demande d’adhésion a été refusée. Vous pouvez contacter les dirigeants pour plus d’informations.":"Votre demande est enregistrée et attend la décision des dirigeants."}</p><p class="muted">Suivi du règlement : ${statusLabel(current.payment_status)}</p></div>`;
     formPanel.classList.add("hidden");
   }else{
     status.innerHTML='<h3>Aucune adhésion enregistrée pour cette année</h3><p class="muted">Remplissez le formulaire ci-dessous pour envoyer votre demande aux dirigeants.</p>';
@@ -70,10 +71,12 @@ function renderAdminMemberships(){
   const year=new Date().getFullYear();
   const current=rows.filter(m=>m.year===year);
   const paid=current.filter(m=>m.payment_status==="paye").length;
-  const pending=current.filter(m=>m.payment_status==="en_attente").length;
+  const pending=current.filter(m=>(m.decision_status||"a_traiter")==="a_traiter").length;
+  const accepted=current.filter(m=>m.decision_status==="acceptee").length;
+  const refused=current.filter(m=>m.decision_status==="refusee").length;
   const total=current.reduce((n,m)=>n+Number(m.amount||0),0);
-  $("#admin-membership-summary").innerHTML=`<div class="admin-stat"><strong>${current.length}</strong><span>Demandes ${year}</span></div><div class="admin-stat"><strong>${paid}</strong><span>Payées</span></div><div class="admin-stat"><strong>${pending}</strong><span>En attente</span></div><div class="admin-stat"><strong>${money(total)}</strong><span>Montant demandé</span></div>`;
-  $("#admin-memberships").innerHTML=rows.length?`<table><thead><tr><th>Adhérent</th><th>Année</th><th>Montant</th><th>Réponses au questionnaire</th><th>Suivi du règlement</th><th>Action</th></tr></thead><tbody>${rows.map(m=>`<tr data-membership-row="${m.id}"><td><b>${escapeHtml(m.profiles?.full_name||"Nom à compléter")}</b><small class="table-sub">${escapeHtml(m.profiles?.email||"")}</small><small class="table-sub">${escapeHtml(m.profiles?.phone||"")}</small></td><td>${m.year}</td><td>${money(m.amount)}</td><td><small>Foyer : ${m.household_size||"—"} personne(s)</small><small class="table-sub">Quotient : ${m.family_quotient??"—"} € · Photo : ${m.photo_consent===true?"Oui":m.photo_consent===false?"Non":"—"}</small>${m.specific_information?`<small class="table-sub">Précisions : ${escapeHtml(m.specific_information)}</small>`:""}</td><td><input type="text" data-payment-note value="${escapeHtml(m.payment_method||"")}" placeholder="Ex. Virement le 03/08, chèque reçu…" aria-label="Suivi du règlement"></td><td><button class="button button-small button-primary" data-membership-save="${m.id}">Enregistrer</button>${m.payment_status==="en_attente"?' <button class="button button-small button-outline" data-membership-action="offert" data-id="'+m.id+'">Offerte</button>':""}</td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucune demande d’adhésion reçue depuis l’application pour le moment.</p>';
+  $("#admin-membership-summary").innerHTML=`<div class="admin-stat"><strong>${current.length}</strong><span>Demandes ${year}</span></div><div class="admin-stat"><strong>${pending}</strong><span>À traiter</span></div><div class="admin-stat"><strong>${accepted}</strong><span>Acceptées</span></div><div class="admin-stat"><strong>${refused}</strong><span>Refusées</span></div><div class="admin-stat"><strong>${paid}</strong><span>Payées</span></div><div class="admin-stat"><strong>${money(total)}</strong><span>Montant demandé</span></div>`;
+  $("#admin-memberships").innerHTML=rows.length?`<table><thead><tr><th>Adhérent</th><th>Année</th><th>Montant</th><th>Réponses au questionnaire</th><th>Décision</th><th>Suivi du règlement</th><th>Actions</th></tr></thead><tbody>${rows.map(m=>`<tr data-membership-row="${m.id}"><td><b>${escapeHtml(m.profiles?.full_name||"Nom à compléter")}</b><small class="table-sub">${escapeHtml(m.profiles?.email||"")}</small><small class="table-sub">${escapeHtml(m.profiles?.phone||"")}</small></td><td>${m.year}</td><td>${money(m.amount)}</td><td><small>Foyer : ${m.household_size||"—"} personne(s)</small><small class="table-sub">Quotient : ${m.family_quotient??"—"} € · Photo : ${m.photo_consent===true?"Oui":m.photo_consent===false?"Non":"—"}</small>${m.specific_information?`<small class="table-sub">Précisions : ${escapeHtml(m.specific_information)}</small>`:""}</td><td><b>${decisionLabel(m.decision_status||"a_traiter")}</b></td><td><input type="text" data-payment-note value="${escapeHtml(m.payment_method||"")}" placeholder="Ex. Virement le 03/08, chèque reçu…" aria-label="Suivi du règlement"></td><td><button class="button button-small button-primary" data-membership-save="${m.id}">Enregistrer</button><div class="admin-row-actions"><button class="button button-small button-outline" data-membership-decision="acceptee" data-id="${m.id}">Accepter</button><button class="button button-small button-outline" data-membership-decision="refusee" data-id="${m.id}">Refuser</button><button class="button button-small button-outline" data-membership-action="offert" data-id="${m.id}">Offerte</button></div></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucune demande d’adhésion reçue depuis l’application pour le moment.</p>';
 }
 function renderLegacyMembers(){
   $("#admin-legacy-members").innerHTML=state.legacy.length?`<table><thead><tr><th>Nom</th><th>Contact</th><th>Foyer</th><th>Tarif</th><th>Suivi du règlement</th><th>Relance</th></tr></thead><tbody>${state.legacy.map(m=>`<tr data-legacy-row="${m.id}"><td><b>${escapeHtml(m.first_name)} ${escapeHtml(m.last_name)}</b></td><td>${escapeHtml(m.email)}<small class="table-sub">${escapeHtml(m.phone||"")}</small></td><td>${m.household_size||"—"}</td><td>${money(m.membership_amount)}</td><td><input type="text" data-legacy-payment-note value="${escapeHtml(m.payment_method||"")}" placeholder="Ex. Virement le 03/08, chèque reçu…" aria-label="Suivi du règlement"><button class="button button-small button-primary" data-legacy-payment-save="${m.id}">Enregistrer</button></td><td><button class="button button-small button-outline" data-legacy-remind="${m.id}" ${!m.email||["paye","offert"].includes(m.payment_status)?"disabled":""}>Relancer</button></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucun dossier historique.</p>';
@@ -173,12 +176,18 @@ document.addEventListener("click",async e=>{
     if(error){toast("Enregistrement impossible : "+error.message);saveLegacyPayment.disabled=false;saveLegacyPayment.textContent="Enregistrer";return}
     toast("Suivi du règlement enregistré.");await loadData();
   }
+  const membershipDecision=e.target.closest("[data-membership-decision]");if(membershipDecision&&isStaff()){
+    const decision=membershipDecision.dataset.membershipDecision;membershipDecision.disabled=true;
+    const {error}=await supabase.from("memberships").update({decision_status:decision}).eq("id",membershipDecision.dataset.id);
+    if(error){toast("Décision impossible à enregistrer : "+error.message);membershipDecision.disabled=false;return}
+    toast(decision==="acceptee"?"Adhésion acceptée.":"Adhésion refusée.");await loadData();
+  }
   const payment=e.target.closest("[data-membership-action]");if(payment&&isStaff()){
     const status=payment.dataset.membershipAction;payment.disabled=true;
-    const patch={payment_status:status,paid_at:status==="paye"?new Date().toISOString():null};
+    const patch={payment_status:status,decision_status:"acceptee",paid_at:null};
     const {error}=await supabase.from("memberships").update(patch).eq("id",payment.dataset.id);
     if(error){toast("Mise à jour impossible : "+error.message);payment.disabled=false;return}
-    toast(status==="paye"?"Paiement validé.":"Adhésion marquée comme offerte.");await loadData();
+    toast("Adhésion acceptée et offerte.");await loadData();
   }
 });
 $("#register-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget;const payload={activity_id:f.elements.activity_id.value,profile_id:state.user.id,participant_name:f.elements.participant_name.value.trim(),participant_count:Number(f.elements.participant_count.value),phone:f.elements.phone.value.trim()||null};const {error}=await supabase.from("registrations").insert(payload);if(error){toast("Inscription non enregistrée : "+error.message);return}$("#register-dialog").close();f.reset();toast("Votre inscription est enregistrée !");await loadData()});
