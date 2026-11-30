@@ -154,6 +154,7 @@ function feedbackStatusLabel(status){return ({nouveau:"Nouveau",en_cours:"En cou
 function renderFeedback(){
   const list=$("#feedback-thread-list"),conversation=$("#feedback-conversation"),newForm=$("#feedback-new-form");
   if(!list||!conversation||!newForm)return;
+  newForm.classList.toggle("hidden",isStaff());$("#feedback-page-title").textContent=isStaff()?"Retours des adhérents":"Mes retours";$("#feedback-list-title").textContent=isStaff()?"Conversations des adhérents":"Mes conversations";
   list.innerHTML=state.feedbackThreads.length?state.feedbackThreads.map(t=>{
     const p=state.feedbackProfiles[t.user_id];
     const who=isStaff()?(p?.full_name||p?.email||"Adhérent"):"Vous";
