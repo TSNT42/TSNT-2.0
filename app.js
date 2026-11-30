@@ -118,6 +118,58 @@ async function loadData(){
   for(const [name,result] of [["activités",acts],["actualités",news],["inscriptions",regs],["adhésions",members],["documents",docs],["import historique",legacy]])if(result.error)console.warn("Chargement "+name,result.error);
   state.activities=acts.data||[];state.announcements=news.data||[];state.registrations=regs.data||[];state.memberships=members.data||[];state.documents=docs.data||[];state.legacy=legacy.data||[];
   renderData();
+  await loadFeedback();
+}
+async function loadFeedback(){
+  if(!state.user)return;
+  let query=supabase.from("feedback_threads").select("*").order("last_message_at",{ascending:false}).limit(300);
+  if(!isStaff())query=query.eq("user_id",state.user.id);
+  const {data,error}=await query;
+  if(error){console.error("Chargement des retours",error);toast("Impossible de charger les retours : "+error.message);return}
+  state.feedbackThreads=data||[];
+  const ownerIds=[...new Set(state.feedbackThreads.map(t=>t.user_id))];
+  state.feedbackProfiles={};
+  if(ownerIds.length){
+    const {data:profiles,error:profileError}=await supabase.from("profiles").select("id,full_name,email").in("id",ownerIds);
+    if(profileError)console.warn("Profils des retours",profileError);
+    state.feedbackProfiles=Object.fromEntries((profiles||[]).map(p=>[p.id,p]));
+  }
+  if(!state.feedbackThreads.some(t=>t.id===state.selectedFeedbackId))state.selectedFeedbackId=state.feedbackThreads[0]?.id||null;
+  await loadFeedbackMessages();
+  renderFeedback();
+}
+async function loadFeedbackMessages(){
+  state.feedbackMessages=[];
+  if(!state.selectedFeedbackId)return;
+  const {data,error}=await supabase.from("feedback_messages").select("*").eq("thread_id",state.selectedFeedbackId).order("created_at",{ascending:true}).limit(500);
+  if(error){console.error("Chargement conversation",error);toast("Impossible de charger cette conversation : "+error.message);return}
+  state.feedbackMessages=data||[];
+  const senderIds=[...new Set(state.feedbackMessages.map(m=>m.sender_id))].filter(id=>!state.feedbackProfiles[id]);
+  if(senderIds.length){
+    const {data:profiles}=await supabase.from("profiles").select("id,full_name,email").in("id",senderIds);
+    for(const p of profiles||[])state.feedbackProfiles[p.id]=p;
+  }
+}
+function feedbackStatusLabel(status){return ({nouveau:"Nouveau",en_cours:"En cours",repondu:"Répondu",clos:"Clôturé"})[status]||"Nouveau"}
+function renderFeedback(){
+  const list=$("#feedback-thread-list"),conversation=$("#feedback-conversation"),newForm=$("#feedback-new-form");
+  if(!list||!conversation||!newForm)return;
+  list.innerHTML=state.feedbackThreads.length?state.feedbackThreads.map(t=>{
+    const p=state.feedbackProfiles[t.user_id];
+    const who=isStaff()?(p?.full_name||p?.email||"Adhérent"):"Vous";
+    return `<button type="button" class="feedback-thread ${t.id===state.selectedFeedbackId?"active":""}" data-feedback-open="${t.id}"><span class="feedback-thread-top"><b>${escapeHtml(t.subject)}</b><span class="status-pill">${escapeHtml(feedbackStatusLabel(t.status))}</span></span><small>${escapeHtml(who)} · ${escapeHtml(fmtDate(t.last_message_at))}</small><span class="feedback-category">${escapeHtml(t.category)}</span></button>`
+  }).join(""):'<p class="muted">Aucun retour pour le moment.</p>';
+  const thread=state.feedbackThreads.find(t=>t.id===state.selectedFeedbackId);
+  if(!thread){conversation.innerHTML='<div class="feedback-empty"><span>💬</span><b>Vos échanges avec TSNT</b><p class="muted">Sélectionnez une conversation ou envoyez un nouveau retour.</p></div>';return}
+  const owner=state.feedbackProfiles[thread.user_id];
+  const messages=state.feedbackMessages.map(m=>{
+    const own=m.sender_id===state.user.id;
+    const label=own?"Vous":(isStaff()&&m.sender_id===thread.user_id?(owner?.full_name||"Adhérent"):"Dirigeants");
+    return `<article class="feedback-message ${own?"mine":"theirs"}"><div class="feedback-message-meta"><b>${escapeHtml(label)}</b><time>${escapeHtml(fmtDate(m.created_at))}</time></div><p>${escapeHtml(m.body).replace(/\n/g,"<br>")}</p></article>`
+  }).join("");
+  const statusControl=isStaff()?'<div class="feedback-status-actions"><label>État du retour<select id="feedback-status-select" data-thread="'+thread.id+'"><option value="nouveau" '+(thread.status==="nouveau"?"selected":"") +'>Nouveau</option><option value="en_cours" '+(thread.status==="en_cours"?"selected":"") +'>En cours</option><option value="repondu" '+(thread.status==="repondu"?"selected":"") +'>Répondu</option><option value="clos" '+(thread.status==="clos"?"selected":"") +'>Clôturé</option></select></label></div>':"";
+  conversation.innerHTML=`<div class="feedback-conversation-head"><div><span class="eyebrow">${escapeHtml(thread.category)}</span><h3>${escapeHtml(thread.subject)}</h3><small class="muted">${isStaff()?escapeHtml(owner?.full_name||owner?.email||"Adhérent"):"Échange privé avec les dirigeants"}</small></div><span class="status-pill">${escapeHtml(feedbackStatusLabel(thread.status))}</span></div>${statusControl}<div class="feedback-messages">${messages||'<p class="muted">Aucun message dans cette conversation.</p>'}</div><form id="feedback-reply-form" class="feedback-reply-form"><label for="feedback-reply">Votre message</label><textarea id="feedback-reply" name="body" rows="3" maxlength="4000" required placeholder="Écrivez votre réponse…"></textarea><button class="button button-primary" type="submit">Envoyer le message</button></form>`;
+  const box=conversation.querySelector(".feedback-messages");if(box)box.scrollTop=box.scrollHeight;
 }
 function renderMembershipPage(){
   const currentYear=new Date().getFullYear();
