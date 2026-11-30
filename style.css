@@ -326,3 +326,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #push-toggle{flex:0 0 auto;min-width:205px}
 @media(max-width:760px){.push-panel{display:grid;gap:13px;padding:15px}.push-panel-copy{align-items:flex-start}.push-symbol{flex-basis:36px;height:36px}#push-toggle{width:100%;min-width:0}}
 \n/* Logo officiel TSNT */\n.brand-mark{display:block;width:48px;height:48px;object-fit:contain;flex:0 0 48px;background:transparent!important;box-shadow:none!important;border-radius:0!important;color:transparent;font-size:0}\n@media(max-width:760px){.brand-mark{width:42px;height:42px;flex-basis:42px}}\n
+
+/* Logo TSNT : conserver les proportions du fichier source */
+.brand-mark{display:block;width:42px;height:42px;object-fit:contain;object-position:center;background:#fff;border-radius:10px;padding:2px;flex:0 0 42px}
+@media(max-width:760px){.brand-mark{width:40px;height:40px;flex-basis:40px}}
