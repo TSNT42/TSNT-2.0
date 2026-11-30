@@ -85,3 +85,95 @@ textarea{min-height:92px}
   .admin-guide ol{padding-left:20px}
   .activity-detail summary{padding:15px}
 }
+
+
+/* Identité visuelle colorée TSNT — styles uniquement */
+:root{
+  --green:#17624b;
+  --green2:#25805f;
+  --mint:#e7f5ed;
+  --blue:#2865a6;
+  --blue-soft:#eaf2fc;
+  --orange:#b96b16;
+  --orange-soft:#fff2df;
+  --red:#b64242;
+  --red-soft:#fdecec;
+  --purple:#7052a2;
+  --purple-soft:#f1edfa;
+  --line:#e1e8e3;
+  --shadow:0 10px 28px #173b3210;
+}
+body{background:#f3f7f4}
+.topbar{border-bottom:3px solid #dceee3}
+.brand-mark{background:linear-gradient(145deg,#17624b,#2b8a65);box-shadow:0 5px 12px #17624b30}
+.eyebrow{color:#25805f}
+h1 span{color:#25805f}
+.tabs{border-bottom:2px solid #e1eae4;gap:8px}
+.tab{border-radius:10px 10px 0 0;transition:background .15s,color .15s}
+.tab:hover{background:#edf5ef;color:#17624b}
+.tab.active{background:#e5f3e9;color:#17624b;border-bottom:3px solid #25805f}
+.section-heading{padding:0 0 14px;border-bottom:1px solid #e5ece7}
+.section-heading .eyebrow{display:inline-flex;background:#e6f4eb;padding:6px 10px;border-radius:20px;letter-spacing:.1em}
+.panel,.stat-card,.activity-card{border-color:#e3ebe5;box-shadow:0 5px 18px #173b3209}
+.panel{border-top:3px solid #d7e9dd}
+.panel-head h3,.panel>h3{color:#245b46}
+.stat-card{position:relative;overflow:hidden}
+.stat-card:before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:#25805f}
+.stat-card:nth-child(2):before{background:#3979bd}
+.stat-card:nth-child(3):before{background:#8b6ab8}
+.stat-card:nth-child(2) .stat-icon{background:var(--blue-soft);color:var(--blue)}
+.stat-card:nth-child(3) .stat-icon{background:var(--purple-soft);color:var(--purple)}
+.stat-icon{background:#e4f4e9;color:#17624b}
+.stat-card strong{color:#234b39}
+.date-pill{background:#edf5ef;border-color:#dcebe0;color:#35634b}
+.button-primary{background:linear-gradient(135deg,#17624b,#25805f);box-shadow:0 3px 8px #17624b22}
+.button-primary:hover{background:#124d3b}
+.button-outline{border-color:#cfe0d4;background:#f8fcf9}
+.button-outline:hover{background:#eaf5ed}
+.text-button{color:#2865a6}
+.activity-card{border-top:4px solid #3979bd;background:linear-gradient(180deg,#f6faff 0,#fff 90px)}
+.activity-date{display:inline-flex;background:#eaf2fc;color:#2865a6;border-radius:20px;padding:6px 10px;align-self:flex-start;letter-spacing:0}
+.activity-meta span{background:#f0f5f2;padding:6px 8px;border-radius:8px;color:#496557}
+.activity-admin-count{background:#eaf2fc;color:#2865a6}
+.membership-price{background:linear-gradient(100deg,#e7f5ed,#f2f8f3);border:1px solid #cfe7d7;color:#17624b}
+.membership-price strong{color:#17624b}
+.membership-current{background:#f1f8f3;border:1px solid #d9eadf;border-radius:14px;padding:18px}
+.membership-current .eyebrow{background:#dff0e4;padding:6px 9px;border-radius:20px}
+.admin-guide{background:linear-gradient(110deg,#f0f7ff,#f7fbff);border-top-color:#8bb5e2}
+.admin-guide h3{color:#2865a6}
+.admin-guide ol li::marker{color:#3979bd;font-weight:800}
+.admin-summary .admin-stat{border:1px solid #e2eae4;background:#fff;position:relative;overflow:hidden}
+.admin-summary .admin-stat:nth-child(1){background:#edf7f0;border-color:#d5eadb}
+.admin-summary .admin-stat:nth-child(2){background:#fff4e5;border-color:#f1dfbf}
+.admin-summary .admin-stat:nth-child(3){background:#eaf2fc;border-color:#d5e4f6}
+.admin-summary .admin-stat:nth-child(4){background:#eaf6ed;border-color:#d4ead9}
+.admin-summary .admin-stat:nth-child(5){background:#fff4e5;border-color:#f1dfbf}
+.admin-summary .admin-stat:nth-child(6){background:#f1edfa;border-color:#e2d9f2}
+.admin-summary .admin-stat strong{color:#245b46}
+.admin-summary .admin-stat:nth-child(2) strong,.admin-summary .admin-stat:nth-child(5) strong{color:#a65d0b}
+.admin-summary .admin-stat:nth-child(3) strong{color:#2865a6}
+.admin-summary .admin-stat:nth-child(6) strong{color:#7052a2}
+.admin-lists>h4{display:flex;align-items:center;gap:9px}
+.admin-lists>h4:first-of-type{color:#a65d0b}
+.admin-lists>h4:nth-of-type(2){color:#17624b}
+.status-pill{background:#eef1ef;color:#59665f;border:1px solid #e0e6e1}
+.status-pill:has(+ [data-member-payment-note]){margin-bottom:5px}
+.table-wrap th{background:#edf4ef;color:#315b45}
+.table-wrap tbody tr:nth-child(even){background:#fbfdfb}
+.table-wrap tbody tr:hover{background:#f1f7f3}
+.activity-detail{border-left:4px solid #3979bd}
+.activity-detail summary:hover{background:#f2f7fd}
+.activity-detail summary>span:first-child b{color:#245b83}
+.activity-total{color:#2865a6}
+.status-paye{background:#e5f5e9;color:#23613c}
+.status-en_attente,.status-a_verifier{background:#fff2df;color:#945b12}
+.status-offert{background:#f1edfa;color:#7052a2}
+.notice{background:#edf7f0;border-left:3px solid #25805f;padding:10px 12px;border-radius:0 9px 9px 0}
+.toast{background:#17624b;box-shadow:0 8px 24px #10231d30}
+.dialog{border-top:5px solid #25805f}
+@media(max-width:760px){
+  .tab.active{border-radius:9px;border-bottom:0}
+  .tabs{border-bottom:0;padding:5px 12px;background:#edf4ef;border-radius:12px}
+  .section-heading{padding-bottom:12px}
+  .admin-summary .admin-stat{min-height:84px}
+}
