@@ -171,6 +171,23 @@ function renderAdminMemberships(){
   </tr>`).join("");
   $("#admin-members-list").innerHTML=memberRows?`<table><thead><tr><th>Adhérent</th><th>Année</th><th>Tarif</th><th>Statut</th><th>Suivi du règlement</th><th>Actions</th></tr></thead><tbody>${memberRows}</tbody></table>`:'<p class="muted">Aucun adhérent confirmé pour le moment.</p>';
 }
+function dateTimeLocalValue(value){if(!value)return "";const date=new Date(value);date.setMinutes(date.getMinutes()-date.getTimezoneOffset());return date.toISOString().slice(0,16)}
+function openActivityEdit(id){
+  if(!isStaff())return;
+  const activity=state.activities.find(a=>a.id===id);
+  if(!activity){toast("Activité introuvable.");return}
+  const form=$("#activity-edit-form");
+  form.elements.id.value=activity.id;
+  form.elements.title.value=activity.title||"";
+  form.elements.location.value=activity.location||"";
+  form.elements.start_at.value=dateTimeLocalValue(activity.start_at);
+  form.elements.end_at.value=dateTimeLocalValue(activity.end_at);
+  form.elements.capacity.value=activity.capacity??"";
+  form.elements.price.value=Number(activity.price||0);
+  form.elements.description.value=activity.description||"";
+  $("#activity-edit-title").textContent="Modifier · "+activity.title;
+  $("#activity-edit-dialog").showModal();
+}
 function socialPublicationText(activity,network){
   const start=new Date(activity.start_at);
   const date=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(start);
@@ -205,7 +222,7 @@ function renderAdminActivities(){
     const expected=rows.reduce((n,r)=>n+Number(a.price||0)*Number(r.participant_count||0),0);
     const received=rows.filter(r=>r.payment_status==="paye").reduce((n,r)=>n+Number(a.price||0)*Number(r.participant_count||0),0);
     const capacity=a.capacity?Math.max(0,a.capacity-people):null;
-    return `<details class="activity-detail"><summary><span><b>${escapeHtml(a.title)}</b><small>${money(a.price||0)} / personne</small></span><span class="activity-total"><b>${rows.length}</b> inscription(s)<small>${people} participant(s)${capacity!==null?' · '+capacity+' place(s) libre(s)':''}</small><small>${a.price>0?money(received)+" réglés / "+money(expected)+" attendus":"Activité gratuite"}</small></span></summary><div class="activity-social-tools"><button class="button button-primary" type="button" data-social-publication="${a.id}">📣 Générer la publication Facebook / Instagram</button><button class="button button-small button-outline" type="button" data-activity-delete="${a.id}">Supprimer l’activité</button></div><div class="table-wrap activity-detail-table">${rows.length?`<table><thead><tr><th>Inscrit</th><th>Participants</th><th>Téléphone</th><th>Montant</th><th>Paiement</th><th>Présence</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${escapeHtml(r.participant_name)}</b><small class="table-sub">${escapeHtml(r.profiles?.email||"")}</small></td><td>${r.participant_count}</td><td>${escapeHtml(r.phone||r.profiles?.phone||"—")}</td><td><b>${money(Number(a.price||0)*Number(r.participant_count||0))}</b></td><td><span class="status-pill">${escapeHtml(statusLabel(r.payment_status))}</span><div class="admin-row-actions"><button class="button button-small button-outline" data-registration-action="paye" data-id="${r.id}" ${r.payment_status==="gratuit"?"disabled":""}>Payé</button><button class="button button-small button-outline" data-registration-action="gratuit" data-id="${r.id}" ${r.payment_status==="paye"?"disabled":""}>Offert</button></div></td><td><span class="status-pill">${r.presence_status==="present"?"Présent":r.presence_status==="absent"?"Absent":"À pointer"}</span><div class="admin-row-actions"><button class="button button-small button-outline" data-presence-action="present" data-id="${r.id}">Présent</button><button class="button button-small button-outline" data-presence-action="absent" data-id="${r.id}">Absent</button></div></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Personne ne s’est encore inscrit à cette activité.</p>'}</div></details>`;
+    return `<details class="activity-detail"><summary><span><b>${escapeHtml(a.title)}</b><small>${money(a.price||0)} / personne</small></span><span class="activity-total"><b>${rows.length}</b> inscription(s)<small>${people} participant(s)${capacity!==null?' · '+capacity+' place(s) libre(s)':''}</small><small>${a.price>0?money(received)+" réglés / "+money(expected)+" attendus":"Activité gratuite"}</small></span></summary><div class="activity-social-tools"><button class="button button-primary" type="button" data-social-publication="${a.id}">📣 Générer la publication Facebook / Instagram</button><button class="button button-small button-outline" type="button" data-activity-edit="${a.id}">Modifier</button><button class="button button-small button-outline" type="button" data-activity-delete="${a.id}">Supprimer l’activité</button></div><div class="table-wrap activity-detail-table">${rows.length?`<table><thead><tr><th>Inscrit</th><th>Participants</th><th>Téléphone</th><th>Montant</th><th>Paiement</th><th>Présence</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${escapeHtml(r.participant_name)}</b><small class="table-sub">${escapeHtml(r.profiles?.email||"")}</small></td><td>${r.participant_count}</td><td>${escapeHtml(r.phone||r.profiles?.phone||"—")}</td><td><b>${money(Number(a.price||0)*Number(r.participant_count||0))}</b></td><td><span class="status-pill">${escapeHtml(statusLabel(r.payment_status))}</span><div class="admin-row-actions"><button class="button button-small button-outline" data-registration-action="paye" data-id="${r.id}" ${r.payment_status==="gratuit"?"disabled":""}>Payé</button><button class="button button-small button-outline" data-registration-action="gratuit" data-id="${r.id}" ${r.payment_status==="paye"?"disabled":""}>Offert</button></div></td><td><span class="status-pill">${r.presence_status==="present"?"Présent":r.presence_status==="absent"?"Absent":"À pointer"}</span><div class="admin-row-actions"><button class="button button-small button-outline" data-presence-action="present" data-id="${r.id}">Présent</button><button class="button button-small button-outline" data-presence-action="absent" data-id="${r.id}">Absent</button></div></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Personne ne s’est encore inscrit à cette activité.</p>'}</div></details>`;
   }).join(""):'<p class="muted">Aucune activité à venir.</p>';
 }
 function renderData(){
@@ -261,6 +278,8 @@ $$(".tab").forEach(t=>t.addEventListener("click",()=>showPage(t.dataset.page)));
 document.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]");if(go)showPage(go.dataset.go);
   const socialBtn=e.target.closest("[data-social-publication]");if(socialBtn){openSocialPublication(socialBtn.dataset.socialPublication);return}
+  const editActivity=e.target.closest("[data-activity-edit]");if(editActivity&&isStaff()){openActivityEdit(editActivity.dataset.activityEdit);return}
+  const closeActivityEdit=e.target.closest("[data-close-activity-edit]");if(closeActivityEdit){$("#activity-edit-dialog").close();return}
   const deleteActivity=e.target.closest("[data-activity-delete]");if(deleteActivity&&isStaff()){
     const activity=state.activities.find(a=>a.id===deleteActivity.dataset.activityDelete);
     if(!activity){toast("Activité introuvable.");return}
@@ -342,6 +361,28 @@ $("#membership-form").addEventListener("submit",async e=>{
   if(mailError){console.error("E-mail adhésion",mailError);toast("Demande enregistrée. L’envoi du mail a échoué ; contactez les dirigeants.");}
   else toast("Demande envoyée ! Un e-mail avec le montant et le RIB vient de vous être adressé.");
   await loadData();showPage("membership");
+});
+$("#activity-edit-form").addEventListener("submit",async e=>{
+  e.preventDefault();if(!isStaff())return;
+  const f=e.currentTarget,id=f.elements.id.value;
+  const start=new Date(f.elements.start_at.value);
+  const end=f.elements.end_at.value?new Date(f.elements.end_at.value):null;
+  if(Number.isNaN(start.getTime())||(end&&Number.isNaN(end.getTime()))){toast("Vérifiez les dates de l’activité.");return}
+  if(end&&end<start){toast("La fin doit être après le début.");return}
+  const payload={
+    title:f.elements.title.value.trim(),
+    location:f.elements.location.value.trim()||null,
+    start_at:start.toISOString(),
+    end_at:end?end.toISOString():null,
+    capacity:f.elements.capacity.value?Number(f.elements.capacity.value):null,
+    price:Number(f.elements.price.value||0),
+    description:f.elements.description.value.trim()||null
+  };
+  const submit=f.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="Enregistrement…";
+  const {error}=await supabase.from("activities").update(payload).eq("id",id);
+  submit.disabled=false;submit.textContent="Enregistrer les modifications";
+  if(error){console.error("Modification activité",error);toast("Modification impossible : "+error.message);return}
+  $("#activity-edit-dialog").close();toast("Activité modifiée. Les inscriptions déjà reçues sont conservées.");await loadData();
 });
 $("#activity-form").addEventListener("submit",async e=>{e.preventDefault();if(!isStaff())return;const f=e.currentTarget;const payload={title:f.elements.title.value.trim(),location:f.elements.location.value.trim()||null,start_at:new Date(f.elements.start_at.value).toISOString(),end_at:f.elements.end_at.value?new Date(f.elements.end_at.value).toISOString():null,capacity:f.elements.capacity.value?Number(f.elements.capacity.value):null,price:Number(f.elements.price.value||0),description:f.elements.description.value.trim()||null,status:"ouverte",created_by:state.user.id};const {data:createdActivity,error}=await supabase.from("activities").insert(payload).select("id").single();if(error){toast("Erreur : "+error.message);return}f.reset();const {data:pushResult,error:pushError}=await supabase.functions.invoke("notify-new-activity",{body:{activity_id:createdActivity.id}});if(pushError||pushResult?.error){console.error("Notifications nouvelle activité",pushError||pushResult?.error);toast("Activité publiée. L’envoi des notifications a échoué.");}else{toast(pushResult?.sent?`Activité publiée. ${pushResult.sent} notification(s) envoyée(s).`:"Activité publiée. Aucun appareil n’a encore activé les notifications.");}await loadData()});
 $("#news-form").addEventListener("submit",async e=>{e.preventDefault();if(!isStaff())return;const f=e.currentTarget;const {error}=await supabase.from("announcements").insert({title:f.elements.title.value.trim(),content:f.elements.content.value.trim(),published:true,created_by:state.user.id});if(error){toast("Erreur : "+error.message);return}f.reset();toast("Actualité publiée.");await loadData()});
