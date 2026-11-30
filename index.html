@@ -10,6 +10,7 @@
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./accounting.css">
 </head>
 <body>
   <div id="app">
@@ -51,6 +52,7 @@
           <button class="tab" data-page="membership">Mon adhésion</button>
           <button class="tab" data-page="news">Actualités</button>
           <button class="tab" data-page="documents">Documents</button>
+          <button class="tab hidden" id="accounting-tab" data-page="accounting">Comptabilité</button>
           <button class="tab staff-only hidden" data-page="admin">Dirigeants</button>
           <button class="tab" data-page="profile">Mon profil</button>
         </nav>
@@ -122,8 +124,17 @@
             </form></section>
           </div>
           <section class="panel admin-lists"><div class="panel-head"><div><h3>Suivi des adhésions</h3><p class="muted">Toutes les demandes et les adhésions déjà enregistrées sont regroupées ici.</p></div></div><div id="admin-membership-summary" class="admin-summary"></div><h4>1. Nouvelles demandes à vérifier</h4><div id="admin-membership-requests" class="table-wrap">Chargement…</div><h4>2. Adhérents et suivi des paiements</h4><p class="muted">Les adhésions confirmées apparaissent automatiquement dans cette liste, avec les adhérents déjà enregistrés.</p><div id="admin-members-list" class="table-wrap">Chargement…</div></section>
+          <section id="accounting-access-management" class="panel admin-lists hidden"><h3>Accès à la comptabilité</h3><p class="muted">Seul ton compte peut autoriser ou retirer l’accès à la comptabilité.</p><div class="form-grid"><label>Compte TSNT à autoriser<select id="accounting-access-user"><option value="">Chargement…</option></select></label><div style="display:flex;align-items:end"><button id="accounting-access-grant" class="button button-primary" type="button">Autoriser l’accès</button></div></div><div id="accounting-access-list" class="stack" style="margin-top:14px">Chargement…</div></section>
           <section class="panel admin-lists"><h3>Suivi des activités et des participants</h3><p class="muted">Sélectionnez une activité pour afficher les inscrits, noter les paiements et confirmer les présences.</p><div id="admin-activities" class="stack">Chargement…</div></section>
           <p class="tiny muted">Les opérations sensibles restent contrôlées par les règles de sécurité de la base Supabase.</p>
+        </div>
+        <div id="page-accounting" class="page hidden">
+          <div class="section-heading"><div><div class="eyebrow">GESTION FINANCIÈRE</div><h2>Comptabilité TSNT</h2><p class="muted">Banque, caisse, stock, buvette et suivi des opérations.</p></div></div>
+          <div id="accounting-root" class="accounting-shell">
+            <nav class="bottom-nav accounting-nav" aria-label="Navigation comptabilité"><button data-page="home" class="active"><span>⌂</span>Accueil</button><button data-page="stock"><span>▦</span>Stock</button><button data-page="bar"><span>＋</span>Buvette</button><button data-page="accounts"><span>€</span>Compta</button><button data-page="more"><span>•••</span>Plus</button></nav>
+            <main id="accounting-view" class="content"><p class="muted">Chargement de la comptabilité…</p></main>
+            <div id="accounting-toast" class="toast" role="status"></div>
+          </div>
         </div>
         <div id="page-profile" class="page hidden">
           <div class="section-heading"><div><div class="eyebrow">VOTRE COMPTE</div><h2>Mon profil</h2></div></div>
