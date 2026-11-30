@@ -1,5 +1,5 @@
-const CACHE="tsnt-app-v35";
-const CORE=["./","./index.html","./style.css","./app.js","./manifest.webmanifest","./assets/icon.svg","./assets/logo.png","./assets/apple-touch-icon.png"];
+const CACHE="tsnt-app-v36";
+const CORE=["./","./index.html","./style.css","./app.js","./accounting.js","./accounting.css","./manifest.webmanifest","./assets/icon.svg","./assets/logo.png","./assets/apple-touch-icon.png"];
 
 self.addEventListener("install",event=>{
   event.waitUntil((async()=>{
