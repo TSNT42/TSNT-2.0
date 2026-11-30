@@ -84,6 +84,33 @@ function renderAdminMemberships(){
 function renderLegacyMembers(){
   $("#admin-legacy-members").innerHTML=state.legacy.length?`<table><thead><tr><th>Nom</th><th>Contact</th><th>Foyer</th><th>Tarif</th><th>Suivi du règlement</th><th>Relance</th></tr></thead><tbody>${state.legacy.map(m=>`<tr data-legacy-row="${m.id}"><td><b>${escapeHtml(m.first_name)} ${escapeHtml(m.last_name)}</b></td><td>${escapeHtml(m.email)}<small class="table-sub">${escapeHtml(m.phone||"")}</small></td><td>${m.household_size||"—"}</td><td>${money(m.membership_amount)}</td><td><input type="text" data-legacy-payment-note value="${escapeHtml(m.payment_method||"")}" placeholder="Ex. Virement le 03/08, chèque reçu…" aria-label="Suivi du règlement"><button class="button button-small button-primary" data-legacy-payment-save="${m.id}">Enregistrer</button></td><td><button class="button button-small button-outline" data-legacy-remind="${m.id}" ${!m.email||["paye","offert"].includes(m.payment_status)?"disabled":""}>Relancer</button></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucun dossier historique.</p>';
 }
+
+function socialPublicationText(activity,network){
+  const start=new Date(activity.start_at);
+  const date=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(start);
+  const time=new Intl.DateTimeFormat("fr-FR",{hour:"2-digit",minute:"2-digit"}).format(start);
+  const end=activity.end_at?new Intl.DateTimeFormat("fr-FR",{hour:"2-digit",minute:"2-digit"}).format(new Date(activity.end_at)):"";
+  const timeText=end&&end!==time?time+" à "+end:time;
+  const price=Number(activity.price||0);
+  const lines=network==="facebook"
+    ?[`🟢 TSNT — ${activity.title} !`,"",`📅 ${date}`,`🕒 ${timeText}`,`📍 ${activity.location||"Lieu à confirmer"}`,...(activity.description?[ "",activity.description]:[]),...(price>0?["",`💶 Participation : ${money(price)} par personne`]:["","🎟️ Activité gratuite"]), "", "Venez nombreux partager ce moment avec nous ! 💚","","👉 Inscriptions directement sur l'application TSNT :","https://tsnt42.github.io/TSNT-2.0/","","Tous Solidaires Néo-Tuileries","","#TSNT #Mably #LesTuileries #VieDeQuartier"]
+    :[`🟢 ${activity.title} — TSNT`,"",`📅 ${date}`,`🕒 ${timeText}`,`📍 ${activity.location||"Lieu à confirmer"}`,...(activity.description?[ "",activity.description]:[]),...(price>0?["",`💶 ${money(price)} / personne`]:["","🎟️ Activité gratuite"]),"","On vous attend nombreux ! 💚","","👉 Inscriptions : lien en bio","","#TSNT #Mably #LesTuileries #Roanne #VieDeQuartier #Association"];
+  return lines.join("\n");
+}
+function openSocialPublication(id){
+  if(!isStaff())return;
+  const activity=state.activities.find(a=>a.id===id);
+  if(!activity){toast("Activité introuvable.");return}
+  $("#social-facebook-text").value=socialPublicationText(activity,"facebook");
+  $("#social-instagram-text").value=socialPublicationText(activity,"instagram");
+  $("#social-publication-title").textContent="Publications · "+activity.title;
+  $("#social-publication-dialog").showModal();
+}
+async function copySocialText(id){
+  const field=$(id);
+  try{await navigator.clipboard.writeText(field.value);toast("Texte copié !")}
+  catch(error){field.focus();field.select();const copied=document.execCommand("copy");toast(copied?"Texte copié !":"Sélectionnez le texte puis copiez-le.")}
+}
 function renderAdminActivities(){
   const activities=state.activities;
   $("#admin-activities").innerHTML=activities.length?activities.map(a=>{
@@ -92,7 +119,7 @@ function renderAdminActivities(){
     const expected=rows.reduce((n,r)=>n+Number(a.price||0)*Number(r.participant_count||0),0);
     const received=rows.filter(r=>r.payment_status==="paye").reduce((n,r)=>n+Number(a.price||0)*Number(r.participant_count||0),0);
     const capacity=a.capacity?Math.max(0,a.capacity-people):null;
-    return `<details class="activity-detail"><summary><span><b>${escapeHtml(a.title)}</b><small>${money(a.price||0)} / personne</small></span><span class="activity-total"><b>${rows.length}</b> inscription(s)<small>${people} participant(s)${capacity!==null?' · '+capacity+' place(s) libre(s)':''}</small><small>${a.price>0?money(received)+" réglés / "+money(expected)+" attendus":"Activité gratuite"}</small></span></summary><div class="table-wrap activity-detail-table">${rows.length?`<table><thead><tr><th>Inscrit</th><th>Participants</th><th>Téléphone</th><th>Montant</th><th>Paiement</th><th>Présence</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${escapeHtml(r.participant_name)}</b><small class="table-sub">${escapeHtml(r.profiles?.email||"")}</small></td><td>${r.participant_count}</td><td>${escapeHtml(r.phone||r.profiles?.phone||"—")}</td><td><b>${money(Number(a.price||0)*Number(r.participant_count||0))}</b></td><td><span class="status-pill">${escapeHtml(statusLabel(r.payment_status))}</span><div class="admin-row-actions"><button class="button button-small button-outline" data-registration-action="paye" data-id="${r.id}" ${r.payment_status==="gratuit"?"disabled":""}>Payé</button><button class="button button-small button-outline" data-registration-action="gratuit" data-id="${r.id}" ${r.payment_status==="paye"?"disabled":""}>Offert</button></div></td><td><span class="status-pill">${r.presence_status==="present"?"Présent":r.presence_status==="absent"?"Absent":"À pointer"}</span><div class="admin-row-actions"><button class="button button-small button-outline" data-presence-action="present" data-id="${r.id}">Présent</button><button class="button button-small button-outline" data-presence-action="absent" data-id="${r.id}">Absent</button></div></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Personne ne s’est encore inscrit à cette activité.</p>'}</div></details>`;
+    return `<details class="activity-detail"><summary><span><b>${escapeHtml(a.title)}</b><small>${money(a.price||0)} / personne</small></span><span class="activity-total"><b>${rows.length}</b> inscription(s)<small>${people} participant(s)${capacity!==null?' · '+capacity+' place(s) libre(s)':''}</small><small>${a.price>0?money(received)+" réglés / "+money(expected)+" attendus":"Activité gratuite"}</small></span></summary><div class="activity-social-tools"><button class="button button-primary" type="button" data-social-publication="${a.id}">📣 Générer la publication Facebook / Instagram</button></div><div class="table-wrap activity-detail-table">${rows.length?`<table><thead><tr><th>Inscrit</th><th>Participants</th><th>Téléphone</th><th>Montant</th><th>Paiement</th><th>Présence</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${escapeHtml(r.participant_name)}</b><small class="table-sub">${escapeHtml(r.profiles?.email||"")}</small></td><td>${r.participant_count}</td><td>${escapeHtml(r.phone||r.profiles?.phone||"—")}</td><td><b>${money(Number(a.price||0)*Number(r.participant_count||0))}</b></td><td><span class="status-pill">${escapeHtml(statusLabel(r.payment_status))}</span><div class="admin-row-actions"><button class="button button-small button-outline" data-registration-action="paye" data-id="${r.id}" ${r.payment_status==="gratuit"?"disabled":""}>Payé</button><button class="button button-small button-outline" data-registration-action="gratuit" data-id="${r.id}" ${r.payment_status==="paye"?"disabled":""}>Offert</button></div></td><td><span class="status-pill">${r.presence_status==="present"?"Présent":r.presence_status==="absent"?"Absent":"À pointer"}</span><div class="admin-row-actions"><button class="button button-small button-outline" data-presence-action="present" data-id="${r.id}">Présent</button><button class="button button-small button-outline" data-presence-action="absent" data-id="${r.id}">Absent</button></div></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Personne ne s’est encore inscrit à cette activité.</p>'}</div></details>`;
   }).join(""):'<p class="muted">Aucune activité à venir.</p>';
 }
 function renderData(){
@@ -146,6 +173,9 @@ supabase.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!state.user
 $$(".tab").forEach(t=>t.addEventListener("click",()=>showPage(t.dataset.page)));
 document.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]");if(go)showPage(go.dataset.go);
+  const socialBtn=e.target.closest("[data-social-publication]");if(socialBtn){openSocialPublication(socialBtn.dataset.socialPublication);return}
+  const copyFacebook=e.target.closest("[data-copy-facebook]");if(copyFacebook){await copySocialText("#social-facebook-text");return}
+  const copyInstagram=e.target.closest("[data-copy-instagram]");if(copyInstagram){await copySocialText("#social-instagram-text");return}
   const btn=e.target.closest(".register-btn");if(btn){const activity=state.activities.find(a=>a.id===btn.dataset.id);if(!activity)return;$("#register-title").textContent="S'inscrire · "+btn.dataset.title;$("#register-form").elements.activity_id.value=btn.dataset.id;$("#register-form").dataset.price=String(Number(activity.price||0));$("#register-form").elements.participant_count.value="1";updateRegistrationPrice();$("#register-dialog").showModal()}
   const legacyRemind=e.target.closest("[data-legacy-remind]");if(legacyRemind&&isStaff()){
     legacyRemind.disabled=true;legacyRemind.textContent="Envoi…";
