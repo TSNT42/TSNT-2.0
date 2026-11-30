@@ -253,6 +253,7 @@ async function loadAccountingPermission(){
   }
   $("#accounting-tab")?.classList.toggle("hidden",!state.accountingAccess);
   if(state.accountingAccess&&!accountingModule)accountingModule=initAccounting(supabase,$("#accounting-root"));
+  if(state.accountingAccess&&accountingModule)await accountingModule.refresh();
   if(!state.accountingAccess&&accountingModule){accountingModule.destroy();accountingModule=null;}
   $("#accounting-access-management")?.classList.toggle("hidden",!state.accountingOwner);
   if(state.accountingOwner)await renderAccountingAccess();
