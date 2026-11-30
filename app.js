@@ -2,6 +2,7 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 const SUPABASE_URL = "https://btitquxwtprlpngzclnx.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xLCKTso6eMPaMRrHlnAoRQ_29t_3CyG";
+const VAPID_PUBLIC_KEY = "BDo8GpO2kliEGlCuwcYOwvaSa56B9RNBb82R4uHrzvzC2VXsYTE97G1NpVdJjae-mEoKSnnClVAXcCi_Ua4Y7co";
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -11,6 +12,68 @@ let sessionLoading = false;
 let realtimeChannel = null;
 let reloadQueued = false;
 
+
+function pushKeyBytes(value){
+  const padding="=".repeat((4-value.length%4)%4);
+  const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");
+  const raw=atob(base64);
+  return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+async function refreshPushUi(){
+  const button=$("#push-toggle"),status=$("#push-status");
+  if(!button||!status||!state.user)return;
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+    button.disabled=true;status.textContent="Les notifications push ne sont pas prises en charge par ce navigateur.";return;
+  }
+  const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const installed=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+  if(isIOS&&!installed)status.textContent="Sur iPhone/iPad, ajoutez d'abord TSNT à l'écran d'accueil (Partager → Sur l'écran d'accueil), puis ouvrez l'application depuis son icône.";
+  try{
+    const registration=await navigator.serviceWorker.ready;
+    const subscription=await registration.pushManager.getSubscription();
+    button.textContent=subscription?"Désactiver les notifications":"Activer les notifications";
+    if(subscription){
+      status.textContent="Les notifications sont activées sur cet appareil. Vous serez prévenu lors de la publication d'une nouvelle activité.";
+      button.disabled=false;
+    }else if(Notification.permission==="denied"){
+      status.textContent="Les notifications sont bloquées dans les réglages du navigateur. Autorisez-les pour TSNT, puis réessayez.";
+      button.disabled=false;
+    }else if(!(isIOS&&!installed)){
+      status.textContent="Activez les notifications sur cet appareil pour être prévenu dès qu'une nouvelle activité est publiée.";
+      button.disabled=false;
+    }else button.disabled=true;
+  }catch(error){console.warn("État des notifications",error);button.disabled=true;status.textContent="Impossible de vérifier les notifications sur cet appareil."}
+}
+async function togglePushNotifications(){
+  const button=$("#push-toggle"),status=$("#push-status");
+  if(!state.user)return;
+  button.disabled=true;button.textContent="Configuration…";
+  try{
+    const registration=await navigator.serviceWorker.ready;
+    let subscription=await registration.pushManager.getSubscription();
+    if(subscription){
+      const endpoint=subscription.endpoint;
+      await subscription.unsubscribe();
+      const {error}=await supabase.from("push_subscriptions").delete().eq("endpoint",endpoint).eq("user_id",state.user.id);
+      if(error)throw error;
+      toast("Notifications désactivées sur cet appareil.");
+    }else{
+      const permission=await Notification.requestPermission();
+      if(permission!=="granted")throw new Error(permission==="denied"?"Autorisation refusée. Activez les notifications dans les réglages du navigateur.":"Autorisation non accordée.");
+      subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(VAPID_PUBLIC_KEY)});
+      const json=subscription.toJSON();
+      const {error}=await supabase.from("push_subscriptions").upsert({
+        user_id:state.user.id,endpoint:json.endpoint,p256dh:json.keys?.p256dh,auth:json.keys?.auth,updated_at:new Date().toISOString()
+      },{onConflict:"endpoint"});
+      if(error){await subscription.unsubscribe();throw error}
+      toast("Notifications activées sur cet appareil !");
+    }
+  }catch(error){
+    console.error("Configuration push",error);
+    status.textContent=error?.message||"Impossible d'activer les notifications.";
+    toast(error?.message||"Erreur lors de l'activation.");
+  }finally{button.disabled=false;await refreshPushUi()}
+}
 function toast(message){const el=$("#toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),3200)}
 function escapeHtml(value=""){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmtDate(value,opts={dateStyle:"medium",timeStyle:"short"}){if(!value)return "Date à préciser";return new Intl.DateTimeFormat("fr-FR",opts).format(new Date(value))}
@@ -185,7 +248,7 @@ async function startSession(user){
   if(sessionLoading)return;
   sessionLoading=true;state.user=user;
   let stage="chargement du profil";
-  try{await loadProfile();setConnected(true);$("#today").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(new Date());stage="chargement des données";await loadData();stage="mise en place de la synchronisation";startRealtime();showPage("home")}
+  try{await loadProfile();setConnected(true);$("#today").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(new Date());stage="chargement des données";await loadData();await refreshPushUi();stage="mise en place de la synchronisation";startRealtime();showPage("home")}
   catch(error){console.error("Échec de connexion TSNT ("+stage+")",error);const message="Connexion impossible ("+stage+") : "+(error?.message||String(error));try{await supabase.auth.signOut()}catch(signOutError){console.warn("Déconnexion de secours impossible",signOutError)}state.user=null;state.profile=null;setConnected(false);$("#login-form").classList.remove("hidden");$("#otp-form").classList.add("hidden");$("#auth-message").textContent=message;toast(message)}
   finally{sessionLoading=false}
 }
@@ -270,9 +333,10 @@ $("#membership-form").addEventListener("submit",async e=>{
   else toast("Demande envoyée ! Un e-mail avec le montant et le RIB vient de vous être adressé.");
   await loadData();showPage("membership");
 });
-$("#activity-form").addEventListener("submit",async e=>{e.preventDefault();if(!isStaff())return;const f=e.currentTarget;const payload={title:f.elements.title.value.trim(),location:f.elements.location.value.trim()||null,start_at:new Date(f.elements.start_at.value).toISOString(),end_at:f.elements.end_at.value?new Date(f.elements.end_at.value).toISOString():null,capacity:f.elements.capacity.value?Number(f.elements.capacity.value):null,price:Number(f.elements.price.value||0),description:f.elements.description.value.trim()||null,status:"ouverte",created_by:state.user.id};const {error}=await supabase.from("activities").insert(payload);if(error){toast("Erreur : "+error.message);return}f.reset();toast("Activité publiée.");await loadData()});
+$("#activity-form").addEventListener("submit",async e=>{e.preventDefault();if(!isStaff())return;const f=e.currentTarget;const payload={title:f.elements.title.value.trim(),location:f.elements.location.value.trim()||null,start_at:new Date(f.elements.start_at.value).toISOString(),end_at:f.elements.end_at.value?new Date(f.elements.end_at.value).toISOString():null,capacity:f.elements.capacity.value?Number(f.elements.capacity.value):null,price:Number(f.elements.price.value||0),description:f.elements.description.value.trim()||null,status:"ouverte",created_by:state.user.id};const {data:createdActivity,error}=await supabase.from("activities").insert(payload).select("id").single();if(error){toast("Erreur : "+error.message);return}f.reset();const {data:pushResult,error:pushError}=await supabase.functions.invoke("notify-new-activity",{body:{activity_id:createdActivity.id}});if(pushError||pushResult?.error){console.error("Notifications nouvelle activité",pushError||pushResult?.error);toast("Activité publiée. L’envoi des notifications a échoué.");}else{toast(pushResult?.sent?`Activité publiée. ${pushResult.sent} notification(s) envoyée(s).`:"Activité publiée. Aucun appareil n’a encore activé les notifications.");}await loadData()});
 $("#news-form").addEventListener("submit",async e=>{e.preventDefault();if(!isStaff())return;const f=e.currentTarget;const {error}=await supabase.from("announcements").insert({title:f.elements.title.value.trim(),content:f.elements.content.value.trim(),published:true,created_by:state.user.id});if(error){toast("Erreur : "+error.message);return}f.reset();toast("Actualité publiée.");await loadData()});
 $("#profile-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget;const {data,error}=await supabase.from("profiles").update({full_name:f.elements.full_name.value.trim(),phone:f.elements.phone.value.trim()||null}).eq("id",state.user.id).select().single();if(error){$("#profile-message").textContent="Erreur : "+error.message;return}state.profile=data;$("#user-name").textContent=(data.full_name||state.user.email).split(" ")[0];$("#profile-message").textContent="Profil enregistré."});
 $("#refresh").addEventListener("click",async()=>{await loadData();toast("Données actualisées.")});
+$("#push-toggle").addEventListener("click",togglePushNotifications);
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
 const {data:{session}}=await supabase.auth.getSession();if(session?.user)await startSession(session.user);else setConnected(false);
