@@ -8,7 +8,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const ACCOUNTING_OWNER_ID = "4e3d425e-2efd-4540-a0b9-39ecf911ea7d";
-const state = { user:null, profile:null, activities:[], announcements:[], registrations:[], memberships:[], legacy:[], documents:[], accountingAccess:false, accountingOwner:false };
+const state = { user:null, profile:null, activities:[], announcements:[], registrations:[], memberships:[], legacy:[], documents:[], feedbackThreads:[], feedbackMessages:[], feedbackProfiles:{}, selectedFeedbackId:null, accountingAccess:false, accountingOwner:false };
 let accountingModule = null;
 let loginEmail = "";
 let sessionLoading = false;
