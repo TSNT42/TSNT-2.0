@@ -1,5 +1,5 @@
-const CACHE="tsnt-app-v32";
-const CORE=["./","./index.html","./style.css","./app.js","./manifest.webmanifest","./assets/icon.svg"];
+const CACHE="tsnt-app-v33";
+const CORE=["./","./index.html","./style.css","./app.js","./manifest.webmanifest","./assets/icon.svg","./assets/logo.png"];
 
 self.addEventListener("install",event=>{
   event.waitUntil((async()=>{
@@ -60,7 +60,7 @@ self.addEventListener("push",event=>{
   let data={};
   try{data=event.data?event.data.json():{}}catch(_){data={body:event.data?.text()||"Une nouvelle activité vient d'être publiée."}}
   const title=data.title||"Nouvelle activité TSNT";
-  const options={body:data.body||"Découvrez la nouvelle activité dans l'application TSNT.",icon:data.icon||"./assets/icon.svg",badge:data.badge||"./assets/icon.svg",tag:data.tag||"tsnt-new-activity",renotify:false,data:{url:data.url||"./"}};
+  const options={body:data.body||"Découvrez la nouvelle activité dans l'application TSNT.",icon:data.icon||"./assets/logo.png",badge:data.badge||"./assets/logo.png",tag:data.tag||"tsnt-new-activity",renotify:false,data:{url:data.url||"./"}};
   event.waitUntil(self.registration.showNotification(title,options));
 });
 self.addEventListener("notificationclick",event=>{
