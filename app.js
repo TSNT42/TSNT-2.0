@@ -17,7 +17,7 @@ function fmtDate(value,opts={dateStyle:"medium",timeStyle:"short"}){if(!value)re
 function money(value){return Number(value||0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})}
 function isStaff(){return ["president","tresorier","secretaire","animateur"].includes(state.profile?.role)}
 function membershipPrice(q){q=Number(q);return q<=400?5:q<=600?10:q<=800?15:q<=1000?20:q<=1200?25:30}
-function statusLabel(s){return s==="paye"?"Payé":s==="offert"?"Offerte":s==="gratuit"?"Gratuit":s==="en_attente"?"En attente":s==="a_verifier"?"À vérifier":"—"}
+function statusLabel(s){return s==="paye"?"Payé":s==="offert"?"Offerte":s==="gratuit"?"Gratuit":s==="en_attente"||s==="a_verifier"?"À régler":"—"}
 function decisionLabel(s){return s==="acceptee"?"Acceptée":s==="refusee"?"Refusée":"À traiter"}
 function setConnected(yes){$("#auth-screen").classList.toggle("hidden",yes);$("#app-screen").classList.toggle("hidden",!yes);$("#logout").classList.toggle("hidden",!yes);$("#connection").textContent=yes?"● Connecté":"● Déconnecté";$("#connection").classList.toggle("offline",!yes)}
 function showPage(name){if(name==="admin"&&!isStaff())name="home";$$(".page").forEach(p=>p.classList.add("hidden"));$("#page-"+name)?.classList.remove("hidden");$$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.page===name))}
