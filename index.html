@@ -103,6 +103,17 @@
         </div>
         <div id="page-documents" class="page hidden">
           <div class="section-heading"><div><div class="eyebrow">RESSOURCES</div><h2>Documents utiles</h2><p class="muted">Les documents partagés par l'association.</p></div></div>
+          <section id="document-upload-panel" class="panel document-upload-panel staff-only hidden">
+            <h3>Ajouter un document</h3>
+            <p class="muted">Partagez un règlement, un formulaire, un compte rendu ou tout autre fichier utile à l’association.</p>
+            <form id="document-upload-form" class="form-grid">
+              <label>Titre du document<input name="title" required maxlength="120" placeholder="Ex. Règlement intérieur"></label>
+              <label>Qui peut le consulter ?<select name="visibility" required><option value="adherents">Adhérents</option><option value="public">Tous les comptes connectés</option><option value="dirigeants">Dirigeants uniquement</option></select></label>
+              <label class="span-2">Description (facultatif)<textarea name="description" rows="2" maxlength="500" placeholder="Quelques précisions sur le document"></textarea></label>
+              <label class="span-2">Fichier (PDF, Word, Excel, PowerPoint ou image — 20 Mo maximum)<input name="file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp" required></label>
+              <button class="button button-primary span-2" type="submit">Ajouter le document</button>
+            </form>
+          </section>
           <div id="documents-list" class="stack"></div>
         </div>
         <div id="page-feedback" class="page hidden">
