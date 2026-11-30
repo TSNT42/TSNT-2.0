@@ -1,4 +1,4 @@
-const CACHE="tsnt-app-v33";
+const CACHE="tsnt-app-v34";
 const CORE=["./","./index.html","./style.css","./app.js","./manifest.webmanifest","./assets/icon.svg","./assets/logo.png"];
 
 self.addEventListener("install",event=>{
