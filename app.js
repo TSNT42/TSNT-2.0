@@ -389,5 +389,16 @@ $("#news-form").addEventListener("submit",async e=>{e.preventDefault();if(!isSta
 $("#profile-form").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget;const {data,error}=await supabase.from("profiles").update({full_name:f.elements.full_name.value.trim(),phone:f.elements.phone.value.trim()||null}).eq("id",state.user.id).select().single();if(error){$("#profile-message").textContent="Erreur : "+error.message;return}state.profile=data;$("#user-name").textContent=(data.full_name||state.user.email).split(" ")[0];$("#profile-message").textContent="Profil enregistré."});
 $("#refresh").addEventListener("click",async()=>{await loadData();toast("Données actualisées.")});
 $("#push-toggle").addEventListener("click",togglePushNotifications);
-if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
+if("serviceWorker" in navigator)window.addEventListener("load",async()=>{
+  try{
+    const hadController=!!navigator.serviceWorker.controller;
+    const registration=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
+    registration.update().catch(console.warn);
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")registration.update().catch(console.warn)});
+    let refreshed=false;
+    navigator.serviceWorker.addEventListener("controllerchange",()=>{
+      if(hadController&&!refreshed){refreshed=true;window.location.reload()}
+    });
+  }catch(error){console.warn("Mise à jour TSNT :",error)}
+});
 const {data:{session}}=await supabase.auth.getSession();if(session?.user)await startSession(session.user);else setConnected(false);
