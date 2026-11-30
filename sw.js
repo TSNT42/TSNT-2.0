@@ -1,8 +1,60 @@
-const CACHE="tsnt-app-v31";
+const CACHE="tsnt-app-v32";
 const CORE=["./","./index.html","./style.css","./app.js","./manifest.webmanifest","./assets/icon.svg"];
-self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE))));
-self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))));
-self.addEventListener("fetch",event=>{const url=new URL(event.request.url);if(event.request.method!=="GET"||url.origin!==location.origin)return;event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy))}return response}).catch(()=>caches.match("./index.html"))))});
+
+self.addEventListener("install",event=>{
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE);
+    await Promise.all(CORE.map(async path=>{
+      try{const response=await fetch(path,{cache:"reload"});if(response.ok)await cache.put(path,response)}catch(error){console.warn("Préchargement TSNT impossible :",path,error)}
+    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener("activate",event=>{
+  event.waitUntil((async()=>{
+    const keys=await caches.keys();
+    await Promise.all(keys.filter(key=>key.startsWith("tsnt-app-")&&key!==CACHE).map(key=>caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch",event=>{
+  const request=event.request;
+  const url=new URL(request.url);
+  if(request.method!=="GET"||url.origin!==self.location.origin)return;
+
+  const isAppFile=request.mode==="navigate"||["document","script","style"].includes(request.destination);
+  if(isAppFile){
+    event.respondWith((async()=>{
+      try{
+        const response=await fetch(request,{cache:"no-cache"});
+        if(response.ok){
+          const cache=await caches.open(CACHE);
+          await cache.put(request,response.clone());
+        }
+        return response;
+      }catch(error){
+        const cached=await caches.match(request)||await caches.match("./index.html");
+        if(cached)return cached;
+        throw error;
+      }
+    })());
+    return;
+  }
+
+  event.respondWith((async()=>{
+    const cached=await caches.match(request);
+    if(cached)return cached;
+    try{
+      const response=await fetch(request);
+      if(response.ok){const cache=await caches.open(CACHE);await cache.put(request,response.clone())}
+      return response;
+    }catch(error){
+      return caches.match("./index.html");
+    }
+  })());
+});
 
 self.addEventListener("push",event=>{
   let data={};
