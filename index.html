@@ -47,7 +47,7 @@
         <nav class="tabs" aria-label="Navigation principale">
           <button class="tab active" data-page="home">Accueil</button>
           <button class="tab" data-page="activities">Activités</button>
-          <button class="tab" data-page="membership">Adhésion</button>
+          <button class="tab" data-page="membership">Mon adhésion</button>
           <button class="tab" data-page="news">Actualités</button>
           <button class="tab" data-page="documents">Documents</button>
           <button class="tab staff-only hidden" data-page="admin">Dirigeants</button>
@@ -78,15 +78,15 @@
             <form id="membership-form" class="form-grid">
               <label>Nom et prénom<input name="full_name" required maxlength="120" autocomplete="name"></label>
               <label>Téléphone<input name="phone" type="tel" required autocomplete="tel"></label>
-              <label>Nombre de personnes dans le foyer<input name="household_size" type="number" min="1" max="30" value="1" required></label>
-              <label>Quotient familial (€)<input name="family_quotient" type="number" min="0" max="100000" required></label>
-              <label>Mode de règlement prévu<select name="payment_method" required><option value="">Choisir…</option><option>Virement</option><option>Espèces</option><option>Chèque</option><option>Autre</option></select></label>
-              <label>Autorisation photo / vidéo<select name="photo_consent" required><option value="">Choisir…</option><option value="true">Oui</option><option value="false">Non</option></select></label>
-              <label class="span-2">Informations particulières (allergies, besoins, précisions)<textarea name="specific_information" rows="3" maxlength="1500" placeholder="Facultatif"></textarea></label>
+              <label>Nombre de personnes dans votre foyer<input name="household_size" type="number" min="1" max="30" value="1" required></label>
+              <label>Quotient familial de votre foyer (€)<input name="family_quotient" type="number" min="0" max="100000" required></label>
+              <label>Comment pensez-vous régler ?<select name="payment_method" required><option value="">Choisir…</option><option>Virement</option><option>Espèces</option><option>Chèque</option><option>Autre</option></select></label>
+              <label>Autorisez-vous les photos et vidéos ?<select name="photo_consent" required><option value="">Choisir…</option><option value="true">Oui</option><option value="false">Non</option></select></label>
+              <label class="span-2">Informations utiles (allergies, besoins particuliers…)<textarea name="specific_information" rows="3" maxlength="1500" placeholder="Facultatif"></textarea></label>
               <div class="membership-price span-2">Montant de l'adhésion : <strong id="membership-price">—</strong></div>
               <button class="button button-primary span-2" type="submit">Envoyer ma demande d'adhésion</button>
             </form>
-            <p class="tiny muted">Votre demande apparaîtra dans l'espace dirigeants. Un e-mail sera envoyé à l'adresse utilisée pour vous connecter avec le montant à régler et le lien vers le RIB. L'adhésion sera validée après vérification du paiement.</p>
+            <p class="tiny muted">Après l’envoi, les dirigeants vérifieront votre demande. Un e-mail sera envoyé à l'adresse utilisée pour vous connecter avec le montant à régler et le lien vers le RIB. L'adhésion sera validée après vérification du paiement.</p>
           </section>
         </div>
         <div id="page-news" class="page hidden">
@@ -98,9 +98,9 @@
           <div id="documents-list" class="stack"></div>
         </div>
         <div id="page-admin" class="page hidden">
-          <div class="section-heading"><div><div class="eyebrow">ESPACE RESTREINT</div><h2>Gestion dirigeants</h2><p class="muted">Les outils de gestion de l'association.</p></div></div>
+          <div class="section-heading"><div><div class="eyebrow">ESPACE RÉSERVÉ AUX DIRIGEANTS</div><h2>Gestion de l’association</h2><p class="muted">Retrouvez ici les outils pour gérer les adhésions, les activités et les actualités.</p></div></div><section class="panel admin-guide"><h3>Par où commencer ?</h3><ol><li><b>Adhésions :</b> vérifiez les nouvelles demandes, confirmez-les, puis suivez les règlements.</li><li><b>Activités :</b> créez un rendez-vous et consultez les inscriptions des participants.</li><li><b>Actualités :</b> publiez une information à destination des adhérents.</li></ol><p class="tiny muted">Les changements sont enregistrés dans l’application. Pensez à actualiser si une information ne s’affiche pas.</p></section>
           <div class="admin-grid">
-            <section class="panel"><h3>Créer une activité</h3><form id="activity-form" class="form-grid">
+            <section class="panel"><h3>Publier une activité</h3><p class="muted form-help">Ajoutez les informations du rendez-vous. Les adhérents pourront ensuite le consulter et s’y inscrire.</p><form id="activity-form" class="form-grid">
               <label>Titre<input name="title" required maxlength="100"></label>
               <label>Lieu<input name="location" maxlength="160"></label>
               <label>Date et heure de début<input name="start_at" type="datetime-local" required></label>
@@ -110,14 +110,14 @@
               <label class="span-2">Description<textarea name="description" rows="3"></textarea></label>
               <button class="button button-primary span-2" type="submit">Publier l'activité</button>
             </form></section>
-            <section class="panel"><h3>Publier une actualité</h3><form id="news-form" class="form-grid">
+            <section class="panel"><h3>Publier une actualité</h3><p class="muted form-help">Partagez une information importante avec les adhérents.</p><form id="news-form" class="form-grid">
               <label class="span-2">Titre<input name="title" required maxlength="120"></label>
               <label class="span-2">Message<textarea name="content" rows="5" required></textarea></label>
               <button class="button button-primary span-2" type="submit">Publier l'actualité</button>
             </form></section>
           </div>
-          <section class="panel admin-lists"><div class="panel-head"><div><h3>Suivi des adhésions</h3><p class="muted">Les demandes envoyées depuis l'application apparaissent ici automatiquement.</p></div></div><div id="admin-membership-summary" class="admin-summary"></div><h4>Demandes à confirmer</h4><div id="admin-membership-requests" class="table-wrap">Chargement…</div><h4>Liste des adhérents</h4><p class="muted">Les adhésions confirmées apparaissent automatiquement dans cette liste, avec les adhérents déjà enregistrés.</p><div id="admin-members-list" class="table-wrap">Chargement…</div></section>
-          <section class="panel admin-lists"><h3>Suivi des activités et des participants</h3><p class="muted">Ouvrez une activité pour voir chaque inscription et le nombre total de personnes.</p><div id="admin-activities" class="stack">Chargement…</div></section>
+          <section class="panel admin-lists"><div class="panel-head"><div><h3>Suivi des adhésions</h3><p class="muted">Toutes les demandes et les adhésions déjà enregistrées sont regroupées ici.</p></div></div><div id="admin-membership-summary" class="admin-summary"></div><h4>1. Nouvelles demandes à vérifier</h4><div id="admin-membership-requests" class="table-wrap">Chargement…</div><h4>2. Adhérents et suivi des paiements</h4><p class="muted">Les adhésions confirmées apparaissent automatiquement dans cette liste, avec les adhérents déjà enregistrés.</p><div id="admin-members-list" class="table-wrap">Chargement…</div></section>
+          <section class="panel admin-lists"><h3>Suivi des activités et des participants</h3><p class="muted">Sélectionnez une activité pour afficher les inscrits, noter les paiements et confirmer les présences.</p><div id="admin-activities" class="stack">Chargement…</div></section>
           <p class="tiny muted">Les opérations sensibles restent contrôlées par les règles de sécurité de la base Supabase.</p>
         </div>
         <div id="page-profile" class="page hidden">
