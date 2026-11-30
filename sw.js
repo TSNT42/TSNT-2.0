@@ -1,4 +1,4 @@
-const CACHE="tsnt-app-v25";
+const CACHE="tsnt-app-v26";
 const CORE=["./","./index.html","./style.css","./app.js","./manifest.webmanifest","./assets/icon.svg"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE))));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))));
