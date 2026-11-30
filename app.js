@@ -459,6 +459,25 @@ document.addEventListener("click",async e=>{
 });
 function updateRegistrationPrice(){const f=$("#register-form");if(!f)return;const price=Number(f.dataset.price||0);const count=Math.max(1,Number(f.elements.participant_count.value||1));$("#registration-cost").textContent=price===0?"Cette activité est gratuite.":"Montant total à régler : "+money(price*count)+" ("+money(price)+" par personne)."}
 $("#register-form").elements.participant_count.addEventListener("input",updateRegistrationPrice);
+$("#document-upload-form").addEventListener("submit",async e=>{
+  e.preventDefault();if(!isStaff()){toast("Seuls les dirigeants peuvent ajouter un document.");return}
+  const f=e.currentTarget,file=f.elements.file.files[0];if(!file){toast("Choisissez un fichier.");return}
+  if(file.size>20*1024*1024){toast("Le fichier dépasse la limite de 20 Mo.");return}
+  const ext=(file.name.split(".").pop()||"").toLowerCase();
+  const mimeByExt={pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
+  const contentType=mimeByExt[ext];if(!contentType){toast("Format de fichier non accepté.");return}
+  const submit=f.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="Téléversement…";
+  const safeName=file.name.replace(/[^a-zA-Z0-9._-]+/g,"_").slice(-110)||("document."+ext);
+  const path=state.user.id+"/"+Date.now()+"-"+safeName;
+  const {error:uploadError}=await supabase.storage.from("tsnt-documents").upload(path,file,{cacheControl:"3600",upsert:false,contentType});
+  if(uploadError){toast("Envoi du fichier impossible : "+uploadError.message);submit.disabled=false;submit.textContent="Ajouter le document";return}
+  const {error:rowError}=await supabase.from("documents").insert({title:f.elements.title.value.trim(),description:f.elements.description.value.trim()||null,file_path:path,visibility:f.elements.visibility.value,uploaded_by:state.user.id});
+  if(rowError){
+    await supabase.storage.from("tsnt-documents").remove([path]);
+    toast("Document non enregistré : "+rowError.message);submit.disabled=false;submit.textContent="Ajouter le document";return;
+  }
+  f.reset();submit.disabled=false;submit.textContent="Ajouter le document";toast("Document ajouté et partagé.");await loadData();
+});
 $("#feedback-new-form").addEventListener("submit",async e=>{
   e.preventDefault();const f=e.currentTarget,submit=f.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="Envoi…";
   const {data:thread,error}=await supabase.from("feedback_threads").insert({user_id:state.user.id,category:f.elements.category.value,subject:f.elements.subject.value.trim()}).select("id").single();
