@@ -116,7 +116,14 @@ async function loadData(){
     isStaff()?supabase.from("legacy_member_import").select("id,last_name,first_name,email,phone,household_size,family_quotient,membership_year,membership_amount,payment_method,payment_status,duplicate_count,source_last_submitted_at").order("last_name").limit(500):Promise.resolve({data:[],error:null})
   ]);
   for(const [name,result] of [["activités",acts],["actualités",news],["inscriptions",regs],["adhésions",members],["documents",docs],["import historique",legacy]])if(result.error)console.warn("Chargement "+name,result.error);
-  state.activities=acts.data||[];state.announcements=news.data||[];state.registrations=regs.data||[];state.memberships=members.data||[];state.documents=docs.data||[];state.legacy=legacy.data||[];
+  state.activities=acts.data||[];state.announcements=news.data||[];state.registrations=regs.data||[];state.memberships=members.data||[];
+  state.documents=await Promise.all((docs.data||[]).map(async d=>{
+    if(/^https?:\/\//i.test(d.file_path))return {...d,signed_url:d.file_path};
+    const {data,error}=await supabase.storage.from("tsnt-documents").createSignedUrl(d.file_path,3600);
+    if(error)console.warn("Lien du document "+d.title,error);
+    return {...d,signed_url:data?.signedUrl||null};
+  }));
+  state.legacy=legacy.data||[];
   renderData();
   await loadFeedback();
 }
