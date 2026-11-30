@@ -18,7 +18,7 @@ function money(value){return Number(value||0).toLocaleString("fr-FR",{style:"cur
 function isStaff(){return ["president","tresorier","secretaire","animateur"].includes(state.profile?.role)}
 function membershipPrice(q){q=Number(q);return q<=400?5:q<=600?10:q<=800?15:q<=1000?20:q<=1200?25:30}
 function statusLabel(s){return s==="paye"?"Payé":s==="offert"?"Offerte":s==="gratuit"?"Gratuit":s==="en_attente"||s==="a_verifier"?"À régler":"—"}
-function membershipPaymentActions(status,id,legacy=false){const attr=legacy?"data-legacy-payment-action":"data-membership-action";const actions=[];if(status==="paye"||status==="offert")actions.push(`<button class="button button-small button-outline" ${attr}="en_attente" data-id="${id}">${status==="paye"?"Annuler le paiement":"Annuler l’offre"}</button>`);if(status!=="paye")actions.push(`<button class="button button-small button-outline" ${attr}="paye" data-id="${id}">Marquer payée</button>`);if(status!=="offert")actions.push(`<button class="button button-small button-outline" ${attr}="offert" data-id="${id}">Marquer offerte</button>`);return actions.join("")}
+function membershipPaymentActions(status,id,kind){const actions=[];if(status==="paye"||status==="offert")actions.push(`<button class="button button-small button-outline" data-member-payment="${status==="paye"?"en_attente":"en_attente"}" data-kind="${kind}" data-id="${id}">${status==="paye"?"Annuler le paiement":"Annuler l’offre"}</button>`);if(status!=="paye")actions.push(`<button class="button button-small button-outline" data-member-payment="paye" data-kind="${kind}" data-id="${id}">Marquer payée</button>`);if(status!=="offert")actions.push(`<button class="button button-small button-outline" data-member-payment="offert" data-kind="${kind}" data-id="${id}">Marquer offerte</button>`);return actions.join("")}
 function decisionLabel(s){return s==="acceptee"?"Acceptée":s==="refusee"?"Refusée":"À traiter"}
 function setConnected(yes){$("#auth-screen").classList.toggle("hidden",yes);$("#app-screen").classList.toggle("hidden",!yes);$("#logout").classList.toggle("hidden",!yes);$("#connection").textContent=yes?"● Connecté":"● Déconnecté";$("#connection").classList.toggle("offline",!yes)}
 function showPage(name){if(name==="admin"&&!isStaff())name="home";$$(".page").forEach(p=>p.classList.add("hidden"));$("#page-"+name)?.classList.remove("hidden");$$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.page===name))}
@@ -75,19 +75,38 @@ function renderAdminMemberships(){
   const year=new Date().getFullYear();
   const current=rows.filter(m=>m.year===year);
   const legacyCurrent=state.legacy.filter(m=>Number(m.membership_year)===year);
-  const paid=current.filter(m=>m.payment_status==="paye").length+legacyCurrent.filter(m=>m.payment_status==="paye").length;
-  const pending=current.filter(m=>(m.decision_status||"a_traiter")==="a_traiter").length;
   const acceptedRows=current.filter(m=>m.decision_status==="acceptee");
-  const accepted=acceptedRows.length+legacyCurrent.length;
-  const refused=current.filter(m=>m.decision_status==="refusee").length;
-  const total=current.reduce((n,m)=>n+Number(m.amount||0),0)+legacyCurrent.reduce((n,m)=>n+Number(m.membership_amount||0),0);
-  $("#admin-membership-summary").innerHTML=`<div class="admin-stat"><strong>${current.length}</strong><span>Demandes ${year}</span></div><div class="admin-stat"><strong>${pending}</strong><span>À traiter</span></div><div class="admin-stat"><strong>${accepted}</strong><span>Adhérents confirmés</span></div><div class="admin-stat"><strong>${refused}</strong><span>Refusées</span></div><div class="admin-stat"><strong>${paid}</strong><span>Payées</span></div><div class="admin-stat"><strong>${money(total)}</strong><span>Montant demandé</span></div>`;
-  const requests=rows.filter(m=>(m.decision_status||"a_traiter")!=="acceptee");
-  $("#admin-membership-requests").innerHTML=requests.length?`<table><thead><tr><th>Demandeur</th><th>Année</th><th>Montant</th><th>Questionnaire</th><th>État</th><th>Suivi du règlement</th><th>Actions</th></tr></thead><tbody>${requests.map(m=>`<tr data-membership-row="${m.id}"><td><b>${escapeHtml(m.profiles?.full_name||"Nom à compléter")}</b><small class="table-sub">${escapeHtml(m.profiles?.email||"")}</small><small class="table-sub">${escapeHtml(m.profiles?.phone||"")}</small></td><td>${m.year}</td><td>${money(m.amount)}</td><td><small>Foyer : ${m.household_size||"—"} personne(s)</small><small class="table-sub">Quotient : ${m.family_quotient??"—"} € · Photo : ${m.photo_consent===true?"Oui":m.photo_consent===false?"Non":"—"}</small>${m.specific_information?`<small class="table-sub">Précisions : ${escapeHtml(m.specific_information)}</small>`:""}</td><td><b>${decisionLabel(m.decision_status||"a_traiter")}</b></td><td><input type="text" data-payment-note value="${escapeHtml(m.payment_method||"")}" placeholder="Ex. Virement reçu…" aria-label="Suivi du règlement"><button class="button button-small button-primary" data-membership-save="${m.id}">Enregistrer</button></td><td><div class="admin-row-actions"><button class="button button-small button-outline" data-membership-decision="acceptee" data-id="${m.id}">Confirmer l'adhésion</button><button class="button button-small button-outline" data-membership-decision="refusee" data-id="${m.id}">Refuser</button></div></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucune demande en attente de confirmation.</p>';
-  const memberRows=acceptedRows.map(m=>`<tr data-membership-row="${m.id}"><td><b>${escapeHtml(m.profiles?.full_name||"Nom à compléter")}</b><small class="table-sub">${escapeHtml(m.profiles?.email||"")}</small><small class="table-sub">${escapeHtml(m.profiles?.phone||"")}</small></td><td>${m.year}</td><td>${money(m.amount)}</td><td><b>Adhésion confirmée</b><small class="table-sub">Foyer : ${m.household_size||"—"} personne(s) · Quotient : ${m.family_quotient??"—"} €</small></td><td><span class="status-pill">${escapeHtml(statusLabel(m.payment_status||"en_attente"))}</span><input type="text" data-payment-note value="${escapeHtml(m.payment_method||"")}" placeholder="Ex. Virement reçu…" aria-label="Suivi du règlement"><button class="button button-small button-primary" data-membership-save="${m.id}">Enregistrer</button></td><td><div class="admin-row-actions">${membershipPaymentActions(m.payment_status||"en_attente",m.id)}${!m.profiles?.email||["paye","offert"].includes(m.payment_status)?"":`<button class="button button-small button-outline" data-membership-remind="${m.id}">Relancer</button>`}</div></td></tr>`);
-  const legacyRows=state.legacy.map(m=>`<tr data-legacy-row="${m.id}"><td><b>${escapeHtml(m.first_name)} ${escapeHtml(m.last_name)}</b><small class="table-sub">${escapeHtml(m.email||"")}</small><small class="table-sub">${escapeHtml(m.phone||"")}</small></td><td>${m.membership_year||"—"}</td><td>${money(m.membership_amount)}</td><td><b>Adhérent historique</b><small class="table-sub">Foyer : ${m.household_size||"—"} personne(s)</small></td><td><span class="status-pill">${escapeHtml(statusLabel(m.payment_status||"en_attente"))}</span><input type="text" data-legacy-payment-note value="${escapeHtml(m.payment_method||"")}" placeholder="Ex. Virement reçu…" aria-label="Suivi du règlement"><button class="button button-small button-primary" data-legacy-payment-save="${m.id}">Enregistrer</button></td><td><div class="admin-row-actions">${membershipPaymentActions(m.payment_status||"en_attente",m.id,true)}${!m.email||["paye","offert"].includes(m.payment_status)? "":`<button class="button button-small button-outline" data-legacy-remind="${m.id}">Relancer</button>`}<button class="button button-small button-outline" data-legacy-delete="${m.id}" data-name="${escapeHtml(m.first_name+" "+m.last_name)}">Supprimer</button></div></td></tr>`);
-  const allMembers=[...memberRows,...legacyRows];
-  $("#admin-members-list").innerHTML=allMembers.length?`<table><thead><tr><th>Adhérent</th><th>Année</th><th>Tarif</th><th>Statut</th><th>Suivi du règlement</th><th>Actions</th></tr></thead><tbody>${allMembers.join("")}</tbody></table>`:'<p class="muted">Aucun adhérent confirmé pour le moment. Les demandes apparaîtront ici après confirmation.</p>';
+  const pendingRequests=current.filter(m=>(m.decision_status||"a_traiter")==="a_traiter");
+  const refused=current.filter(m=>m.decision_status==="refusee");
+  const allCurrentMembers=[
+    ...acceptedRows.map(m=>({kind:"membership",id:m.id,year:m.year,name:m.profiles?.full_name||"Nom à compléter",email:m.profiles?.email||"",phone:m.profiles?.phone||"",amount:m.amount,household:m.household_size,quotient:m.family_quotient,payment_status:m.payment_status||"en_attente",payment_method:m.payment_method||"",created_at:m.created_at})),
+    ...legacyCurrent.map(m=>({kind:"legacy",id:m.id,year:m.membership_year,name:[m.first_name,m.last_name].filter(Boolean).join(" "),email:m.email||"",phone:m.phone||"",amount:m.membership_amount,household:m.household_size,quotient:m.family_quotient,payment_status:m.payment_status||"en_attente",payment_method:m.payment_method||"",created_at:m.imported_at}))
+  ];
+  const paid=allCurrentMembers.filter(m=>m.payment_status==="paye");
+  const offered=allCurrentMembers.filter(m=>m.payment_status==="offert");
+  const toPay=allCurrentMembers.filter(m=>!["paye","offert"].includes(m.payment_status));
+  const collected=paid.reduce((n,m)=>n+Number(m.amount||0),0);
+  const remaining=toPay.reduce((n,m)=>n+Number(m.amount||0),0);
+  const total=allCurrentMembers.reduce((n,m)=>n+Number(m.amount||0),0)+pendingRequests.reduce((n,m)=>n+Number(m.amount||0),0);
+  $("#admin-membership-summary").innerHTML=`
+    <div class="admin-stat"><strong>${current.length+legacyCurrent.length}</strong><span>Adhésions ${year}</span></div>
+    <div class="admin-stat"><strong>${pendingRequests.length}</strong><span>Demandes à traiter</span></div>
+    <div class="admin-stat"><strong>${allCurrentMembers.length}</strong><span>Adhérents confirmés</span></div>
+    <div class="admin-stat"><strong>${paid.length}</strong><span>Payées</span></div>
+    <div class="admin-stat"><strong>${toPay.length}</strong><span>À régler</span></div>
+    <div class="admin-stat"><strong>${offered.length}</strong><span>Offertes</span></div>
+    <div class="admin-stat"><strong>${money(collected)}</strong><span>Réellement encaissé</span></div>
+    <div class="admin-stat"><strong>${money(remaining)}</strong><span>Reste à percevoir</span></div>
+    <div class="admin-stat"><strong>${money(total)}</strong><span>Total des adhésions</span></div>`;
+  $("#admin-membership-requests").innerHTML=pendingRequests.length?`<table><thead><tr><th>Demandeur</th><th>Année</th><th>Montant</th><th>Questionnaire</th><th>État</th><th>Suivi du règlement</th><th>Actions</th></tr></thead><tbody>${pendingRequests.map(m=>`<tr data-membership-row="${m.id}"><td><b>${escapeHtml(m.profiles?.full_name||"Nom à compléter")}</b><small class="table-sub">${escapeHtml(m.profiles?.email||"")}</small><small class="table-sub">${escapeHtml(m.profiles?.phone||"")}</small></td><td>${m.year}</td><td>${money(m.amount)}</td><td><small>Foyer : ${m.household_size||"—"} personne(s)</small><small class="table-sub">Quotient : ${m.family_quotient??"—"} € · Photo : ${m.photo_consent===true?"Oui":m.photo_consent===false?"Non":"—"}</small>${m.specific_information?`<small class="table-sub">Précisions : ${escapeHtml(m.specific_information)}</small>`:""}</td><td><b>${decisionLabel(m.decision_status||"a_traiter")}</b></td><td><input type="text" data-payment-note value="${escapeHtml(m.payment_method||"")}" placeholder="Ex. Virement reçu…" aria-label="Suivi du règlement"><button class="button button-small button-primary" data-membership-decision="acceptee" data-id="${m.id}">Confirmer et enregistrer</button></td><td><div class="admin-row-actions"><button class="button button-small button-outline" data-membership-decision="refusee" data-id="${m.id}">Refuser</button></div></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Aucune demande en attente de confirmation.</p>';
+  const memberRows=allCurrentMembers.map(m=>`<tr data-member-row="${m.id}" data-kind="${m.kind}">
+    <td><b>${escapeHtml(m.name)}</b><small class="table-sub">${escapeHtml(m.email)}</small><small class="table-sub">${escapeHtml(m.phone)}</small></td>
+    <td>${m.year}</td><td>${money(m.amount)}</td>
+    <td><b>Adhésion confirmée</b><small class="table-sub">Foyer : ${m.household||"—"} personne(s)${m.quotient!==null&&m.quotient!==undefined?" · Quotient : "+m.quotient+" €":""}</small></td>
+    <td><span class="status-pill">${escapeHtml(statusLabel(m.payment_status))}</span><input type="text" data-member-payment-note value="${escapeHtml(m.payment_method)}" placeholder="Mode / suivi du règlement" aria-label="Suivi du règlement"><button class="button button-small button-primary" data-member-save data-kind="${m.kind}" data-id="${m.id}">Enregistrer</button></td>
+    <td><div class="admin-row-actions">${membershipPaymentActions(m.payment_status,m.id,m.kind)}${!m.email||["paye","offert"].includes(m.payment_status)?"":`<button class="button button-small button-outline" data-member-remind data-kind="${m.kind}" data-id="${m.id}">Relancer</button>`}</div></td>
+  </tr>`).join("");
+  $("#admin-members-list").innerHTML=memberRows?`<table><thead><tr><th>Adhérent</th><th>Année</th><th>Tarif</th><th>Statut</th><th>Suivi du règlement</th><th>Actions</th></tr></thead><tbody>${memberRows}</tbody></table>`:'<p class="muted">Aucun adhérent confirmé pour le moment.</p>';
 }
 function socialPublicationText(activity,network){
   const start=new Date(activity.start_at);
@@ -182,17 +201,12 @@ document.addEventListener("click",async e=>{
   const copyFacebook=e.target.closest("[data-copy-facebook]");if(copyFacebook){await copySocialText("#social-facebook-text");return}
   const copyInstagram=e.target.closest("[data-copy-instagram]");if(copyInstagram){await copySocialText("#social-instagram-text");return}
   const btn=e.target.closest(".register-btn");if(btn){const activity=state.activities.find(a=>a.id===btn.dataset.id);if(!activity)return;$("#register-title").textContent="S'inscrire · "+btn.dataset.title;$("#register-form").elements.activity_id.value=btn.dataset.id;$("#register-form").dataset.price=String(Number(activity.price||0));$("#register-form").elements.participant_count.value="1";updateRegistrationPrice();$("#register-dialog").showModal()}
-  const membershipRemind=e.target.closest("[data-membership-remind]");if(membershipRemind&&isStaff()){
-    membershipRemind.disabled=true;membershipRemind.textContent="Envoi…";
-    const {data,error}=await supabase.functions.invoke("relance-adhesion",{body:{member_id:membershipRemind.dataset.membershipRemind,member_type:"membership"}});
-    if(error||data?.error){toast("E-mail non envoyé : "+(data?.error||error.message));membershipRemind.disabled=false;membershipRemind.textContent="Relancer";return}
-    toast("Relance envoyée à "+data.sent_to);membershipRemind.textContent="Envoyé";
-  }
-  const legacyRemind=e.target.closest("[data-legacy-remind]");if(legacyRemind&&isStaff()){
-    legacyRemind.disabled=true;legacyRemind.textContent="Envoi…";
-    const {data,error}=await supabase.functions.invoke("relance-adhesion",{body:{member_id:legacyRemind.dataset.legacyRemind}});
-    if(error||data?.error){toast("E-mail non envoyé : "+(data?.error||error.message));legacyRemind.disabled=false;legacyRemind.textContent="Relancer";return}
-    toast("Relance envoyée à "+data.sent_to);legacyRemind.textContent="Envoyé";
+  const memberRemind=e.target.closest("[data-member-remind]");if(memberRemind&&isStaff()){
+    const kind=memberRemind.dataset.kind;
+    memberRemind.disabled=true;memberRemind.textContent="Envoi…";
+    const {data,error}=await supabase.functions.invoke("relance-adhesion",{body:{member_id:memberRemind.dataset.id,member_type:kind==="membership"?"membership":"legacy"}});
+    if(error||data?.error){toast("E-mail non envoyé : "+(data?.error||error.message));memberRemind.disabled=false;memberRemind.textContent="Relancer";return}
+    toast("Relance envoyée à "+data.sent_to);memberRemind.textContent="Envoyé";
   }
   const regAction=e.target.closest("[data-registration-action]");if(regAction&&isStaff()){
     const value=regAction.dataset.registrationAction;regAction.disabled=true;
@@ -206,20 +220,13 @@ document.addEventListener("click",async e=>{
     if(error){toast("Mise à jour impossible : "+error.message);presenceAction.disabled=false;return}
     toast(value==="present"?"Présence enregistrée.":"Absence enregistrée.");await loadData();
   }
-  const saveMembership=e.target.closest("[data-membership-save]");if(saveMembership&&isStaff()){
-    const row=saveMembership.closest("[data-membership-row]");
-    const method=row.querySelector("[data-payment-note]").value.trim();
-    saveMembership.disabled=true;saveMembership.textContent="Enregistrement…";
-    const {error}=await supabase.from("memberships").update({payment_method:method||null}).eq("id",saveMembership.dataset.membershipSave);
-    if(error){toast("Enregistrement impossible : "+error.message);saveMembership.disabled=false;saveMembership.textContent="Enregistrer";return}
-    toast("Suivi du règlement enregistré.");await loadData();
-  }
-  const saveLegacyPayment=e.target.closest("[data-legacy-payment-save]");if(saveLegacyPayment&&isStaff()){
-    const row=saveLegacyPayment.closest("[data-legacy-row]");
-    const method=row.querySelector("[data-legacy-payment-note]").value.trim();
-    saveLegacyPayment.disabled=true;saveLegacyPayment.textContent="Enregistrement…";
-    const {error}=await supabase.from("legacy_member_import").update({payment_method:method||null}).eq("id",saveLegacyPayment.dataset.legacyPaymentSave);
-    if(error){toast("Enregistrement impossible : "+error.message);saveLegacyPayment.disabled=false;saveLegacyPayment.textContent="Enregistrer";return}
+  const saveMember=e.target.closest("[data-member-save]");if(saveMember&&isStaff()){
+    const row=saveMember.closest("[data-member-row]");
+    const method=row.querySelector("[data-member-payment-note]").value.trim();
+    const table=saveMember.dataset.kind==="legacy"?"legacy_member_import":"memberships";
+    saveMember.disabled=true;saveMember.textContent="Enregistrement…";
+    const {error}=await supabase.from(table).update({payment_method:method||null}).eq("id",saveMember.dataset.id);
+    if(error){toast("Enregistrement impossible : "+error.message);saveMember.disabled=false;saveMember.textContent="Enregistrer";return}
     toast("Suivi du règlement enregistré.");await loadData();
   }
   const membershipDecision=e.target.closest("[data-membership-decision]");if(membershipDecision&&isStaff()){
@@ -228,27 +235,14 @@ document.addEventListener("click",async e=>{
     if(error){toast("Décision impossible à enregistrer : "+error.message);membershipDecision.disabled=false;return}
     toast(decision==="acceptee"?"Adhésion acceptée.":"Adhésion refusée.");await loadData();
   }
-  const deleteLegacy=e.target.closest("[data-legacy-delete]");if(deleteLegacy&&isStaff()){
-    const memberName=deleteLegacy.dataset.name||"cet adhérent";
-    if(!window.confirm("Supprimer définitivement le dossier historique de "+memberName+" ? Cette action ne supprimera pas son compte utilisateur."))return;
-    deleteLegacy.disabled=true;deleteLegacy.textContent="Suppression…";
-    const {data:deleted,error}=await supabase.from("legacy_member_import").delete().eq("id",deleteLegacy.dataset.legacyDelete).select("id").maybeSingle();
-    if(error){toast("Suppression impossible : "+error.message);deleteLegacy.disabled=false;deleteLegacy.textContent="Supprimer";return}
-    if(!deleted){toast("Aucun dossier supprimé. Vérifiez vos droits ou actualisez la page.");return}
-    toast("Dossier historique supprimé.");await loadData();
-  }
-  const payment=e.target.closest("[data-membership-action]");if(payment&&isStaff()){
-    const status=payment.dataset.membershipAction;payment.disabled=true;
-    const patch={payment_status:status,decision_status:"acceptee",paid_at:status==="paye"?new Date().toISOString():null};
-    const {error}=await supabase.from("memberships").update(patch).eq("id",payment.dataset.id);
-    if(error){toast("Mise à jour impossible : "+error.message);payment.disabled=false;return}
-    toast(status==="paye"?"Paiement de l'adhésion enregistré.":"Adhésion marquée comme offerte.");await loadData();
-  }
-  const legacyPayment=e.target.closest("[data-legacy-payment-action]");if(legacyPayment&&isStaff()){
-    const status=legacyPayment.dataset.legacyPaymentAction;legacyPayment.disabled=true;
-    const {error}=await supabase.from("legacy_member_import").update({payment_status:status}).eq("id",legacyPayment.dataset.id);
-    if(error){toast("Mise à jour impossible : "+error.message);legacyPayment.disabled=false;return}
-    toast(status==="paye"?"Paiement de l'adhérent historique enregistré.":"Adhésion historique marquée comme offerte.");await loadData();
+  const memberPayment=e.target.closest("[data-member-payment]");if(memberPayment&&isStaff()){
+    const status=memberPayment.dataset.memberPayment,kind=memberPayment.dataset.kind;
+    const table=kind==="legacy"?"legacy_member_import":"memberships";
+    memberPayment.disabled=true;
+    const patch=kind==="legacy"?{payment_status:status}:{payment_status:status,decision_status:"acceptee",paid_at:status==="paye"?new Date().toISOString():null};
+    const {error}=await supabase.from(table).update(patch).eq("id",memberPayment.dataset.id);
+    if(error){toast("Mise à jour impossible : "+error.message);memberPayment.disabled=false;return}
+    toast(status==="paye"?"Paiement enregistré.":status==="offert"?"Adhésion marquée comme offerte.":"Règlement remis à « À régler ».");await loadData();
   }
 });
 function updateRegistrationPrice(){const f=$("#register-form");if(!f)return;const price=Number(f.dataset.price||0);const count=Math.max(1,Number(f.elements.participant_count.value||1));$("#registration-cost").textContent=price===0?"Cette activité est gratuite.":"Montant total à régler : "+money(price*count)+" ("+money(price)+" par personne)."}
