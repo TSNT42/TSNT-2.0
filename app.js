@@ -248,7 +248,7 @@ async function startSession(user){
   if(sessionLoading)return;
   sessionLoading=true;state.user=user;
   let stage="chargement du profil";
-  try{await loadProfile();setConnected(true);$("#today").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(new Date());stage="chargement des données";await loadData();await refreshPushUi();stage="mise en place de la synchronisation";startRealtime();showPage("home")}
+  try{await loadProfile();setConnected(true);$("#today").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(new Date());stage="chargement des données";await loadData();await refreshPushUi();stage="mise en place de la synchronisation";startRealtime();const requestedPage=new URLSearchParams(location.search).get("page");showPage(requestedPage||"home")}
   catch(error){console.error("Échec de connexion TSNT ("+stage+")",error);const message="Connexion impossible ("+stage+") : "+(error?.message||String(error));try{await supabase.auth.signOut()}catch(signOutError){console.warn("Déconnexion de secours impossible",signOutError)}state.user=null;state.profile=null;setConnected(false);$("#login-form").classList.remove("hidden");$("#otp-form").classList.add("hidden");$("#auth-message").textContent=message;toast(message)}
   finally{sessionLoading=false}
 }
