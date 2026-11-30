@@ -379,6 +379,18 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-acco
 document.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]");if(go)showPage(go.dataset.go);
   const feedbackOpen=e.target.closest("[data-feedback-open]");if(feedbackOpen){state.selectedFeedbackId=feedbackOpen.dataset.feedbackOpen;await loadFeedbackMessages();renderFeedback();return}
+  const deleteDocument=e.target.closest("[data-document-delete]");if(deleteDocument&&isStaff()){
+    const doc=state.documents.find(d=>d.id===deleteDocument.dataset.documentDelete);if(!doc)return;
+    if(!window.confirm("Supprimer le document « "+doc.title+" » ?"))return;
+    deleteDocument.disabled=true;deleteDocument.textContent="Suppression…";
+    const {error}=await supabase.from("documents").delete().eq("id",doc.id);
+    if(error){toast("Suppression impossible : "+error.message);deleteDocument.disabled=false;deleteDocument.textContent="Supprimer";return}
+    if(!/^https?:\/\//i.test(doc.file_path)){
+      const {error:storageError}=await supabase.storage.from("tsnt-documents").remove([doc.file_path]);
+      if(storageError)console.warn("Fichier à nettoyer dans le stockage",storageError);
+    }
+    toast("Document supprimé.");await loadData();return;
+  }
   const socialBtn=e.target.closest("[data-social-publication]");if(socialBtn){openSocialPublication(socialBtn.dataset.socialPublication);return}
   const editActivity=e.target.closest("[data-activity-edit]");if(editActivity&&isStaff()){openActivityEdit(editActivity.dataset.activityEdit);return}
   const closeActivityEdit=e.target.closest("[data-close-activity-edit]");if(closeActivityEdit){$("#activity-edit-dialog").close();return}
