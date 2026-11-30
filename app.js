@@ -289,6 +289,7 @@ function startRealtime(){
     .on("postgres_changes",{event:"*",schema:"public",table:"memberships"},queueReload)
     .on("postgres_changes",{event:"*",schema:"public",table:"registrations"},queueReload)
     .on("postgres_changes",{event:"*",schema:"public",table:"activities"},queueReload)
+    .on("postgres_changes",{event:"*",schema:"public",table:"accounting_access",filter:"user_id=eq."+state.user.id},async()=>{try{await loadAccountingPermission();if(!state.accountingAccess){showPage("home");toast("Ton accès à la comptabilité a été retiré.");}}catch(error){console.warn("Vérification accès comptable",error)}})
     .subscribe();
 }
 function queueReload(){if(reloadQueued)return;reloadQueued=true;setTimeout(()=>{reloadQueued=false;loadData().catch(console.error)},500)}
