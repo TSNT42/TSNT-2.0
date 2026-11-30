@@ -52,6 +52,7 @@
           <button class="tab" data-page="membership">Mon adhésion</button>
           <button class="tab" data-page="news">Actualités</button>
           <button class="tab" data-page="documents">Documents</button>
+          <button class="tab" data-page="feedback" id="feedback-tab">Mes retours</button>
           <button class="tab hidden" id="accounting-tab" data-page="accounting">Comptabilité</button>
           <button class="tab staff-only hidden" data-page="admin">Dirigeants</button>
           <button class="tab" data-page="profile">Mon profil</button>
@@ -104,6 +105,11 @@
           <div class="section-heading"><div><div class="eyebrow">RESSOURCES</div><h2>Documents utiles</h2><p class="muted">Les documents partagés par l'association.</p></div></div>
           <div id="documents-list" class="stack"></div>
         </div>
+        <div id="page-feedback" class="page hidden">
+          <div class="section-heading"><div><div class="eyebrow">ÉCHANGE PRIVÉ</div><h2 id="feedback-page-title">Mes retours</h2><p class="muted">Écrivez directement aux dirigeants. Vos échanges restent privés.</p></div></div>
+          <section class="panel feedback-new-panel"><h3>Envoyer un retour aux dirigeants</h3><p class="muted">Posez une question, signalez un problème ou partagez une idée.</p><form id="feedback-new-form" class="form-grid"><label>Type de retour<select name="category" required><option value="suggestion">Suggestion</option><option value="question">Question</option><option value="probleme">Problème</option><option value="felicitation">Félicitation</option><option value="autre">Autre</option></select></label><label>Sujet<input name="subject" required minlength="3" maxlength="140" placeholder="En quelques mots"></label><label class="span-2">Votre message<textarea name="body" rows="4" maxlength="4000" required placeholder="Expliquez votre demande…"></textarea></label><button class="button button-primary span-2" type="submit">Envoyer mon retour</button></form></section>
+          <div class="feedback-layout"><section class="panel"><div class="panel-head"><h3 id="feedback-list-title">Mes conversations</h3></div><div id="feedback-thread-list" class="feedback-thread-list"><p class="muted">Chargement…</p></div></section><section class="panel" id="feedback-conversation"><div class="feedback-empty"><span>💬</span><b>Vos échanges avec TSNT</b><p class="muted">Sélectionnez une conversation.</p></div></section></div>
+        </div>
         <div id="page-admin" class="page hidden">
           <div class="section-heading"><div><div class="eyebrow">ESPACE RÉSERVÉ AUX DIRIGEANTS</div><h2>Gestion de l’association</h2><p class="muted">Retrouvez ici les outils pour gérer les adhésions, les activités et les actualités.</p></div></div><section class="panel admin-guide"><h3>Par où commencer ?</h3><ol><li><b>Adhésions :</b> vérifiez les nouvelles demandes, confirmez-les, puis suivez les règlements.</li><li><b>Activités :</b> créez un rendez-vous et consultez les inscriptions des participants.</li><li><b>Actualités :</b> publiez une information à destination des adhérents.</li></ol><p class="tiny muted">Les changements sont enregistrés dans l’application. Pensez à actualiser si une information ne s’affiche pas.</p></section>
           <div class="admin-grid">
@@ -125,6 +131,7 @@
           </div>
           <section class="panel admin-lists"><div class="panel-head"><div><h3>Suivi des adhésions</h3><p class="muted">Toutes les demandes et les adhésions déjà enregistrées sont regroupées ici.</p></div></div><div id="admin-membership-summary" class="admin-summary"></div><h4>1. Nouvelles demandes à vérifier</h4><div id="admin-membership-requests" class="table-wrap">Chargement…</div><h4>2. Adhérents et suivi des paiements</h4><p class="muted">Les adhésions confirmées apparaissent automatiquement dans cette liste, avec les adhérents déjà enregistrés.</p><div id="admin-members-list" class="table-wrap">Chargement…</div></section>
           <section id="accounting-access-management" class="panel admin-lists hidden"><h3>Accès à la comptabilité</h3><p class="muted">Seul ton compte peut autoriser ou retirer l’accès à la comptabilité.</p><div class="form-grid"><label>Compte TSNT à autoriser<select id="accounting-access-user"><option value="">Chargement…</option></select></label><div style="display:flex;align-items:end"><button id="accounting-access-grant" class="button button-primary" type="button">Autoriser l’accès</button></div></div><div id="accounting-access-list" class="stack" style="margin-top:14px">Chargement…</div></section>
+          <section class="panel admin-lists"><div class="panel-head"><div><h3>Retours des adhérents</h3><p class="muted">Consultez et traitez les échanges privés avec les adhérents.</p></div><button type="button" class="button button-primary" data-go="feedback">Ouvrir les retours</button></div></section>
           <section class="panel admin-lists"><h3>Suivi des activités et des participants</h3><p class="muted">Sélectionnez une activité pour afficher les inscrits, noter les paiements et confirmer les présences.</p><div id="admin-activities" class="stack">Chargement…</div></section>
           <p class="tiny muted">Les opérations sensibles restent contrôlées par les règles de sécurité de la base Supabase.</p>
         </div>
