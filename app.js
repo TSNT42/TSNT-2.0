@@ -1,4 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { initAccounting } from "./accounting.js";
 
 const SUPABASE_URL = "https://btitquxwtprlpngzclnx.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xLCKTso6eMPaMRrHlnAoRQ_29t_3CyG";
@@ -6,7 +7,9 @@ const VAPID_PUBLIC_KEY = "BDo8GpO2kliEGlCuwcYOwvaSa56B9RNBb82R4uHrzvzC2VXsYTE97G
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const state = { user:null, profile:null, activities:[], announcements:[], registrations:[], memberships:[], legacy:[], documents:[] };
+const ACCOUNTING_OWNER_ID = "4e3d425e-2efd-4540-a0b9-39ecf911ea7d";
+const state = { user:null, profile:null, activities:[], announcements:[], registrations:[], memberships:[], legacy:[], documents:[], accountingAccess:false, accountingOwner:false };
+let accountingModule = null;
 let loginEmail = "";
 let sessionLoading = false;
 let realtimeChannel = null;
@@ -84,7 +87,7 @@ function statusLabel(s){return s==="paye"?"Payé":s==="offert"?"Offerte":s==="gr
 function membershipPaymentActions(status,id,kind){const actions=[];if(status==="paye"||status==="offert")actions.push(`<button class="button button-small button-outline" data-member-payment="en_attente" data-kind="${kind}" data-id="${id}">${status==="paye"?"Annuler le paiement":"Annuler l’offre"}</button>`);if(status!=="paye")actions.push(`<button class="button button-small button-outline" data-member-payment="paye" data-kind="${kind}" data-id="${id}">Marquer payée</button>`);if(status!=="offert")actions.push(`<button class="button button-small button-outline" data-member-payment="offert" data-kind="${kind}" data-id="${id}">Marquer offerte</button>`);return actions.join("")}
 function decisionLabel(s){return s==="acceptee"?"Acceptée":s==="refusee"?"Refusée":"À traiter"}
 function setConnected(yes){$("#auth-screen").classList.toggle("hidden",yes);$("#app-screen").classList.toggle("hidden",!yes);$("#logout").classList.toggle("hidden",!yes);$("#connection").textContent=yes?"● Connecté":"● Déconnecté";$("#connection").classList.toggle("offline",!yes)}
-function showPage(name){if(name==="admin"&&!isStaff())name="home";$$(".page").forEach(p=>p.classList.add("hidden"));$("#page-"+name)?.classList.remove("hidden");$$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.page===name))}
+function showPage(name){if(name==="admin"&&!isStaff())name="home";if(name==="accounting"&&!state.accountingAccess)name="home";$$(".page").forEach(p=>p.classList.add("hidden"));$("#page-"+name)?.classList.remove("hidden");$$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.page===name))}
 function activityRegistrationStats(activityId){const rows=state.registrations.filter(r=>r.activity_id===activityId);return {registrations:rows.length,people:rows.reduce((n,r)=>n+Number(r.participant_count||0),0)}}
 function activityCard(a){
   const stats=activityRegistrationStats(a.id);
@@ -240,6 +243,33 @@ function renderData(){
   renderMembershipPage();
   if(isStaff()){renderAdminMemberships();renderAdminActivities()}
 }
+async function loadAccountingPermission(){
+  state.accountingOwner=state.user.id===ACCOUNTING_OWNER_ID;
+  if(state.accountingOwner){state.accountingAccess=true;}
+  else{
+    const {data,error}=await supabase.from("accounting_access").select("user_id").eq("user_id",state.user.id).maybeSingle();
+    if(error)throw error;
+    state.accountingAccess=!!data;
+  }
+  $("#accounting-tab")?.classList.toggle("hidden",!state.accountingAccess);
+  if(state.accountingAccess&&!accountingModule)accountingModule=initAccounting(supabase,$("#accounting-root"));
+  if(!state.accountingAccess&&accountingModule){accountingModule.destroy();accountingModule=null;}
+  $("#accounting-access-management")?.classList.toggle("hidden",!state.accountingOwner);
+  if(state.accountingOwner)await renderAccountingAccess();
+}
+async function renderAccountingAccess(){
+  const target=$("#accounting-access-list"),select=$("#accounting-access-user");
+  if(!target||!select||!state.accountingOwner)return;
+  const [{data:access,error:accessError},{data:profiles,error:profilesError}]=await Promise.all([
+    supabase.from("accounting_access").select("user_id,granted_at").order("granted_at",{ascending:false}),
+    supabase.from("profiles").select("id,full_name,email").order("full_name")
+  ]);
+  if(accessError||profilesError){target.textContent="Impossible de charger les accès : "+(accessError||profilesError).message;return;}
+  const byId=new Map((profiles||[]).map(p=>[p.id,p]));
+  const granted=new Set((access||[]).map(a=>a.user_id));
+  select.innerHTML='<option value="">Choisir un compte TSNT…</option>'+(profiles||[]).filter(p=>p.id!==ACCOUNTING_OWNER_ID&&!granted.has(p.id)).map(p=>'<option value="'+p.id+'">'+escapeHtml(p.full_name||p.email)+' — '+escapeHtml(p.email)+'</option>').join("");
+  target.innerHTML=(access||[]).length?(access||[]).map(a=>{const p=byId.get(a.user_id);return '<div class="list-item access-row"><div><b>'+escapeHtml(p?.full_name||"Compte TSNT")+'</b><small>'+escapeHtml(p?.email||a.user_id)+'</small></div><button class="button button-small button-outline" data-accounting-revoke="'+a.user_id+'">Retirer l’accès</button></div>'}).join(""):'<p class="muted">Aucun autre compte n’a accès à la comptabilité.</p>';
+}
 async function loadProfile(){
   const {data,error}=await supabase.from("profiles").select("*").eq("id",state.user.id).maybeSingle();
   if(error)throw error;
@@ -265,7 +295,7 @@ async function startSession(user){
   if(sessionLoading)return;
   sessionLoading=true;state.user=user;
   let stage="chargement du profil";
-  try{await loadProfile();setConnected(true);$("#today").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(new Date());stage="chargement des données";await loadData();await refreshPushUi();stage="mise en place de la synchronisation";startRealtime();const requestedPage=new URLSearchParams(location.search).get("page");showPage(requestedPage||"home")}
+  try{await loadProfile();await loadAccountingPermission();setConnected(true);$("#today").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(new Date());stage="chargement des données";await loadData();await refreshPushUi();stage="mise en place de la synchronisation";startRealtime();const requestedPage=new URLSearchParams(location.search).get("page");showPage(requestedPage||"home")}
   catch(error){console.error("Échec de connexion TSNT ("+stage+")",error);const message="Connexion impossible ("+stage+") : "+(error?.message||String(error));try{await supabase.auth.signOut()}catch(signOutError){console.warn("Déconnexion de secours impossible",signOutError)}state.user=null;state.profile=null;setConnected(false);$("#login-form").classList.remove("hidden");$("#otp-form").classList.add("hidden");$("#auth-message").textContent=message;toast(message)}
   finally{sessionLoading=false}
 }
@@ -274,7 +304,9 @@ $("#otp-form").addEventListener("submit",async e=>{e.preventDefault();const toke
 $("#back-email").addEventListener("click",()=>{$("#otp-form").classList.add("hidden");$("#login-form").classList.remove("hidden");$("#auth-message").textContent="Saisissez votre adresse e-mail."});
 $("#logout").addEventListener("click",async()=>{if(realtimeChannel){await supabase.removeChannel(realtimeChannel);realtimeChannel=null}await supabase.auth.signOut();state.user=null;state.profile=null;setConnected(false);$("#login-form").classList.remove("hidden");$("#otp-form").classList.add("hidden");$("#auth-message").textContent="Vous êtes déconnecté."});
 supabase.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!state.user){setTimeout(()=>{if(!state.user)startSession(session.user)},0)}if(!session){state.user=null;state.profile=null;setConnected(false)}});
-$$(".tab").forEach(t=>t.addEventListener("click",()=>showPage(t.dataset.page)));
+$(".tab").forEach(t=>t.addEventListener("click",()=>showPage(t.dataset.page)));
+$("#accounting-access-grant")?.addEventListener("click",async()=>{if(!state.accountingOwner)return;const userId=$("#accounting-access-user").value;if(!userId){toast("Choisis un compte TSNT.");return}const {error}=await supabase.from("accounting_access").insert({user_id:userId,granted_by:state.user.id});if(error){toast("Attribution impossible : "+error.message);return}toast("Accès comptable accordé.");await renderAccountingAccess();});
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-accounting-revoke]");if(!b||!state.accountingOwner)return;if(!confirm("Retirer l’accès à la comptabilité pour ce compte ?"))return;const {error}=await supabase.from("accounting_access").delete().eq("user_id",b.dataset.accountingRevoke);if(error){toast("Retrait impossible : "+error.message);return}toast("Accès retiré.");await renderAccountingAccess();});
 document.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]");if(go)showPage(go.dataset.go);
   const socialBtn=e.target.closest("[data-social-publication]");if(socialBtn){openSocialPublication(socialBtn.dataset.socialPublication);return}
