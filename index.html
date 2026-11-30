@@ -143,6 +143,15 @@
       <p id="registration-cost" class="notice">Cette activité est gratuite.</p>
       <button class="button button-primary full" type="submit">Confirmer l'inscription</button>
     </form></dialog>
+    <dialog id="social-publication-dialog" class="dialog"><form method="dialog">
+      <div class="dialog-head"><div><div class="eyebrow">COMMUNICATION TSNT</div><h2 id="social-publication-title">Préparer une publication</h2></div><button class="icon-button" value="cancel" aria-label="Fermer">×</button></div>
+      <p class="muted">Les textes sont préremplis avec les informations de l'activité. Tu peux les modifier avant de les copier et de les publier sur les réseaux.</p>
+      <label>Facebook<textarea id="social-facebook-text" rows="12" readonly></textarea></label>
+      <button class="button button-primary full" type="button" data-copy-facebook>📋 Copier le texte Facebook</button>
+      <label style="margin-top:16px">Instagram<textarea id="social-instagram-text" rows="12" readonly></textarea></label>
+      <button class="button button-primary full" type="button" data-copy-instagram>📋 Copier le texte Instagram</button>
+      <p class="tiny muted">Pense à ajouter la photo ou l'affiche de l'activité lors de la publication. Les inscriptions se font directement dans TSNT 2.0.</p>
+    </form></dialog>
   </div>
   <script type="module" src="./app.js"></script>
 </body>
