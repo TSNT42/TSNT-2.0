@@ -341,6 +341,8 @@ function startRealtime(){
     .on("postgres_changes",{event:"*",schema:"public",table:"memberships"},queueReload)
     .on("postgres_changes",{event:"*",schema:"public",table:"registrations"},queueReload)
     .on("postgres_changes",{event:"*",schema:"public",table:"activities"},queueReload)
+    .on("postgres_changes",{event:"*",schema:"public",table:"feedback_threads"},queueReload)
+    .on("postgres_changes",{event:"*",schema:"public",table:"feedback_messages"},queueReload)
     .on("postgres_changes",{event:"*",schema:"public",table:"accounting_access",filter:"user_id=eq."+state.user.id},async()=>{try{await loadAccountingPermission();if(!state.accountingAccess){showPage("home");toast("Ton accès à la comptabilité a été retiré.");}}catch(error){console.warn("Vérification accès comptable",error)}})
     .subscribe();
 }
@@ -363,6 +365,7 @@ $("#accounting-access-grant")?.addEventListener("click",async()=>{if(!state.acco
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-accounting-revoke]");if(!b||!state.accountingOwner)return;if(!confirm("Retirer l’accès à la comptabilité pour ce compte ?"))return;const {error}=await supabase.from("accounting_access").delete().eq("user_id",b.dataset.accountingRevoke);if(error){toast("Retrait impossible : "+error.message);return}toast("Accès retiré.");await renderAccountingAccess();});
 document.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]");if(go)showPage(go.dataset.go);
+  const feedbackOpen=e.target.closest("[data-feedback-open]");if(feedbackOpen){state.selectedFeedbackId=feedbackOpen.dataset.feedbackOpen;await loadFeedbackMessages();renderFeedback();return}
   const socialBtn=e.target.closest("[data-social-publication]");if(socialBtn){openSocialPublication(socialBtn.dataset.socialPublication);return}
   const editActivity=e.target.closest("[data-activity-edit]");if(editActivity&&isStaff()){openActivityEdit(editActivity.dataset.activityEdit);return}
   const closeActivityEdit=e.target.closest("[data-close-activity-edit]");if(closeActivityEdit){$("#activity-edit-dialog").close();return}
@@ -431,6 +434,28 @@ document.addEventListener("click",async e=>{
 });
 function updateRegistrationPrice(){const f=$("#register-form");if(!f)return;const price=Number(f.dataset.price||0);const count=Math.max(1,Number(f.elements.participant_count.value||1));$("#registration-cost").textContent=price===0?"Cette activité est gratuite.":"Montant total à régler : "+money(price*count)+" ("+money(price)+" par personne)."}
 $("#register-form").elements.participant_count.addEventListener("input",updateRegistrationPrice);
+$("#feedback-new-form").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget,submit=f.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="Envoi…";
+  const {data:thread,error}=await supabase.from("feedback_threads").insert({user_id:state.user.id,category:f.elements.category.value,subject:f.elements.subject.value.trim()}).select("id").single();
+  if(error){submit.disabled=false;submit.textContent="Envoyer mon retour";toast("Retour non créé : "+error.message);return}
+  const {error:messageError}=await supabase.from("feedback_messages").insert({thread_id:thread.id,sender_id:state.user.id,body:f.elements.body.value.trim()});
+  if(messageError)toast("Le retour est créé mais le message n’a pas pu être envoyé : "+messageError.message);
+  else toast("Ton retour a bien été envoyé aux dirigeants.");
+  f.reset();submit.disabled=false;submit.textContent="Envoyer mon retour";state.selectedFeedbackId=thread.id;await loadFeedback();showPage("feedback");
+});
+$("#feedback-conversation").addEventListener("submit",async e=>{
+  if(e.target.id!=="feedback-reply-form")return;e.preventDefault();const f=e.target,body=f.elements.body.value.trim();if(!body||!state.selectedFeedbackId)return;
+  const submit=f.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="Envoi…";
+  const {error}=await supabase.from("feedback_messages").insert({thread_id:state.selectedFeedbackId,sender_id:state.user.id,body});
+  if(error){toast("Message non envoyé : "+error.message);submit.disabled=false;submit.textContent="Envoyer le message";return}
+  if(isStaff())await supabase.from("feedback_threads").update({status:"repondu",last_message_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",state.selectedFeedbackId);
+  await loadFeedback();
+});
+$("#feedback-conversation").addEventListener("change",async e=>{
+  if(e.target.id!=="feedback-status-select"||!isStaff())return;
+  const {error}=await supabase.from("feedback_threads").update({status:e.target.value,updated_at:new Date().toISOString()}).eq("id",e.target.dataset.thread);
+  if(error){toast("Statut non modifié : "+error.message);return}toast("Statut du retour mis à jour.");await loadFeedback();
+});
 $("#register-form").addEventListener("submit",async e=>{const f=e.currentTarget;if(e.submitter?.value==="cancel"){e.preventDefault();$("#register-dialog").close();f.reset();return}e.preventDefault();const activity=state.activities.find(a=>a.id===f.elements.activity_id.value);if(!activity){toast("Cette activité n'est plus disponible.");return}if(state.registrations.some(r=>r.activity_id===activity.id&&r.profile_id===state.user.id)){toast("Vous êtes déjà inscrit à cette activité.");$("#register-dialog").close();await loadData();return}const count=Number(f.elements.participant_count.value);if(!Number.isInteger(count)||count<1){toast("Indiquez un nombre de participants valide.");return}const stats=activityRegistrationStats(activity.id);if(activity.capacity&&stats.people+count>activity.capacity){toast("Il ne reste pas assez de places pour ce nombre de participants.");return}const payload={activity_id:activity.id,profile_id:state.user.id,participant_name:f.elements.participant_name.value.trim(),participant_count:count,phone:f.elements.phone.value.trim()||null,payment_status:Number(activity.price||0)>0?"en_attente":"gratuit"};const submit=f.querySelector('button[type="submit"]');submit.disabled=true;const {error}=await supabase.from("registrations").insert(payload);submit.disabled=false;if(error){toast("Inscription non enregistrée : "+error.message);return}$("#register-dialog").close();f.reset();toast(Number(activity.price||0)>0?"Inscription enregistrée. Le règlement sera à effectuer auprès des dirigeants.":"Votre inscription gratuite est enregistrée !");await loadData()});
 $("#membership-form").elements.family_quotient.addEventListener("input",updateMembershipPrice);
 function updateMembershipPrice(){const f=$("#membership-form");if(!f)return;const q=f.elements.family_quotient.value;$("#membership-price").textContent=q===""?"—":money(membershipPrice(q))}
