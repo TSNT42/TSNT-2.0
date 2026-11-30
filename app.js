@@ -162,8 +162,9 @@ function queueReload(){if(reloadQueued)return;reloadQueued=true;setTimeout(()=>{
 async function startSession(user){
   if(sessionLoading)return;
   sessionLoading=true;state.user=user;
-  try{await loadProfile();setConnected(true);$("#today").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(new Date());await loadData();startRealtime();showPage("home")}
-  catch(error){console.error(error);toast("Impossible de charger votre profil : "+error.message);await supabase.auth.signOut()}
+  let stage="chargement du profil";
+  try{await loadProfile();setConnected(true);$("#today").textContent=new Intl.DateTimeFormat("fr-FR",{dateStyle:"full"}).format(new Date());stage="chargement des données";await loadData();stage="mise en place de la synchronisation";startRealtime();showPage("home")}
+  catch(error){console.error("Échec de connexion TSNT ("+stage+")",error);const message="Connexion impossible ("+stage+") : "+(error?.message||String(error));try{await supabase.auth.signOut()}catch(signOutError){console.warn("Déconnexion de secours impossible",signOutError)}state.user=null;state.profile=null;setConnected(false);$("#login-form").classList.remove("hidden");$("#otp-form").classList.add("hidden");$("#auth-message").textContent=message;toast(message)}
   finally{sessionLoading=false}
 }
 $("#login-form").addEventListener("submit",async e=>{e.preventDefault();loginEmail=$("#email").value.trim();const btn=e.submitter;btn.disabled=true;btn.textContent="Envoi…";const {error}=await supabase.auth.signInWithOtp({email:loginEmail,options:{shouldCreateUser:true}});btn.disabled=false;btn.textContent="Recevoir mon code de connexion";if(error){$("#auth-message").textContent=error.message;return}$("#login-form").classList.add("hidden");$("#otp-form").classList.remove("hidden");$("#auth-message").textContent="Un code à 8 chiffres vient d'être envoyé à "+loginEmail+"."});
