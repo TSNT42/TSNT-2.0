@@ -146,6 +146,18 @@
       <p id="registration-cost" class="notice">Cette activité est gratuite.</p>
       <button class="button button-primary full" type="submit">Confirmer l'inscription</button>
     </form></dialog>
+    <dialog id="activity-edit-dialog" class="dialog"><form id="activity-edit-form">
+      <div class="dialog-head"><div><div class="eyebrow">GESTION DES ACTIVITÉS</div><h2 id="activity-edit-title">Modifier l’activité</h2></div><button class="icon-button" type="button" data-close-activity-edit aria-label="Fermer">×</button></div>
+      <input type="hidden" name="id">
+      <label>Titre<input name="title" required maxlength="100"></label>
+      <label>Lieu<input name="location" maxlength="160"></label>
+      <label>Date et heure de début<input name="start_at" type="datetime-local" required></label>
+      <label>Date et heure de fin<input name="end_at" type="datetime-local"></label>
+      <label>Places disponibles<input name="capacity" type="number" min="1"></label>
+      <label>Participation (€)<input name="price" type="number" min="0" step="0.01" value="0"></label>
+      <label>Description<textarea name="description" rows="3"></textarea></label>
+      <button class="button button-primary full" type="submit">Enregistrer les modifications</button>
+    </form></dialog>
     <dialog id="social-publication-dialog" class="dialog"><form method="dialog">
       <div class="dialog-head"><div><div class="eyebrow">COMMUNICATION TSNT</div><h2 id="social-publication-title">Préparer une publication</h2></div><button class="icon-button" value="cancel" aria-label="Fermer">×</button></div>
       <p class="muted">Les textes sont préremplis avec les informations de l'activité. Tu peux les modifier avant de les copier et de les publier sur les réseaux.</p>
