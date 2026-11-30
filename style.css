@@ -316,3 +316,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* Notifications push TSNT */
+.push-panel{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 18px;background:#fff;border:1px solid #e2e9e3;box-shadow:none}
+.push-panel-copy{display:flex;align-items:center;gap:13px;min-width:0}
+.push-symbol{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:12px;background:#edf4ef;font-size:20px}
+.push-panel h3{margin:0 0 3px;font-size:15px}
+.push-panel p{margin:0;font-size:12px;line-height:1.45}
+#push-toggle{flex:0 0 auto;min-width:205px}
+@media(max-width:760px){.push-panel{display:grid;gap:13px;padding:15px}.push-panel-copy{align-items:flex-start}.push-symbol{flex-basis:36px;height:36px}#push-toggle{width:100%;min-width:0}}
