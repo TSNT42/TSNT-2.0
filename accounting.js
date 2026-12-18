@@ -3,6 +3,43 @@ export function initAccounting(db, root) {
   let rows = [], page = "home", cart = {}, search = "", channel = null;
   const RECEIPT_BUCKET = "tsnt-justificatifs";
   const receiptUrls = new Map();
+
+  let ocrWorkerPromise = null;
+  function parseReceiptText(raw){
+    const lines=String(raw||"").split(/\r?\n/).map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean);
+    const value=s=>Number(String(s||"").replace(/[ €]/g,"").replace(/\.(?=\d{3}(?:[,]|$))/g,"").replace(",","."));
+    const totalLines=lines.filter(x=>/(NET\s*A\s*PAYER|TOTAL\s*(?:TTC|A\s*PAYER|À\s*PAYER)?|MONTANT\s*(?:DU|DÛ)|A\s*PAYER)/i.test(x));
+    let total=null;
+    for(const line of totalLines.reverse()){
+      const matches=line.match(/\d[\d .]*[,.]\d{2}/g);
+      if(matches?.length){total=value(matches[matches.length-1]);break;}
+    }
+    if(total===null){
+      for(const line of lines.slice(-8).reverse()){
+        const matches=line.match(/\d[\d .]*[,.]\d{2}/g);
+        if(matches?.length){total=value(matches[matches.length-1]);break;}
+      }
+    }
+    const excluded=/(TOTAL|SOUS.?TOTAL|TVA|TICKET|CB|CARTE|ESPECES|ESPÈCES|RENDU|MONNAIE|REMISE|FIDELITE|FIDÉLITÉ|MERCI|CLIENT|CAISSE|DATE|HEURE|SIRET|RCS|ADRESSE|TTC|HT|NET A PAYER|A PAYER|MONTANT|PAIEMENT|BANQUE|AUTORISATION|TRANSACTION)/i;
+    const items=[];
+    for(const line of lines){
+      const m=line.match(/^(.+?)\s+(\d[\d ]*[,.]\d{2})\s*€?$/);
+      if(!m||excluded.test(line)||!/[A-Za-zÀ-ÿ]/.test(m[1]))continue;
+      const name=m[1].replace(/^\d+(?:[,.]\d+)?\s*[xX×]\s*/,"").trim();
+      const price=value(m[2]);
+      if(name.length>1&&Number.isFinite(price)&&price>=0)items.push({name,quantity:1,unitPrice:price,total:price});
+    }
+    const dateMatch=String(raw||"").match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/);
+    let date=new Date().toISOString().slice(0,10);
+    if(dateMatch){let y=Number(dateMatch[3]);if(y<100)y+=2000;date=String(y)+"-"+String(dateMatch[2]).padStart(2,"0")+"-"+String(dateMatch[1]).padStart(2,"0");}
+    const merchant=lines.slice(0,8).find(x=>/[A-Za-zÀ-ÿ]{3}/.test(x)&&!/^https?:|^www\./i.test(x)&&!/(ticket|caisse|siret|tva|facture)/i.test(x))||"";
+    return {merchant,date,total,items,raw:String(raw||"")};
+  }
+  function renderReceiptItems(items){
+    const target=$("#receipt-items");if(!target)return;
+    target.innerHTML=items.map(item=>'<div class="form-grid receipt-item-row"><label>Article<input name="item_name" value="'+esc(item.name)+'" maxlength="160"></label><label>Prix (€)<input name="item_price" type="number" min="0" step=".01" value="'+Number(item.total??item.unitPrice??0).toFixed(2)+'"></label></div>').join("");
+  }
+
   const safeName = s => String(s||"ticket").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9._-]/g,"-").slice(-90);
   const money = n => new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"}).format(Number(n)||0);
   const date = v => v ? new Date(v).toLocaleDateString("fr-FR") : "—";
@@ -33,7 +70,7 @@ export function initAccounting(db, root) {
     } else {
       const tickets=rec("ticket"),cards=rec("card"),orders=rec("order").sort((a,b)=>new Date(b.date)-new Date(a.date));
       html=head("Plus","Justificatifs, cartes, historique et sauvegarde.")+
-      '<div class="panel"><div class="panel-head"><div><h2>Justificatifs</h2><small class="muted">Tickets photographiés ou importés, conservés dans un espace privé.</small></div>'+button("📷 Ajouter un ticket","add-ticket","primary")+'</div><div class="receipt-list">'+(tickets.map(x=>{const files=Array.isArray(x.files)?x.files:[];return '<article class="receipt-row"><div class="receipt-info"><strong>'+esc(x.label)+'</strong><small>'+date(x.date)+' · '+esc(x.filename||files.map(f=>f.name).join(", ")||"Sans photo")+'</small><div class="receipt-thumbs">'+files.map(f=>{const u=receiptUrls.get(f.path);return u?'<button type="button" class="receipt-thumb" data-action="view-receipt" data-path="'+esc(f.path)+'" aria-label="Afficher le ticket"><img src="'+u+'" alt="Photo du justificatif"></button>':'<span class="muted">Photo indisponible</span>'}).join("")+'</div></div><div class="receipt-actions"><span class="amount">'+money(x.amount)+'</span>'+button("Supprimer","delete-ticket","danger",x.id)+'</div></article>'}).join("")||'<div class="empty">Aucun justificatif pour le moment.</div>')+'</div></div>'+
+      '<div class="panel"><div class="panel-head"><div><h2>Justificatifs</h2><small class="muted">Tickets photographiés ou importés, conservés dans un espace privé.</small></div>'+button("📷 Ajouter un ticket","add-ticket","primary")+'</div><div class="receipt-list">'+(tickets.map(x=>{const files=Array.isArray(x.files)?x.files:[];return '<article class="receipt-row"><div class="receipt-info"><strong>'+esc(x.label)+'</strong><small>'+date(x.date)+' · '+esc(x.filename||files.map(f=>f.name).join(", ")||"Sans photo")+'</small><small>'+(Array.isArray(x.items)?x.items.length:0)+' article(s) enregistré(s)</small><div class="receipt-thumbs">'+files.map(f=>{const u=receiptUrls.get(f.path);return u?'<button type="button" class="receipt-thumb" data-action="view-receipt" data-path="'+esc(f.path)+'" aria-label="Afficher le ticket"><img src="'+u+'" alt="Photo du justificatif"></button>':'<span class="muted">Photo indisponible</span>'}).join("")+'</div></div><div class="receipt-actions"><span class="amount">'+money(x.amount)+'</span>'+button("Supprimer","delete-ticket","danger",x.id)+'</div></article>'}).join("")||'<div class="empty">Aucun justificatif pour le moment.</div>')+'</div></div>'+
       '<div class="panel"><div class="panel-head"><h2>Cartes de fidélité</h2>'+button("＋ Ajouter","add-card")+'</div><div class="list">'+(cards.map(x=>'<div class="list-row"><div><strong>'+esc(x.label)+'</strong><small>'+esc(x.number||"")+'</small></div><span class="pill">Carte</span></div>').join("")||'<div class="empty">Aucune carte.</div>')+'</div></div>'+
       '<div class="panel"><div class="panel-head"><h2>Historique buvette</h2></div><div class="list">'+(orders.slice(0,25).map(x=>'<div class="list-row"><div><strong>'+date(x.date)+' · '+(x.payment==="caisse"?"Espèces":"Carte")+'</strong><small>'+esc((x.items||[]).map(i=>i.name+" × "+i.qty).join(", "))+(x.cancelled?" · ANNULÉE":"")+'</small></div><div style="text-align:right"><span class="amount">'+money(x.total)+'</span>'+(x.cancelled?"":"<br>"+button("Annuler","cancel-order","danger",x.id))+'</div></div>').join("")||'<div class="empty">Aucune commande.</div>')+'</div></div>'+
       '<div class="panel"><div class="panel-head"><h2>Sauvegarde et transfert</h2></div><p class="muted">Exporter ou importer une sauvegarde JSON de l’ancienne comptabilité.</p><div class="nav-actions">'+button("↓ Exporter","export","primary")+'<label class="secondary" style="display:inline-flex;align-items:center;cursor:pointer">↑ Importer une sauvegarde<input id="accounting-import" type="file" accept="application/json" hidden></label></div></div>';
@@ -45,7 +82,7 @@ export function initAccounting(db, root) {
   function txForm(){modal("Nouvelle opération",'<form id="accounting-tx-form" class="form-grid"><label>Libellé<input name="label" required></label><label>Montant (€)<input name="amount" type="number" step=".01" min=".01" required></label><label>Type<select name="kind"><option value="recette">Recette</option><option value="dépense">Dépense</option></select></label><label>Compte<select name="account"><option value="banque">Banque</option><option value="caisse">Caisse</option></select></label><label>Date<input name="date" type="date" value="'+new Date().toISOString().slice(0,10)+'" required></label><div class="wide"><button class="primary full">Enregistrer</button></div></form>');}
   function stockForm(x={}){const p=Number(x.packsAchetes??1),u=Number(x.achatUnites??1),c=Number(x.prixPack??x.achatTotal??0);modal(x.id?"Modifier le produit":"Ajouter un produit",'<form id="accounting-stock-form" class="form-grid"><label class="wide">Nom du produit<input name="nom" required value="'+esc(x.nom||"")+'"></label><label class="wide">Type de stock<select name="typeStock"><option value="vente" '+((x.typeStock||"vente")==="vente"?"selected":"")+'>Produit vendu à la buvette</option><option value="materiel" '+(x.typeStock==="materiel"?"selected":"")+'>Matériel / consommable</option></select></label><label>Prix d’achat du conditionnement (€)<input name="prixPack" type="number" step=".01" min="0" required value="'+c+'"></label><label>Unités par conditionnement<input name="achatUnites" type="number" min="1" required value="'+u+'"></label><label>Conditionnements achetés<input name="packsAchetes" type="number" min="0" required value="'+p+'"></label><label>Unité de stock<input name="unite" required value="'+esc(x.unite||"unités")+'"></label><label>Nom unité vendue<input name="venteNom" required value="'+esc(x.venteNom||"unité")+'"></label><label>Unités par vente<input name="venteUnites" type="number" step=".01" min=".01" value="'+(x.venteUnites??1)+'"></label><label>Prix de vente (€)<input name="ventePrix" type="number" step=".01" min="0" value="'+(x.ventePrix??0)+'"></label><p class="wide muted">Le stock initial est calculé à partir des conditionnements achetés.</p><div class="wide"><button class="primary full">Enregistrer</button></div></form>');$("#accounting-stock-form").dataset.id=x.id||"";}
   function restockForm(x){modal("Réapprovisionner · "+esc(x.nom),'<form id="accounting-restock-form" class="form-grid" data-id="'+x.id+'"><p class="wide muted">Stock actuel : '+x.quantite+' '+esc(x.unite||"unités")+'</p><label>Quantité ajoutée<input name="quantity" type="number" min="1" step="1" required></label><label>Prix total payé (€)<input name="cost" type="number" min="0" step=".01" required></label><label class="wide">Payé avec<select name="account"><option value="banque">Compte bancaire</option><option value="caisse">Caisse espèces</option></select></label><button class="primary full wide">Valider le réapprovisionnement</button></form>');}
-  async function save(cat,data,id){const payload={category:cat,data,updated_at:new Date().toISOString()};const r=id?await db.from("records").update(payload).eq("id",id):await db.from("records").insert(payload);if(r.error)throw r.error;}
+  async function save(cat,data,id){const payload={category:cat,data,updated_at:new Date().toISOString()};const r=id?await db.from("records").update(payload).eq("id",id):await db.from("records").insert(payload).select("id").single();if(r.error)throw r.error;return id||r.data?.id||null;}
   async function load(){const r=await db.from("records").select("*").order("created_at",{ascending:false});if(r.error)throw r.error;rows=r.data||[];receiptUrls.clear();const files=rec("ticket").flatMap(t=>(Array.isArray(t.files)?t.files:[]));await Promise.all(files.map(async f=>{const {data,error}=await db.storage.from(RECEIPT_BUCKET).createSignedUrl(f.path,3600);if(!error&&data?.signedUrl)receiptUrls.set(f.path,data.signedUrl);}));render();}
   async function checkout(account){const items=Object.entries(cart).filter(([,q])=>q>0).map(([id,qty])=>({id,qty}));if(!items.length)throw Error("La commande est vide.");const r=await db.rpc("tsnt_checkout",{p_account:account,p_items:items});if(r.error)throw r.error;cart={};await load();toast("Vente encaissée, stock mis à jour.");}
   async function cancelOrder(id){if(!confirm("Annuler cette commande ? Le stock sera recrédité et l’écriture inverse créée."))return;const r=await db.rpc("tsnt_cancel_order",{p_order_id:id});if(r.error)throw r.error;await load();toast("Commande annulée.");}
@@ -53,7 +90,33 @@ export function initAccounting(db, root) {
     if(f.id==="accounting-tx-form")await save("transaction",{label:d.label,amount:Number(d.amount)*(d.kind==="dépense"?-1:1),account:d.account,kind:d.kind,date:d.date});
     if(f.id==="accounting-stock-form"){const old=f.dataset.id?rec("stock").find(x=>x.id===f.dataset.id):null;const units=Number(d.achatUnites)||1,packs=Number(d.packsAchetes)||0,price=Number(d.prixPack)||0;await save("stock",{nom:d.nom,typeStock:d.typeStock,quantite:packs*units,unite:d.unite,packsAchetes:packs,achatUnites:units,prixPack:price,achatTotal:packs*price,prixAchatUnitaire:price/units,venteNom:d.venteNom,venteUnites:Number(d.venteUnites),ventePrix:Number(d.ventePrix)},old?.id);}
     if(f.id==="accounting-restock-form"){const p=rec("stock").find(x=>x.id===f.dataset.id);if(!p)throw Error("Produit introuvable.");const q=Number(d.quantity),cost=Number(d.cost),old=Number(p.quantite||0),newQty=old+q;if(!Number.isInteger(q)||q<=0||!Number.isFinite(cost)||cost<0)throw Error("Quantité ou montant invalide.");await save("stock",{...p,quantite:newQty,prixAchatUnitaire:newQty?((old*Number(p.prixAchatUnitaire||0))+cost)/newQty:0},p.id);await save("transaction",{label:"Réapprovisionnement – "+p.nom,amount:-cost,account:d.account,kind:"dépense",date:new Date().toISOString().slice(0,10)});await save("stock_movement",{productId:p.id,productName:p.nom,direction:"in",quantity:q,reason:"Achat – "+money(cost),date:new Date().toISOString()});}
-    if(f.id==="accounting-ticket-form"){const input=f.querySelector('input[name="receipt_files"]'),selected=[...(input?.files||[])];if(!selected.length)throw Error("Ajoute au moins une photo ou un fichier du ticket.");const {data:{user},error:userError}=await db.auth.getUser();if(userError||!user)throw Error("Session expirée. Reconnecte-toi.");const uploaded=[];try{for(const file of selected){if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))throw Error("Format accepté : photo JPG, PNG, WebP ou PDF.");if(file.size>10*1024*1024)throw Error("Chaque fichier doit faire 10 Mo maximum.");const path=user.id+"/"+crypto.randomUUID()+"-"+safeName(file.name);const {error}=await db.storage.from(RECEIPT_BUCKET).upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;uploaded.push({path,name:file.name,type:file.type,size:file.size});}await save("ticket",{label:d.label,amount:Number(d.amount),date:d.date,files:uploaded,filename:uploaded.map(x=>x.name).join(", ")});}catch(err){if(uploaded.length)await db.storage.from(RECEIPT_BUCKET).remove(uploaded.map(x=>x.path));throw err;}}
+    if(f.id==="accounting-ticket-form"){
+      const input=f.querySelector('input[name="receipt_files"]'),selected=[...(input?.files||[])];
+      if(!selected.length)throw Error("Ajoute au moins une photo ou un fichier du ticket.");
+      if(!Number.isFinite(Number(d.amount))||Number(d.amount)<=0)throw Error("Le montant total doit être supérieur à zéro.");
+      const {data:{user},error:userError}=await db.auth.getUser();if(userError||!user)throw Error("Session expirée. Reconnecte-toi.");
+      const uploaded=[];let ticketId=null;
+      try{
+        for(const file of selected){
+          if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type))throw Error("Format accepté : photo JPG, PNG, WebP ou PDF.");
+          if(file.size>10*1024*1024)throw Error("Chaque fichier doit faire 10 Mo maximum.");
+          const path=user.id+"/"+crypto.randomUUID()+"-"+safeName(file.name);
+          const {error}=await db.storage.from(RECEIPT_BUCKET).upload(path,file,{contentType:file.type,upsert:false});
+          if(error)throw error;
+          uploaded.push({path,name:file.name,type:file.type,size:file.size});
+        }
+        const names=[...f.querySelectorAll('input[name="item_name"]')];
+        const prices=[...f.querySelectorAll('input[name="item_price"]')];
+        const items=names.map((el,i)=>({name:el.value.trim(),total:Number(prices[i]?.value||0)})).filter(x=>x.name&&Number.isFinite(x.total));
+        ticketId=await save("ticket",{label:d.label,merchant:d.label,amount:Number(d.amount),date:d.date,account:d.account,items,ocrText:d.ocr_text||"",files:uploaded,filename:uploaded.map(x=>x.name).join(", ")});
+        const tx=await db.from("records").insert({category:"transaction",data:{label:"Ticket – "+d.label,amount:-Number(d.amount),account:d.account,kind:"dépense",date:d.date,ticketId}});
+        if(tx.error)throw tx.error;
+      }catch(err){
+        if(ticketId)await db.from("records").delete().eq("id",ticketId).eq("category","ticket");
+        if(uploaded.length)await db.storage.from(RECEIPT_BUCKET).remove(uploaded.map(x=>x.path));
+        throw err;
+      }
+    }
     if(f.id==="accounting-card-form")await save("card",d);
     $("#accounting-modal")?.remove();await load();toast("Enregistré et synchronisé.");
   }catch(err){toast(err.message||"Une erreur est survenue.");}finally{if(isRestock){f.dataset.busy="0";const submit=f.querySelector('button[type="submit"]');if(submit){submit.disabled=false;submit.textContent="Valider le réapprovisionnement";}}}}
@@ -66,9 +129,26 @@ export function initAccounting(db, root) {
     if(a==="add-stock")stockForm();
     if(a==="edit-stock")stockForm(rec("stock").find(x=>x.id===id)||{});
     if(a==="restock"){const p=rec("stock").find(x=>x.id===id);if(p)restockForm(p);}
-    if(a==="add-ticket")modal("Ajouter un justificatif",'<form id="accounting-ticket-form" class="form-grid"><label class="wide">Libellé de l’achat<input name="label" required placeholder="Ex. Courses buvette, matériel…"></label><label>Montant (€)<input name="amount" type="number" min="0" step=".01" required></label><label>Date<input name="date" type="date" value="'+new Date().toISOString().slice(0,10)+'" required></label><label class="wide">Photo du ticket ou facture<input name="receipt_files" type="file" accept="image/*,application/pdf" capture="environment" multiple required></label><p class="wide muted">Sur téléphone, l’appareil photo peut s’ouvrir directement. Plusieurs photos sont possibles. 10 Mo maximum par fichier.</p><button class="primary full wide">Enregistrer le justificatif</button></form>');
+    if(a==="add-ticket")modal("Scanner un ticket de caisse",'<form id="accounting-ticket-form" class="form-grid"><label class="wide">Magasin / libellé de l’achat<input name="label" required placeholder="Ex. Carrefour – courses buvette"></label><label>Montant total (€)<input name="amount" type="number" min="0" step=".01" required></label><label>Date du ticket<input name="date" type="date" value="'+new Date().toISOString().slice(0,10)+'" required></label><label class="wide">Compte à débiter<select name="account"><option value="banque">Compte bancaire</option><option value="caisse">Caisse espèces</option></select></label><label class="wide">Photo du ticket (JPG, PNG ou WebP) ou facture PDF<input name="receipt_files" type="file" accept="image/*,application/pdf" capture="environment" multiple required></label><button type="button" class="secondary full wide" data-action="scan-ticket">🔎 Lire le ticket automatiquement</button><p id="receipt-ocr-status" class="wide muted" role="status">Prends une photo nette, bien cadrée et lisible, puis lance la lecture automatique.</p><div class="wide"><h3>Articles détectés – à vérifier</h3><div id="receipt-items"></div></div><label class="wide">Texte reconnu (facultatif)<textarea name="ocr_text" rows="3" readonly placeholder="Le texte du ticket apparaîtra ici après le scan."></textarea></label><p class="wide muted">Vérifie toujours les montants avant validation. Les PDF sont conservés comme justificatifs, mais la lecture automatique nécessite une photo.</p><button class="primary full wide">Enregistrer le ticket et la dépense</button></form>'); 
+    if(a==="scan-ticket"){
+      const form=$("#accounting-ticket-form"),input=form?.querySelector('input[name="receipt_files"]'),images=[...(input?.files||[])].filter(f=>f.type.startsWith("image/")),status=$("#receipt-ocr-status");
+      if(!images.length)throw Error("Choisis d’abord une photo du ticket. Les PDF ne peuvent pas être lus automatiquement.");
+      if(status)status.textContent="Chargement du moteur de lecture…";
+      const {createWorker}=await import("https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/+esm");
+      if(!ocrWorkerPromise)ocrWorkerPromise=createWorker("fra",1,{logger:m=>{if(status&&m.status==="recognizing text")status.textContent="Lecture du ticket… "+Math.round((m.progress||0)*100)+" %";}});
+      const worker=await ocrWorkerPromise;let fullText="";
+      for(const imageFile of images){const result=await worker.recognize(imageFile);fullText+="\n"+(result.data.text||"");}
+      const parsed=parseReceiptText(fullText);
+      form.querySelector('[name="ocr_text"]').value=fullText.trim();
+      if(parsed.merchant)form.querySelector('[name="label"]').value=parsed.merchant;
+      form.querySelector('[name="date"]').value=parsed.date;
+      if(parsed.total!==null&&Number.isFinite(parsed.total))form.querySelector('[name="amount"]').value=parsed.total.toFixed(2);
+      renderReceiptItems(parsed.items);
+      if(status)status.textContent="Lecture terminée : "+parsed.items.length+" article(s) détecté(s). Vérifie le magasin, la date, les articles et le total avant d’enregistrer.";
+      if(parsed.total===null)toast("Articles lus, mais le total n’a pas été identifié. Vérifie-le manuellement.");
+    }
     if(a==="view-receipt"){const u=receiptUrls.get(b.dataset.path);if(u)window.open(u,"_blank","noopener");else toast("Photo indisponible. Actualise la page.");}
-    if(a==="delete-ticket"){if(confirm("Supprimer ce justificatif et ses photos ?")){const t=rec("ticket").find(x=>x.id===id);if(t?.files?.length){const {error}=await db.storage.from(RECEIPT_BUCKET).remove(t.files.map(x=>x.path));if(error)throw error;}const {error}=await db.from("records").delete().eq("id",id).eq("category","ticket");if(error)throw error;await load();toast("Justificatif supprimé.");}}
+    if(a==="delete-ticket"){if(confirm("Supprimer ce justificatif, sa dépense associée et ses photos ?")){const t=rec("ticket").find(x=>x.id===id);if(t?.files?.length){const {error}=await db.storage.from(RECEIPT_BUCKET).remove(t.files.map(x=>x.path));if(error)throw error;}const linked=rec("transaction").filter(x=>x.ticketId===id);for(const tx of linked){const {error}=await db.from("records").delete().eq("id",tx.id).eq("category","transaction");if(error)throw error;}const {error}=await db.from("records").delete().eq("id",id).eq("category","ticket");if(error)throw error;await load();toast("Justificatif et dépense supprimés.");}}
     if(a==="add-card")modal("Ajouter une carte",'<form id="accounting-card-form" class="form-grid"><label>Enseigne<input name="label" required></label><label>Numéro<input name="number"></label><button class="primary full wide">Enregistrer</button></form>');
     if(a==="stock-out"){const p=rec("stock").find(x=>x.id===id);if(p){const q=Number(prompt("Quantité à sortir :", "1"));if(!Number.isFinite(q)||q<=0||q>Number(p.quantite))throw Error("Quantité invalide ou stock insuffisant.");const reason=prompt("Motif de la sortie :","Utilisation");await save("stock",{...p,quantite:Number(p.quantite)-q},p.id);await save("stock_movement",{productId:p.id,productName:p.nom,direction:"out",quantity:q,reason:reason||"",date:new Date().toISOString()});await load();toast("Sortie enregistrée.");}}
     if(a==="cart-add"){cart[id]=(cart[id]||0)+1;render();}
