@@ -95,6 +95,8 @@ export function initAccounting(db, root) {
       if(!selected.length)throw Error("Ajoute au moins une photo ou un fichier du ticket.");
       if(!Number.isFinite(Number(d.amount))||Number(d.amount)<=0)throw Error("Le montant total doit être supérieur à zéro.");
       const {data:{user},error:userError}=await db.auth.getUser();if(userError||!user)throw Error("Session expirée. Reconnecte-toi.");
+      const signature=(d.ocr_text||"").toLocaleLowerCase("fr").replace(/[^a-z0-9]/g,"").slice(0,700);
+      if(signature&&rec("ticket").some(t=>t.signature===signature))throw Error("Ce ticket semble déjà avoir été enregistré. Vérifie la liste des justificatifs.");
       const uploaded=[];let ticketId=null;
       try{
         for(const file of selected){
@@ -108,7 +110,7 @@ export function initAccounting(db, root) {
         const names=[...f.querySelectorAll('input[name="item_name"]')];
         const prices=[...f.querySelectorAll('input[name="item_price"]')];
         const items=names.map((el,i)=>({name:el.value.trim(),total:Number(prices[i]?.value||0)})).filter(x=>x.name&&Number.isFinite(x.total));
-        ticketId=await save("ticket",{label:d.label,merchant:d.label,amount:Number(d.amount),date:d.date,account:d.account,items,ocrText:d.ocr_text||"",files:uploaded,filename:uploaded.map(x=>x.name).join(", ")});
+        ticketId=await save("ticket",{label:d.label,merchant:d.label,amount:Number(d.amount),date:d.date,account:d.account,items,ocrText:d.ocr_text||"",signature,files:uploaded,filename:uploaded.map(x=>x.name).join(", ")});
         const tx=await db.from("records").insert({category:"transaction",data:{label:"Ticket – "+d.label,amount:-Number(d.amount),account:d.account,kind:"dépense",date:d.date,ticketId}});
         if(tx.error)throw tx.error;
       }catch(err){
