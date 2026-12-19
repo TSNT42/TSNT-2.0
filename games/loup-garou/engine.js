@@ -306,7 +306,7 @@ export function resolveNight(source) {
   game.nightQueue = [];
   game.nightIndex = 0;
   const bear = living(game).find((player) => player.roleId === "montreur-ours");
-  if (bear) {
+  if (bear && !game.villagePowersDisabled) {
     const check = checkBearGrowl(game.players, bear.id, isWolf, (player) => player.infected);
     game.bearGrowl = check.canCheck && check.growl;
   }
