@@ -715,3 +715,51 @@ test("un Sectaire infecté rejoint le camp des loups et perd sa victoire solo", 
   const result = checkVictory(game);
   assert.notEqual(result.winner, "abominable-sectaire");
 });
+
+
+test("le Comédien reçoit trois rôles temporaires et choisit un pouvoir chaque nuit", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "comedien", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false, comedianRoleIds: ["voyante", "renard", "corbeau"] });
+  const actor = game.players.find(player => player.roleId === "comedien");
+  const night = startNight(game);
+  assert.equal(currentNightAction(night).roleId, "comedien");
+  const context = buildInteractionContext(night, currentNightAction(night));
+  assert.equal(context.comedianRoles.length, 3);
+  assert.throws(() => createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "comedien", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { comedianRoleIds: ["voyante", "renard"] }), /exactement trois/);
+  assert.ok(actor);
+});
+
+test("le Comédien utilise un pouvoir temporaire une seule fois puis consomme le jeton", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "comedien", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false, comedianRoleIds: ["voyante", "renard", "corbeau"] });
+  const actor = game.players.find(player => player.roleId === "comedien");
+  const target = game.players.find(player => player.id !== actor.id && player.camp !== "loups");
+  let result = applyRoleAction(game, { roleId: "corbeau", action: "mark-vote", targetId: target.id }, actor.id);
+  assert.ok(result.players.find(player => player.id === target.id).crowVotes >= 2);
+  assert.deepEqual(result.players.find(player => player.id === actor.id).comedianUsedRoleIds, ["corbeau"]);
+  assert.throws(() => applyRoleAction(result, { roleId: "corbeau", action: "mark-vote", targetId: target.id }, actor.id), /pas disponible/);
+});
+
+test("les jetons du Comédien non utilisés restent disponibles les nuits suivantes", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "comedien", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false, comedianRoleIds: ["voyante", "renard", "corbeau"] });
+  const actor = game.players.find(player => player.roleId === "comedien");
+  actor.comedianUsedRoleIds = ["voyante", "corbeau"];
+  game.day = 1;
+  const night = startNight(game);
+  assert.ok(night.nightQueue.some(action => action.roleId === "comedien" && action.actorIds.includes(actor.id)));
+  assert.deepEqual(buildInteractionContext(night, currentNightAction(night)).comedianRoles.map(item => item.roleId), ["renard"]);
+});
