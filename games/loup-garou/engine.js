@@ -84,6 +84,7 @@ export function startNight(source) {
   if (game.winner) return game;
   game.phase = "night";
   game.day += 1;
+  if (game.scapegoatRestriction && game.scapegoatRestriction.day < game.day) game.scapegoatRestriction = null;
   game.voteMode = false;
   game.voteTargetId = null;
   game.players.forEach((player) => { player.votes = 0; player.crowVotes = 0; player.protected = false; });
@@ -232,6 +233,10 @@ function eliminate(game, playerId, cause) {
     game.villagePowersDisabled = true;
     game.history.push({ type: "ancient-eliminated", day: game.day, text: "L’Ancien a été éliminé par le village : les pouvoirs spéciaux du camp villageois sont désormais perdus." });
   }
+  if (player.roleId === "bouc-emissaire" && cause === "vote-tie") {
+    game.pendingReactions = game.pendingReactions || [];
+    game.pendingReactions.push({ type: "scapegoat-choice", playerId: player.id });
+  }
   if (player.roleId === "chasseur" && !game.villagePowersDisabled && !player.hunterShot) {
     player.hunterShot = true;
     game.pendingReactions = game.pendingReactions || [];
@@ -247,6 +252,35 @@ function eliminate(game, playerId, cause) {
 
 export function currentDeathReaction(game) {
   return game.phase === "death-reaction" ? (game.pendingReactions?.[0] || null) : null;
+}
+
+
+export function resolveScapegoatChoice(source, mode, playerIds) {
+  const game = clone(source);
+  if (game.phase !== "death-reaction") throw new Error("Aucune réaction n'est en attente.");
+  const reaction = currentDeathReaction(game);
+  if (!reaction || reaction.type !== "scapegoat-choice") throw new Error("Le Bouc Émissaire n'est pas en attente de choix.");
+  if (!["allow", "forbid"].includes(mode)) throw new Error("Choix de vote invalide.");
+  const eligible = living(game).filter((player) => player.id !== reaction.playerId);
+  const selected = [...new Set(playerIds || [])];
+  if (!selected.length || selected.some((id) => !eligible.some((player) => player.id === id))) {
+    throw new Error("Sélectionne au moins un joueur encore en vie.");
+  }
+  game.pendingReactions.shift();
+  game.scapegoatRestriction = { day: game.day + 1, mode, playerIds: selected };
+  const selectedNames = eligible.filter((player) => selected.includes(player.id)).map((player) => player.name);
+  game.history.push({
+    type: "scapegoat-choice",
+    day: game.day,
+    text: "Le Bouc Émissaire désigne " + selectedNames.join(", ") + (mode === "allow" ? " comme seuls joueurs autorisés à voter lors de la prochaine journée." : " comme joueurs privés de vote lors de la prochaine journée."),
+  });
+  if (game.pendingReactions.length) {
+    game.phase = "death-reaction";
+    return game;
+  }
+  game.phase = game.afterDeathPhase || "day-end";
+  delete game.afterDeathPhase;
+  return checkVictory(game);
 }
 
 export function resolveDeathReaction(source, targetId) {
@@ -325,11 +359,21 @@ export function resolveNight(source) {
   return continueAfterElimination(game, "day");
 }
 
+
+function canPlayerVote(game, player) {
+  if (player.canVote === false) return false;
+  const restriction = game.scapegoatRestriction;
+  if (!restriction || restriction.day !== game.day) return true;
+  const selected = restriction.playerIds.includes(player.id);
+  return restriction.mode === "allow" ? selected : !selected;
+}
+
 export function addVote(source, targetId) {
   const game = clone(source);
   if (game.phase !== "day") throw new Error("Les votes ne sont possibles que pendant le jour.");
   const target = byId(game, targetId);
   if (!target?.alive) throw new Error("Choisissez un joueur encore en vie.");
+  if (!canPlayerVote(game, target)) throw new Error("Ce joueur ne peut pas voter aujourd’hui.");
   target.votes = (target.votes || 0) + 1;
   return game;
 }
@@ -350,7 +394,7 @@ export function clearVotes(source) {
 export function resolveVote(source) {
   const game = clone(source);
   if (game.phase !== "day") throw new Error("Aucun vote en cours.");
-  const candidates = living(game).filter((player) => player.canVote !== false).map((player) => ({
+  const candidates = living(game).filter((player) => canPlayerVote(game, player)).map((player) => ({
     player, total: (player.votes || 0) + (player.crowVotes || 0),
   })).filter((entry) => entry.total > 0);
   if (!candidates.length) {
@@ -361,6 +405,13 @@ export function resolveVote(source) {
   const max = Math.max(...candidates.map((entry) => entry.total));
   const winners = candidates.filter((entry) => entry.total === max);
   if (winners.length > 1) {
+    const scapegoat = living(game).find((player) => player.roleId === "bouc-emissaire");
+    if (scapegoat) {
+      game.history.push({ type: "vote-tie", day: game.day, text: "Égalité ! Le Bouc Émissaire est éliminé à la place des joueurs ex æquo." });
+      const deaths = eliminate(game, scapegoat.id, "vote-tie");
+      game.lastDeaths = deaths.map((player) => player.id);
+      return continueAfterElimination(game, "day-end");
+    }
     game.history.push({ type: "vote-tie", day: game.day, text: "Égalité ! Le village doit départager les joueurs concernés." });
     game.tiePlayerIds = winners.map((entry) => entry.player.id);
     game.phase = "day-end";
