@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 57 tests automatisés (52 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
+- [x] Moteur local étendu ; 61 tests automatisés (56 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -70,7 +70,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Réaction du Chasseur après élimination, y compris si sa mort est provoquée par le chagrin d’un amoureux ; les tirs peuvent déclencher une nouvelle réaction en chaîne.
 - [x] Bouc Émissaire : remplace les joueurs ex æquo lors d’une égalité et choisit qui pourra voter ou non le lendemain ; le vote est attribué nominativement pour faire respecter cette restriction.
 - [x] Chevalier à l’Épée Rouillée : si les loups le dévorent, le premier loup coupable situé à sa gauche est contaminé et meurt au début de la nuit suivante ; sa disparition est annoncée au matin.
-- [ ] Autres réactions à la mort : Colosse et variantes.
+- [x] Réactions à la mort du Colosse : choix d'un attaquant parmi les loups encore vivants.
 - [x] Petite Fille : phase d'espionnage pendant l'action des loups ; le narrateur confirme si elle a été repérée et le moteur applique sa substitution à la victime.
 - [x] Voleur : deux cartes de réserve réellement ajoutées à la composition (joueurs + 2), sans duplication aléatoire ; échange obligatoire si les deux réserves sont des Loups-Garous.
 - [x] Capitaine : élection au premier jour, voix double, départage des égalités et transmission du titre après élimination.
@@ -184,3 +184,8 @@ La préparation exige trois jetons de pouvoirs compatibles : Voyante, Renard, Co
 - **Marionnettiste** : la première attaque collective des loups détruit sa marionnette ; il survit, son identité est révélée et l'interface indique qu'il ne peut plus parler. Une nouvelle élimination le tue normalement.
 - **Singe Savant** : il est appelé chaque nuit jusqu'à ce qu'il utilise son enquête. Il peut observer plusieurs villageois au cours d'une même nuit, puis arrêter ; s'il découvre un Loup-Garou, il est éliminé immédiatement.
 - **Puissante Mère des Loups** : après l'action collective des loups, elle peut choisir un villageois lors de chacune des deux premières nuits pour le transformer secrètement en Simple Villageois. Le lien amoureux éventuel est conservé.
+
+
+## Pyromane et Vagabonds
+
+Le Pyromane peut désigner une maison une seule fois. Dans cette version numérique, chaque siège de joueur représente une maison : son occupant devient Vagabond, mais reste en jeu avec son rôle et son camp. Si la maison incendiée abrite la victime de l'attaque collective des loups, le premier loup attaquant situé à sa droite est éliminé à sa place et l'attaque ne fait aucune autre victime. Les Vagabonds ne peuvent plus être ciblés par le Pyromane ni par le Corbeau. Cette représentation par siège est une adaptation de l'extension Le Village ; elle ne reproduit pas les bâtiments physiques ni les autres pouvoirs de bâtiments.
