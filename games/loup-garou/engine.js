@@ -37,6 +37,7 @@ export function createGame(names, composition, options = {}) {
     for (let i = 0; i < item.count; i += 1) cards.push(definition);
   }
   const hasThief = cards.some((card) => card.id === "voleur");
+  const hasSectarian = cards.some((card) => card.id === "abominable-sectaire");
   const expectedCards = cleanNames.length + (hasThief ? 2 : 0);
   if (cards.length !== expectedCards) {
     throw new Error(hasThief
@@ -84,6 +85,7 @@ export function createGame(names, composition, options = {}) {
     revealed: dealtCards[index].id === "villageois-villageois",
     publiclyKnown: dealtCards[index].id === "villageois-villageois",
     canVote: true,
+    sectarianGroup: hasSectarian ? (index % 2 === 0 ? "A" : "B") : null,
   }));
   return {
     id: "local-" + Date.now(),
@@ -738,17 +740,20 @@ export function checkVictory(source) {
   const village = alive.filter((player) => player.camp === "village").length;
   const solo = alive.filter((player) => player.camp === "solo");
   const whiteWolf = alive.find((player) => player.roleId === "loup-garou-blanc");
+  const sectarian = alive.find((player) => player.roleId === "abominable-sectaire" && player.camp === "solo");
+  const sectarianOppositionAlive = sectarian && alive.some((player) => player.sectarianGroup && player.sectarianGroup !== sectarian.sectarianGroup);
   const flute = alive.find((player) => player.roleId === "joueur-de-flute");
   const livingLovers = (game.lovers || []).map((id) => byId(game, id)).filter((player) => player?.alive);
   const crossCampLovers = alive.length === 2 && livingLovers.length === 2 && isWolf(livingLovers[0]) !== isWolf(livingLovers[1]);
   if (crossCampLovers) game.winner = "amoureux";
+  else if (sectarian && !sectarianOppositionAlive) game.winner = "abominable-sectaire";
   else if (flute && alive.filter((player) => player.id !== flute.id).every((player) => player.charmed)) game.winner = "joueur-de-flute";
   else if (whiteWolf && alive.length === 1) game.winner = "loup-garou-blanc";
   else if (wolves === 0) game.winner = "village";
   else if (wolves >= village + solo.length) game.winner = "loups";
   if (game.winner) {
     game.phase = "finished";
-    game.history.push({ type: "game-over", winner: game.winner, text: game.winner === "ange" ? "L’Ange a obtenu son élimination au premier jour !" : game.winner === "amoureux" ? "Les amoureux de camps opposés remportent seuls la partie !" : game.winner === "village" ? "Le village a remporté la partie !" : game.winner === "joueur-de-flute" ? "Le Joueur de Flûte a charmé tout le village !" : game.winner === "loup-garou-blanc" ? "Le Loup-Garou Blanc remporte la partie !" : "Les Loups-Garous ont pris le contrôle du village !" });
+    game.history.push({ type: "game-over", winner: game.winner, text: game.winner === "ange" ? "L’Ange a obtenu son élimination au premier jour !" : game.winner === "amoureux" ? "Les amoureux de camps opposés remportent seuls la partie !" : game.winner === "abominable-sectaire" ? "L’Abominable Sectaire a éliminé tout le groupe opposé !" : game.winner === "village" ? "Le village a remporté la partie !" : game.winner === "joueur-de-flute" ? "Le Joueur de Flûte a charmé tout le village !" : game.winner === "loup-garou-blanc" ? "Le Loup-Garou Blanc remporte la partie !" : "Les Loups-Garous ont pris le contrôle du village !" });
   }
   return game;
 }
