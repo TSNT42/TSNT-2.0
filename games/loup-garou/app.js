@@ -25,7 +25,7 @@ const narration = () => {
   }
   return game.history.length ? game.history[game.history.length - 1].text : "Le village attend les instructions du maître du jeu.";
 };
-const phaseName = () => game.phase === "night" ? "LA NUIT" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : "LE JOUR";
+const phaseName = () => game.phase === "setup" ? "PRÉPARATION" : game.phase === "night" ? "LA NUIT" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : "LE JOUR";
 
 function setup() {
   root.innerHTML = [
@@ -93,7 +93,7 @@ function renderGame() {
     '<section class="game-shell"><header class="game-topbar"><div class="game-brand"><span class="brand-emblem small">☾</span><div><b>TSNT GAMES</b><small>LE LOUP-GAROU</small></div></div>',
     '<div class="phase-chip ' + (game.phase === "night" ? "night" : game.phase === "finished" ? "finished" : "day") + '">' + phaseName() + '</div>',
     '<div class="topbar-actions"><span class="living-counter">' + living().length + ' <small>/ ' + game.players.length + ' en vie</small></span><button class="icon-button" id="restart">↺</button></div></header>',
-    '<div class="table-layout"><section class="table-stage"><div class="village-table"><div class="table-center"><div class="center-moon">' + (game.phase === "night" ? "☾" : "☀") + '</div><span>' + phaseName() + '</span><strong>' + (game.phase === "night" ? "Le village dort" : game.phase === "finished" ? "Partie terminée" : "Place au débat") + '</strong><small>' + (game.phase === "night" ? "Nuit " + game.day : "Journée " + game.day) + '</small></div>',
+    '<div class="table-layout"><section class="table-stage"><div class="village-table"><div class="table-center"><div class="center-moon">' + (game.phase === "night" ? "☾" : "☀") + '</div><span>' + phaseName() + '</span><strong>' + (game.phase === "setup" ? "Les rôles sont distribués" : game.phase === "night" ? "Le village dort" : game.phase === "finished" ? "Partie terminée" : "Place au débat") + '</strong><small>' + (game.phase === "night" ? "Nuit " + game.day : "Journée " + game.day) + '</small></div>',
     game.players.map(seat).join(""), '</div><div class="table-legend">Touchez une carte pour voir le rôle · En mode vote, touchez pour compter une voix</div></section>',
     '<aside class="control-panel"><span class="section-kicker">MAÎTRE DU JEU</span><div class="narration-box"><span>NARRATION</span><p>' + esc(last) + '</p></div>',
     controls(), '<div class="panel-bottom"><button class="text-button" id="history">Journal de partie</button><button class="text-button" id="new-game">Nouvelle partie</button></div></aside></div><div id="modal"></div></section>'
