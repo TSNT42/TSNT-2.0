@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   suggestComposition, createGame, startNight, currentNightAction, electCaptain, resolveCaptainSuccession,
-  applyRoleAction, resolveNight, resolveVote, checkVictory, resolveDeathReaction, currentDeathReaction, resolveScapegoatChoice, addVote, castVote,
+  applyRoleAction, buildInteractionContext, resolveNight, resolveVote, checkVictory, resolveDeathReaction, currentDeathReaction, resolveScapegoatChoice, addVote, castVote,
 } from "./engine.js";
 
 const names = ["Ana","Baptiste","Chloé","Dylan","Emma","Farid","Gaël","Hugo"];
