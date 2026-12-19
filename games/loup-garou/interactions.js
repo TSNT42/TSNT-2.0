@@ -1,0 +1,294 @@
+/**
+ * Moteur des interactions privées de rôle — TSNT Games / Loup-Garou.
+ *
+ * Ce module décrit les choix présentés au joueur lorsque le maître du jeu
+ * lui tend le téléphone. Il ne révèle jamais la table complète.
+ * Les effets définitifs seront appliqués par engine.js (à venir).
+ */
+
+export const INTERACTION_VERSION = "0.1.0";
+
+const playerChoices = (players, { excludeIds = [], includeDead = false } = {}) =>
+  (players ?? []).filter((player) =>
+    player && !excludeIds.includes(player.id) &&
+    (includeDead || player.alive !== false)
+  );
+
+const choice = (id, label, description, extra = {}) => ({
+  id, label, description, ...extra,
+});
+
+export const ROLE_INTERACTIONS = Object.freeze({
+  sorciere: {
+    title: "La Sorcière",
+    intro: "Une victime a été attaquée cette nuit.",
+    steps: [
+      {
+        id: "potion",
+        title: "Que souhaitez-vous faire ?",
+        description: "Vous pouvez utiliser chacune de vos potions au maximum une fois.",
+        options: (context) => [
+          choice("save", "SAUVER", context.victimName
+            ? `Sauver ${context.victimName}`
+            : "Utiliser la potion de vie", { tone: "good", disabled: !context.canSave }),
+          choice("kill", "TUER", "Utiliser la potion de mort", { tone: "danger", disabled: !context.canKill }),
+          choice("pass", "NE RIEN FAIRE", "Garder vos potions", { tone: "neutral" }),
+        ],
+      },
+      {
+        id: "victim",
+        title: "Qui souhaitez-vous éliminer ?",
+        description: "Choisissez une personne encore en vie.",
+        visibleWhen: (answers) => answers.potion === "kill",
+        options: (context) => playerChoices(context.players, {
+          excludeIds: context.excludeTargetIds ?? [],
+        }).map((player) => choice(player.id, player.name, "Cette personne sera visée par la potion.")),
+      },
+    ],
+    complete: (answers) => answers.potion === "pass" ||
+      (answers.potion === "save") ||
+      (answers.potion === "kill" && Boolean(answers.victim)),
+    result: (answers) => ({
+      roleId: "sorciere",
+      action: answers.potion,
+      targetId: answers.potion === "kill" ? answers.victim : null,
+    }),
+  },
+
+  voyante: {
+    title: "La Voyante",
+    intro: "Choisissez une personne dont vous souhaitez découvrir l'identité.",
+    steps: [{
+      id: "target",
+      title: "Qui souhaitez-vous sonder ?",
+      description: "Le résultat sera affiché uniquement sur cet écran.",
+      options: (context) => playerChoices(context.players, {
+        excludeIds: [context.actorId],
+      }).map((player) => choice(player.id, player.name, "Découvrir secrètement son rôle.")),
+    }],
+    complete: (answers) => Boolean(answers.target),
+    result: (answers) => ({ roleId: "voyante", action: "reveal-role", targetId: answers.target }),
+  },
+
+  cupidon: {
+    title: "Cupidon",
+    intro: "Désignez les deux personnes qui tomberont amoureuses.",
+    steps: [{
+      id: "lovers",
+      title: "Choisissez les deux amoureux",
+      description: "Touchez deux joueurs différents.",
+      multiple: true,
+      min: 2,
+      max: 2,
+      options: (context) => playerChoices(context.players).map((player) =>
+        choice(player.id, player.name, "Ajouter à la paire d'amoureux.")
+      ),
+    }],
+    complete: (answers) => Array.isArray(answers.lovers) && answers.lovers.length === 2,
+    result: (answers) => ({ roleId: "cupidon", action: "link-lovers", targetIds: answers.lovers }),
+  },
+
+  renard: {
+    title: "Le Renard",
+    intro: "Choisissez le joueur placé au centre du groupe que vous souhaitez flairer.",
+    steps: [{
+      id: "center",
+      title: "Quel groupe souhaitez-vous flairer ?",
+      description: "Le groupe est formé de ce joueur et de ses deux voisins vivants.",
+      options: (context) => playerChoices(context.players).map((player) =>
+        choice(player.id, player.name, "Le joueur central du groupe de trois.")
+      ),
+    }],
+    complete: (answers) => Boolean(answers.center),
+    result: (answers) => ({ roleId: "renard", action: "sniff-group", centerPlayerId: answers.center }),
+  },
+
+  voleur: {
+    title: "Le Voleur",
+    intro: "Choisissez votre nouvelle identité parmi les cartes disponibles.",
+    steps: [{
+      id: "role",
+      title: "Quelle carte choisissez-vous ?",
+      description: "Votre rôle sera remplacé par celui de la carte choisie.",
+      options: (context) => (context.availableRoles ?? []).map((role) =>
+        choice(role.id, role.name, role.summary ?? "Choisir cette identité.")
+      ),
+    }],
+    complete: (answers) => Boolean(answers.role),
+    result: (answers) => ({ roleId: "voleur", action: "exchange-role", newRoleId: answers.role }),
+  },
+
+  "chasseur": {
+    title: "Le Chasseur",
+    intro: "Votre dernier pouvoir vous permet d'entraîner une personne avec vous.",
+    steps: [{
+      id: "target",
+      title: "Qui emportez-vous ?",
+      description: "Choisissez une personne encore en vie.",
+      options: (context) => playerChoices(context.players, {
+        excludeIds: [context.actorId],
+      }).map((player) => choice(player.id, player.name, "Cette personne sera également éliminée.")),
+    }],
+    complete: (answers) => Boolean(answers.target),
+    result: (answers) => ({ roleId: "chasseur", action: "take-down", targetId: answers.target }),
+  },
+
+  "joueur-de-flute": {
+    title: "Le Joueur de Flûte",
+    intro: "Choisissez les personnes que vous souhaitez charmer.",
+    steps: [{
+      id: "targets",
+      title: "Qui souhaitez-vous charmer ?",
+      description: "Sélectionnez jusqu'au nombre de cibles autorisé pour cette nuit.",
+      multiple: true,
+      min: 0,
+      maxFromContext: "maxTargets",
+      options: (context) => playerChoices(context.players, {
+        excludeIds: context.alreadyCharmedIds ?? [],
+      }).map((player) => choice(player.id, player.name, "Ajouter ou retirer cette cible.")),
+    }],
+    complete: (answers) => Array.isArray(answers.targets),
+    result: (answers) => ({ roleId: "joueur-de-flute", action: "charm", targetIds: answers.targets ?? [] }),
+  },
+
+  corbeau: {
+    title: "Le Corbeau",
+    intro: "Désignez la personne sur laquelle vous souhaitez faire peser votre accusation.",
+    steps: [{
+      id: "target",
+      title: "Qui désignez-vous ?",
+      description: "Cette personne recevra des voix supplémentaires au prochain vote.",
+      options: (context) => playerChoices(context.players).map((player) =>
+        choice(player.id, player.name, "Ajouter les voix du Corbeau.")
+      ),
+    }],
+    complete: (answers) => Boolean(answers.target),
+    result: (answers) => ({ roleId: "corbeau", action: "mark-vote", targetId: answers.target }),
+  },
+
+  "loup-garou": {
+    title: "Les Loups-Garous",
+    intro: "Les loups choisissent ensemble leur victime.",
+    steps: [{
+      id: "victim",
+      title: "Qui attaquez-vous ?",
+      description: "Le choix est commun au groupe des Loups-Garous.",
+      options: (context) => playerChoices(context.players, {
+        excludeIds: context.wolfPlayerIds ?? [],
+      }).map((player) => choice(player.id, player.name, "Désigner comme victime de la nuit.")),
+    }],
+    complete: (answers) => Boolean(answers.victim),
+    result: (answers) => ({ roleId: "loup-garou", action: "wolf-attack", targetId: answers.victim }),
+  },
+
+  salvateur: {
+    title: "Le Salvateur",
+    intro: "Choisissez la personne que vous souhaitez protéger cette nuit.",
+    steps: [{
+      id: "target",
+      title: "Qui protégez-vous ?",
+      description: "Les restrictions de protection sont appliquées par les règles de la partie.",
+      options: (context) => playerChoices(context.players, {
+        excludeIds: context.forbiddenTargetIds ?? [],
+      }).map((player) => choice(player.id, player.name, "Protéger cette personne cette nuit.")),
+    }],
+    complete: (answers) => Boolean(answers.target),
+    result: (answers) => ({ roleId: "salvateur", action: "protect", targetId: answers.target }),
+  },
+});
+
+export function getRoleInteraction(roleId) {
+  return ROLE_INTERACTIONS[roleId] ?? null;
+}
+
+/**
+ * Crée une session d'interaction indépendante.
+ * onComplete reçoit un choix brut : le moteur de partie doit encore le valider
+ * et appliquer ses effets avant de modifier l'état officiel de la partie.
+ */
+export function createInteractionSession({ roleId, context = {}, onComplete = () => {} }) {
+  const definition = getRoleInteraction(roleId);
+  if (!definition) throw new Error(`Aucune interaction configurée pour le rôle : ${roleId}`);
+
+  let stepIndex = 0;
+  let answers = {};
+  let completed = false;
+
+  const getVisibleSteps = () => definition.steps.filter((step) =>
+    !step.visibleWhen || step.visibleWhen(answers)
+  );
+
+  const getCurrentStep = () => getVisibleSteps()[stepIndex] ?? null;
+
+  const snapshot = () => {
+    const step = getCurrentStep();
+    if (!step) return { roleId, title: definition.title, intro: definition.intro, done: true };
+    const options = step.options(context);
+    return {
+      roleId,
+      title: definition.title,
+      intro: definition.intro,
+      stepId: step.id,
+      stepTitle: step.title,
+      description: step.description,
+      multiple: Boolean(step.multiple),
+      min: step.min ?? 1,
+      max: step.maxFromContext ? Number(context[step.maxFromContext] ?? 2) : (step.max ?? 1),
+      selected: answers[step.id] ?? (step.multiple ? [] : null),
+      options,
+      stepNumber: stepIndex + 1,
+      stepCount: getVisibleSteps().length,
+      done: false,
+    };
+  };
+
+  const select = (value) => {
+    if (completed) throw new Error("Cette interaction est déjà terminée.");
+    const step = getCurrentStep();
+    if (!step) throw new Error("Aucune étape active.");
+    if (step.multiple) {
+      const current = [...(answers[step.id] ?? [])];
+      const next = current.includes(value)
+        ? current.filter((id) => id !== value)
+        : [...current, value];
+      const max = step.maxFromContext ? Number(context[step.maxFromContext] ?? 2) : (step.max ?? Infinity);
+      if (next.length > max) return snapshot();
+      answers[step.id] = next;
+    } else {
+      const valid = step.options(context).some((option) => option.id === value && !option.disabled);
+      if (!valid) throw new Error("Choix invalide.");
+      answers[step.id] = value;
+    }
+    return snapshot();
+  };
+
+  const next = () => {
+    if (completed) throw new Error("Cette interaction est déjà terminée.");
+    const step = getCurrentStep();
+    if (!step) return finish();
+    const value = answers[step.id];
+    const valid = step.multiple
+      ? Array.isArray(value) && value.length >= (step.min ?? 0)
+      : Boolean(value);
+    if (!valid) throw new Error("Effectuez votre choix avant de continuer.");
+    stepIndex += 1;
+    if (!getCurrentStep()) return finish();
+    return snapshot();
+  };
+
+  const finish = () => {
+    if (!definition.complete(answers)) throw new Error("L'interaction n'est pas complète.");
+    completed = true;
+    const result = definition.result(answers);
+    onComplete(result);
+    return { ...result, done: true };
+  };
+
+  const cancel = () => {
+    if (completed) return;
+    completed = true;
+    return { roleId, cancelled: true };
+  };
+
+  return { snapshot, select, next, cancel };
+}
