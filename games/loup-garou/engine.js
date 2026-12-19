@@ -63,7 +63,8 @@ export function createGame(names, composition, options = {}) {
     infected: false,
     protected: false,
     ancientLives: dealtCards[index].id === "ancien" ? 1 : 0,
-    revealed: false,
+    revealed: dealtCards[index].id === "villageois-villageois",
+    publiclyKnown: dealtCards[index].id === "villageois-villageois",
     canVote: true,
   }));
   return {
@@ -128,6 +129,9 @@ export function startNight(source) {
       }
     } else if (entry.id === "loup-garou-blanc") {
       if (game.day % 2 === 0) for (const player of living(game).filter((candidate) => candidate.roleId === entry.id)) queue.push({ roleId: entry.id, actorIds: [player.id] });
+    } else if (entry.id === "deux-soeurs" || entry.id === "trois-freres") {
+      const siblings = living(game).filter((player) => player.roleId === entry.id);
+      if (siblings.length) queue.push({ roleId: entry.id, actorIds: siblings.map((player) => player.id) });
     } else {
       for (const player of living(game).filter((candidate) => candidate.roleId === entry.id)) {
         queue.push({ roleId: entry.id, actorIds: [player.id] });
@@ -172,6 +176,9 @@ export function buildInteractionContext(game, action) {
     maxTargets: 2,
     availableRoles: (game.hiddenCards || []).map((card, index) => ({ id: card.roleId, name: card.roleName, camp: card.camp, index, summary: role(card.roleId)?.summary || "" })),
     modelId: actor?.modelId || null,
+    relatedPlayers: actor && ["deux-soeurs", "trois-freres"].includes(actor.roleId)
+      ? living(game).filter((player) => player.roleId === actor.roleId).map((player) => ({ id: player.id, name: player.name }))
+      : [],
     hiddenCardsAreWolves: (game.hiddenCards || []).length === 2 && game.hiddenCards.every((card) => card.camp === "loups"),
     isWerewolf: isWolf,
   };
@@ -260,6 +267,19 @@ export function applyRoleAction(source, result, actorId) {
       actor.roleId = nextRole.id; actor.roleName = nextRole.name; actor.camp = nextRole.camp;
       game.history.push({ type: "thief-exchange", day: game.day, text: actor.name + " a échangé sa carte contre une carte du centre." });
     }
+  } else if (result.roleId === "chien-loup" && action === "choose-camp") {
+    if (!["village", "loups"].includes(result.camp)) throw new Error("Choisis un camp valide.");
+    actor.camp = result.camp;
+    actor.chosenCamp = true;
+    actor.roleName = result.camp === "loups" ? "Chien-Loup (camp des Loups-Garous)" : "Chien-Loup (camp du village)";
+    if (result.camp === "loups") {
+      const wolfAction = game.nightQueue.find((entry, index) => entry.roleId === "loup-garou" && index > game.nightIndex);
+      if (wolfAction) wolfAction.actorIds = living(game).filter(isWolf).map((player) => player.id);
+    }
+    game.history.push({ type: "dog-wolf-choice", day: game.day, text: "Le Chien-Loup a choisi son camp en secret." });
+  } else if (["deux-soeurs", "trois-freres"].includes(result.roleId) && action === "recognize-siblings") {
+    const names = living(game).filter((player) => player.roleId === result.roleId).map((player) => player.name);
+    result.privateMessage = "Vous reconnaissez les membres de votre groupe : " + names.join(", ") + ".";
   } else if (result.roleId === "enfant-sauvage" && action === "choose-model") {
     const target = byId(game, result.targetId);
     if (!target?.alive || target.id === actor.id || target.camp !== "village") throw new Error("L'Enfant Sauvage doit choisir un autre joueur vivant du village comme modèle.");
