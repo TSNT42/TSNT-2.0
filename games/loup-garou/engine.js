@@ -145,8 +145,6 @@ export function startNight(source) {
     .filter((entry) => entry.id !== "montreur-ours" && entry.id !== "petite-fille");
   const queue = [];
   const seen = new Set();
-  const comedian = living(game).find((player) => player.roleId === "comedien");
-  if (comedian && (game.comedianRoles || []).some((item) => !(comedian.comedianUsedRoleIds || []).includes(item.roleId))) queue.push({ roleId: "comedien", actorIds: [comedian.id] });
   const littleGirl = living(game).find((player) => player.roleId === "petite-fille");
   for (const entry of ordered) {
     if (entry.id === "loup-garou" || entry.id === "grand-mechant-loup") {
