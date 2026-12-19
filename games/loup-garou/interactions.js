@@ -21,37 +21,43 @@ const choice = (id, label, description, extra = {}) => ({
 export const ROLE_INTERACTIONS = Object.freeze({
   sorciere: {
     title: "La Sorcière",
-    intro: "Une victime a été attaquée cette nuit.",
+    intro: "Les Loups-Garous ont attaqué. Vous pouvez encore agir sur le destin du village.",
     steps: [
       {
-        id: "potion",
-        title: "Que souhaitez-vous faire ?",
-        description: "Vous pouvez utiliser chacune de vos potions au maximum une fois.",
+        id: "save",
+        title: "Potion de vie",
+        description: context => context.victimName ? "La victime des loups est " + context.victimName + ". Voulez-vous la sauver ?" : "Aucune victime des loups à sauver cette nuit.",
         options: (context) => [
-          choice("save", "SAUVER", context.victimName
-            ? `Sauver ${context.victimName}`
-            : "Utiliser la potion de vie", { tone: "good", disabled: !context.canSave }),
-          choice("kill", "TUER", "Utiliser la potion de mort", { tone: "danger", disabled: !context.canKill }),
-          choice("pass", "NE RIEN FAIRE", "Garder vos potions", { tone: "neutral" }),
+          choice("save", "SAUVER", context.victimName ? "Utiliser votre potion de vie" : "Aucune victime à sauver", { tone: "good", disabled: !context.canSave }),
+          choice("no-save", "NE PAS SAUVER", "Conserver ou ne pas utiliser cette potion."),
+        ],
+      },
+      {
+        id: "kill",
+        title: "Potion de mort",
+        description: "Souhaitez-vous utiliser votre seconde potion pour éliminer un joueur ?",
+        options: (context) => [
+          choice("kill", "TUER", "Choisir une victime avec la potion de mort", { tone: "danger", disabled: !context.canKill }),
+          choice("no-kill", "NE PAS TUER", "Conserver ou ne pas utiliser cette potion."),
         ],
       },
       {
         id: "victim",
         title: "Qui souhaitez-vous éliminer ?",
         description: "Choisissez une personne encore en vie.",
-        visibleWhen: (answers) => answers.potion === "kill",
+        visibleWhen: (answers) => answers.kill === "kill",
         options: (context) => playerChoices(context.players, {
           excludeIds: context.excludeTargetIds ?? [],
         }).map((player) => choice(player.id, player.name, "Cette personne sera visée par la potion.")),
       },
     ],
-    complete: (answers) => answers.potion === "pass" ||
-      (answers.potion === "save") ||
-      (answers.potion === "kill" && Boolean(answers.victim)),
+    complete: (answers) => Boolean(answers.save && answers.kill) &&
+      (answers.kill !== "kill" || Boolean(answers.victim)),
     result: (answers) => ({
       roleId: "sorciere",
-      action: answers.potion,
-      targetId: answers.potion === "kill" ? answers.victim : null,
+      action: "brew",
+      save: answers.save === "save",
+      targetId: answers.kill === "kill" ? answers.victim : null,
     }),
   },
 
