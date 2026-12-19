@@ -24,3 +24,6 @@ jobs:
         with:
           node-version: 20
       - run: npm test
+      - run: node --check app.js
+      - run: node --check engine.js
+      - run: node --check interactions.js
