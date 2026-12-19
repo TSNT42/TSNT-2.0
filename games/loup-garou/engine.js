@@ -49,17 +49,19 @@ export function createGame(names, composition, options = {}) {
     [cards[i], cards[j]] = [cards[j], cards[i]];
   }
   if (hasThief) {
+    // Le Voleur et au moins un Loup-Garou doivent toujours faire partie des cartes distribuées.
     let thiefIndex = cards.findIndex((card) => card.id === "voleur");
+    let wolfIndex = cards.findIndex((card) => card.camp === "loups");
+    if (wolfIndex >= cleanNames.length) {
+      const replaceableIndex = cards.slice(0, cleanNames.length)
+        .findIndex((card) => card.id !== "voleur" && card.camp !== "loups");
+      if (replaceableIndex < 0) throw new Error("Impossible de distribuer un Loup-Garou sans retirer le Voleur.");
+      [cards[replaceableIndex], cards[wolfIndex]] = [cards[wolfIndex], cards[replaceableIndex]];
+    }
+    thiefIndex = cards.findIndex((card) => card.id === "voleur");
     if (thiefIndex >= cleanNames.length) {
-      // Garantit que le Voleur et au moins un Loup-Garou sont distribués.
-      let wolfIndex = cards.findIndex((card) => card.camp === "loups");
-      if (wolfIndex >= cleanNames.length) {
-        const replaceableIndex = cards.slice(0, cleanNames.length).findIndex((card) => card.camp !== "loups");
-        if (replaceableIndex < 0) throw new Error("Impossible de distribuer le Voleur sans retirer tous les Loups-Garous.");
-        [cards[replaceableIndex], cards[wolfIndex]] = [cards[wolfIndex], cards[replaceableIndex]];
-      }
-      thiefIndex = cards.findIndex((card) => card.id === "voleur");
-      const replaceableIndex = cards.slice(0, cleanNames.length).findIndex((card) => card.camp !== "loups");
+      const replaceableIndex = cards.slice(0, cleanNames.length)
+        .findIndex((card) => card.camp !== "loups");
       if (replaceableIndex < 0) throw new Error("Impossible de distribuer le Voleur sans retirer tous les Loups-Garous.");
       [cards[replaceableIndex], cards[thiefIndex]] = [cards[thiefIndex], cards[replaceableIndex]];
     }
