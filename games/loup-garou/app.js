@@ -18,6 +18,8 @@ let exchangeEndsAt = null;
 let exchangeUnlocked = true;
 let selectedScapegoatIds = [];
 let selectedVoterId = null;
+let comedianRoleIds = ["voyante", "renard", "corbeau"];
+const COMEDIAN_ROLE_OPTIONS = ["voyante", "renard", "corbeau", "salvateur"];
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const role = (id) => ROLE_CATALOG.find((r) => r.id === id);
@@ -52,7 +54,7 @@ function setup() {
     '<section class="setup-card"><div class="section-kicker">01 — LE VILLAGE</div><h2>Qui joue ce soir ?</h2><p>Un prénom par ligne, dans l’ordre autour de la table.</p><textarea id="names" rows="10">' + esc(names.join("\n")) + '</textarea><div class="player-count-line"><span>Joueurs inscrits</span><b id="player-count">' + names.length + '</b></div><div class="exchange-setup"><label><input id="captain-enabled" type="checkbox" checked> Élection d’un Capitaine (voix double et succession)</label><small>Élection publique au premier jour ; le Capitaine départage les égalités.</small><label for="exchange-duration">Temps d’échange avant le vote</label><select id="exchange-duration"><option value="0">Sans minuterie</option><option value="30">30 secondes</option><option value="60" selected>1 minute (par défaut)</option><option value="90">1 min 30</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select><small>Ce temps démarre automatiquement au réveil du village, chaque journée.</small></div></section>',
     '<section class="setup-card"><div class="section-kicker">02 — LES PERSONNAGES</div><h2>Composer la partie</h2><p>La composition est suggérée selon le nombre de joueurs. Tu peux modifier les cartes.</p>',
     '<div class="composition-tools"><button id="auto" class="soft-button">↻ Composition conseillée</button><b id="card-count">' + totalCards() + ' / ' + requiredCards() + '</b></div>',
-    '<div id="composition">' + compositionRows() + '</div><div class="composition-footer"><span id="status"></span><button id="add-role" class="soft-button">＋ Ajouter un rôle</button></div></section>',
+    '<div id="composition">' + compositionRows() + '</div>' + (composition.some((item) => item.roleId === "comedien" && item.count > 0) ? '<div class="exchange-setup"><label for="comedian-roles">Les 3 rôles proposés au Comédien</label><select id="comedian-roles" multiple size="4">' + COMEDIAN_ROLE_OPTIONS.map((id) => '<option value="' + id + '" ' + (comedianRoleIds.includes(id) ? 'selected' : '') + '>' + esc(role(id).name) + '</option>').join('') + '</select><small>Choisis trois jetons de pouvoirs compatibles. Chaque pouvoir pourra être utilisé une fois.</small></div>' : '') + '<div class="composition-footer"><span id="status"></span><button id="add-role" class="soft-button">＋ Ajouter un rôle</button></div></section>',
     '</div><footer class="setup-bottom"><div><b>Partie locale sur cet appareil</b><small>Les rôles et actions restent sur le téléphone du maître du jeu.</small></div>' + (savedSession ? '<button id="resume-game" class="soft-button">↻ Reprendre la partie sauvegardée</button>' : '') + '<button id="start" class="gold-button">Distribuer les rôles →</button></footer>',
     '<p class="setup-footnote">Pour une action secrète, tends le téléphone au joueur concerné. Il choisit, valide, puis te rend le téléphone.</p></section>'
   ].join("");
@@ -71,6 +73,7 @@ function setup() {
     const next = ROLE_CATALOG.find((r) => r.id !== "simple-villageois" && !composition.some((x) => x.roleId === r.id));
     if (next) { composition.push({roleId:next.id,count:1}); setup(); }
   };
+  $("#comedian-roles")?.addEventListener("change", (e) => { comedianRoleIds = [...e.target.selectedOptions].map((option) => option.value); status(); });
   $("#composition").addEventListener("change", (e) => {
     const row = e.target.closest("[data-index]");
     if (!row) return;
@@ -90,7 +93,7 @@ function setup() {
     }
   });
   $("#start").onclick = () => {
-    try { game = createGame(names, composition, { captainEnabled }); game.phase = "setup"; renderGame(); }
+    try { game = createGame(names, composition, { captainEnabled, comedianRoleIds }); game.phase = "setup"; renderGame(); }
     catch (e) { $("#status").textContent = e.message; $("#status").classList.add("error"); }
   };
   status();
@@ -152,7 +155,7 @@ function controls() {
     const action = currentNightAction(game);
     if (!action) return '<div class="action-card"><b>La nuit est terminée</b><p>Toutes les actions prévues ont été traitées.</p><button class="gold-button full-width" id="resolve-night">Réveiller le village →</button></div>';
     const r = role(action.roleId), actors = action.actorIds.map((id) => game.players.find((p)=>p.id===id)?.name).filter(Boolean);
-    const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage","petite-fille-detection","chien-loup","deux-soeurs","trois-freres","juge-begue"].includes(action.roleId);
+    const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage","petite-fille-detection","chien-loup","deux-soeurs","trois-freres","juge-begue","comedien"].includes(action.roleId);
     return '<div class="action-card"><span class="section-kicker">PROCHAIN RÔLE</span><h2>' + esc(r?.name || action.roleId) + '</h2><p>' + esc(actors.join(", ")) + '</p>' +
       (interactive ? '<button class="gold-button full-width" id="interact">Présenter le téléphone →</button>' : '<p>Pas d’interaction disponible pour ce rôle dans cette version.</p><button class="soft-button full-width" id="skip">Passer ce rôle</button>') + '</div>';
   }
@@ -238,7 +241,17 @@ function openInteraction() {
     context.hiddenCardsAreWolves=(game.hiddenCards||[]).length===2 && game.hiddenCards.every(card=>card.camp==="loups");
   }
   interactionHandle=mountRoleInteraction(root,{roleId:action.roleId,context,
-    onComplete:(result)=>{try{game=applyRoleAction(game,result,actorId);game=advanceNight(game);interactionHandle?.close();interactionHandle=null;renderGame();}catch(e){interactionHandle=null;renderGame();alert(e.message);}},
+    onComplete:(result)=>{try{
+      if(action.roleId==="comedien") {
+        const temporaryRoleId=result.temporaryRoleId;
+        const temporaryContext=buildInteractionContext(game,{roleId:temporaryRoleId,actorIds:[actorId]});
+        temporaryContext.actorId=actorId;
+        interactionHandle?.close();
+        interactionHandle=mountRoleInteraction(root,{roleId:temporaryRoleId,context:temporaryContext,onComplete:(powerResult)=>{try{game=applyRoleAction(game,powerResult,actorId);game=advanceNight(game);interactionHandle?.close();interactionHandle=null;renderGame();}catch(error){interactionHandle=null;renderGame();alert(error.message);}},onCancel:()=>{interactionHandle=null;renderGame();}});
+        return;
+      }
+      game=applyRoleAction(game,result,actorId);game=advanceNight(game);interactionHandle?.close();interactionHandle=null;renderGame();
+    }catch(e){interactionHandle=null;renderGame();alert(e.message);}},
     onCancel:()=>{interactionHandle=null;renderGame();}
   });
 }
@@ -253,13 +266,13 @@ function modal(title,body,html=false) {
 
 function persistGame() {
   if (!game) return;
-  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled });
+  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled, comedianRoleIds });
 }
 function resumeSavedGame() {
   const saved = loadSession(window.localStorage);
   if (!saved) { alert("Aucune sauvegarde valide n’a été trouvée sur cet appareil."); setup(); return; }
   game = saved.game; names = saved.names; composition = saved.composition; voteMode = saved.voteMode;
-  exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled;
+  exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled; comedianRoleIds = saved.comedianRoleIds || comedianRoleIds;
   selectedScapegoatIds = []; selectedVoterId = null;
   renderGame();
   if (game.phase === "day" && !exchangeUnlocked && saved.exchangeRemainingSeconds > 0) startExchangeTimer(saved.exchangeRemainingSeconds);
