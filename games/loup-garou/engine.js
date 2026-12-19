@@ -102,6 +102,9 @@ export function createGame(names, composition, options = {}) {
     nightQueue: [],
     nightIndex: 0,
     night: { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, pyromaneTargetId: null, wolfActorIds: [], saved: false, actions: [] },
+    spiritismCardsRemaining: 5,
+    firstEliminatedId: null,
+    pendingSpiritism: null,
     lovers: [],
     pendingReactions: [],
     voteRecords: [],
@@ -270,6 +273,13 @@ export function applyRoleAction(source, result, actorId) {
       if (!actor.potions.kill || !byId(game, result.targetId)?.alive) throw new Error("La potion de mort n'est pas disponible ou la cible est invalide.");
       game.night.poisonVictimId = result.targetId; actor.potions.kill = false;
     }
+  } else if (result.roleId === "gitane" && action === "use-spiritism") {
+    if (actor.roleId !== "gitane" || game.spiritismCardsRemaining <= 0) throw new Error("La Gitane n’a plus de carte Spiritisme disponible.");
+    const spirite = byId(game, result.targetId);
+    if (!spirite?.alive) throw new Error("Choisis un Spirite encore en vie.");
+    game.spiritismCardsRemaining -= 1;
+    game.pendingSpiritism = { spiriteId: spirite.id, answererId: game.firstEliminatedId || null, cardNumber: 5 - game.spiritismCardsRemaining, announcedDay: game.day };
+    result.privateMessage = "Une carte Spiritisme a été confiée au Spirite. Utilisez une carte physique de Nouvelle Lune et faites poser sa question à voix haute.";
   } else if (result.roleId === "pyromane" && action === "mark-building") {
     const target = byId(game, result.targetId);
     if (actor.roleId !== "pyromane" || actor.pyromaneUsed || !target?.alive || target.vagabond) throw new Error("Le Pyromane doit choisir une maison encore occupée et n’utilise son pouvoir qu’une fois.");
@@ -393,6 +403,10 @@ function eliminate(game, playerId, cause) {
   if (!player || !player.alive) return [];
   player.alive = false;
   player.deathCause = cause;
+  if (!game.firstEliminatedId) {
+    game.firstEliminatedId = player.id;
+    if (game.pendingSpiritism && !game.pendingSpiritism.answererId) game.pendingSpiritism.answererId = player.id;
+  }
   const deaths = [player];
   for (const child of game.players.filter((candidate) => candidate.alive && candidate.roleId === "enfant-sauvage" && candidate.modelId === player.id)) {
     child.roleId = "loup-garou";
