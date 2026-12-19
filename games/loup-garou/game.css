@@ -28,3 +28,8 @@
 .exchange-clock-card span{font-size:9px;letter-spacing:.18em;color:var(--gold);font-weight:850}
 .exchange-clock-card strong{font:600 clamp(28px,4vw,38px) ui-monospace,monospace;color:var(--gold2);font-variant-numeric:tabular-nums}
 .exchange-clock-card small{font-size:10px;color:var(--muted)}
+
+.hunter-reaction-card{border-color:#d8b77c77;background:linear-gradient(145deg,#322d22,#171f19)}
+.hunter-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:34vh;overflow:auto;padding-right:2px}
+.hunter-targets .soft-button{text-align:center}
+@media(max-width:560px){.hunter-targets{grid-template-columns:1fr}}
