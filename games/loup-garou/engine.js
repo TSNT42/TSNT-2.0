@@ -357,8 +357,9 @@ export function resolveDeathReaction(source, targetId) {
   const game = clone(source);
   if (game.phase !== "death-reaction") throw new Error("Aucune réaction après une élimination n'est en attente.");
   const reaction = currentDeathReaction(game);
-  if (!reaction || reaction.type !== "hunter-shot") throw new Error("Réaction inconnue.");
+  if (!reaction) throw new Error("Réaction inconnue.");
   if (reaction.type === "captain-succession") return resolveCaptainSuccession(game, targetId);
+  if (reaction.type !== "hunter-shot") throw new Error("Réaction inconnue.");
   const hunter = byId(game, reaction.playerId);
   const target = byId(game, targetId);
   if (!hunter || hunter.alive || !target?.alive || target.id === hunter.id) throw new Error("Choisis un joueur encore en vie.");
@@ -486,8 +487,6 @@ export function castVote(source, voterId, targetId) {
   if (!voter?.alive || !canPlayerVote(game, voter)) throw new Error("Ce joueur n'est pas autorisé à voter aujourd'hui.");
   if (!target?.alive) throw new Error("Choisissez une cible encore en vie.");
   if ((game.voteRecords || []).some(record => record.voterId === voterId)) throw new Error("Ce joueur a déjà voté aujourd'hui.");
-  game.voteRecords = game.voteRecords || [];
-  game.voteRecords.push({ voterId, targetId });
   const weight = voterId === game.captainId ? 2 : 1;
   target.votes = (target.votes || 0) + weight;
   game.voteRecords = game.voteRecords || [];
@@ -520,7 +519,7 @@ export function resolveVote(source) {
   const restrictedDay = game.scapegoatRestriction?.day === game.day;
   const candidates = living(game).map((player) => {
     const recordedVotes = restrictedDay
-      ? (game.voteRecords || []).filter(record => record.targetId === player.id && canPlayerVote(game, byId(game, record.voterId))).length
+      ? (game.voteRecords || []).filter(record => record.targetId === player.id && canPlayerVote(game, byId(game, record.voterId))).reduce((sum, record) => sum + (record.weight || 1), 0)
       : (player.votes || 0);
     return { player, total: recordedVotes + (player.crowVotes || 0) };
   }).filter((entry) => entry.total > 0);
