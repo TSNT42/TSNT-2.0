@@ -268,7 +268,7 @@ export function createInteractionSession({ roleId, context = {}, onComplete = ()
       intro: definition.intro,
       stepId: step.id,
       stepTitle: step.title,
-      description: step.description,
+      description: typeof step.description === "function" ? step.description(context, answers) : step.description,
       multiple: Boolean(step.multiple),
       min: step.min ?? 1,
       max: step.maxFromContext ? Number(context[step.maxFromContext] ?? 2) : (step.max ?? 1),
