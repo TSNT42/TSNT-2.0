@@ -137,7 +137,7 @@ function speakNarration() {
 function seat(player,index) {
   const a = -Math.PI/2 + index * Math.PI*2/game.players.length;
   const x = 50 + Math.cos(a)*43, y = 50 + Math.sin(a)*41;
-  return '<button class="player-seat ' + (!player.alive ? "is-dead" : player.camp === "loups" ? "is-wolf" : "") + '" data-player="' + player.id + '" style="--x:' + x + '%;--y:' + y + '%"><span class="seat-avatar">' + (!player.alive ? "†" : player.camp === "loups" ? "♟" : "♙") + '</span><span class="seat-name">' + esc(player.name) + '</span><span class="seat-role">' + esc(player.roleName) + '</span>' + (player.publiclyKnown ? '<span class="seat-votes">Identité connue</span>' : "") + (player.votes ? '<span class="seat-votes">' + (player.votes + (player.crowVotes||0)) + ' voix</span>' : "") + '</button>';
+  return '<button class="player-seat ' + (!player.alive ? "is-dead" : player.camp === "loups" ? "is-wolf" : "") + '" data-player="' + player.id + '" style="--x:' + x + '%;--y:' + y + '%"><span class="seat-avatar">' + (!player.alive ? "†" : player.camp === "loups" ? "♟" : "♙") + '</span><span class="seat-name">' + esc(player.name) + '</span><span class="seat-role">' + esc(player.roleName) + '</span>' + (player.publiclyKnown ? '<span class="seat-votes">Identité connue</span>' : "") + (player.sectarianGroup ? '<span class="seat-votes">Groupe ' + player.sectarianGroup + '</span>' : "") + (player.votes ? '<span class="seat-votes">' + (player.votes + (player.crowVotes||0)) + ' voix</span>' : "") + '</button>';
 }
 function isAllowedVoter(player) {
   if(player.canVote===false)return false;
