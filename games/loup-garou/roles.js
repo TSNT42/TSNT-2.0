@@ -28,7 +28,7 @@ export const ROLE_CATALOG = [
   { id: "sorciere", name: "Sorcière", camp: "village", edition: "base", category: "protection", count: 1, night: true, order: 60, difficulty: 2, summary: "Dispose d'une potion de guérison et d'une potion d'élimination, chacune utilisable une fois." },
   { id: "chasseur", name: "Chasseur", camp: "village", edition: "base", category: "reaction", count: 1, night: false, difficulty: 1, summary: "Lorsqu'il est éliminé, peut entraîner un autre joueur avec lui." },
   { id: "cupidon", name: "Cupidon", camp: "village", edition: "base", category: "liens", count: 1, night: true, firstNightOnly: true, order: 10, difficulty: 2, summary: "Désigne deux amoureux au début de la partie ; la disparition de l'un entraîne celle de l'autre." },
-  { id: "petite-fille", name: "Petite Fille", camp: "village", edition: "base", category: "information", count: 1, night: true, order: 45, difficulty: 3, summary: "Peut tenter d'observer les loups pendant leur réveil, selon les règles de la table." },
+  { id: "petite-fille", name: "Petite Fille", camp: "village", edition: "base", category: "information", count: 1, night: true, order: 49, difficulty: 3, summary: "Peut observer discrètement le groupe des loups pendant son réveil ; si elle est repérée, elle meurt à la place de la victime choisie." },
   { id: "voleur", name: "Voleur", camp: "ambiguous", edition: "base", category: "identity", count: 1, night: true, firstNightOnly: true, order: 1, difficulty: 2, summary: "Peut choisir une nouvelle identité parmi les cartes proposées en début de partie." },
 
   // Nouvelle Lune
