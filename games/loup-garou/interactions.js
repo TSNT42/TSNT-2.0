@@ -156,6 +156,13 @@ export const ROLE_INTERACTIONS = Object.freeze({
     complete: (answers) => answers.role !== undefined,
     result: (answers) => ({ roleId: "voleur", action: "exchange-role", reserveIndex: answers.role === "keep" ? null : Number(answers.role), keep: answers.role === "keep" }),
   },
+  "juge-begue": {
+    title: "Le Juge Bègue",
+    intro: "Pendant cette première nuit, indiquez discrètement au maître du jeu le signe que vous utiliserez pour demander un second vote.",
+    steps: [{ id: "ready", title: "Avez-vous mémorisé votre signal ?", description: "Pendant un vote du village, faites ce signe discret au maître du jeu. Si vous l’utilisez, un second vote sera lancé immédiatement après la première élimination, sans débat.", options: () => [choice("ready", "J’AI COMPRIS", "Mémoriser le signal secret.")] }],
+    complete: (answers) => Boolean(answers.ready),
+    result: () => ({ roleId: "juge-begue", action: "signal-ready" }),
+  },
   "chien-loup": {
     title: "Le Chien-Loup",
     intro: "Votre premier choix détermine définitivement votre camp pour toute la partie.",
