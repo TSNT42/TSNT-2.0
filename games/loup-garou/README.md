@@ -170,7 +170,7 @@ Le Capitaine est optionnel dans la préparation. Lorsqu'il est activé, une éle
 
 ## Abominable Sectaire
 
-Quand le rôle est présent, les joueurs sont répartis publiquement en deux groupes alternés selon leur place autour de la table (A/B). Le groupe de chaque joueur est visible sur sa carte. L'Abominable Sectaire gagne seul dès qu'il est encore vivant, conserve son camp solo et qu'aucun membre du groupe opposé ne survit. S'il est infecté par le Père des Loups, il rejoint le camp des Loups-Garous et ne peut plus gagner comme Sectaire. Le maître du jeu attribue librement le groupe A ou B à chaque joueur avant la distribution des rôles ; la répartition est publique et reste attachée aux sièges pendant toute la partie.
+Quand le rôle est présent, le maître du jeu répartit les joueurs en deux groupes publics (A/B) pendant la préparation. Le groupe de chaque joueur est visible sur sa carte. L'Abominable Sectaire gagne seul dès qu'il est encore vivant, conserve son camp solo et qu'aucun membre du groupe opposé ne survit. S'il est infecté par le Père des Loups, il rejoint le camp des Loups-Garous et ne peut plus gagner comme Sectaire. Le maître du jeu attribue librement le groupe A ou B à chaque joueur avant la distribution des rôles ; la répartition est publique et reste attachée aux sièges pendant toute la partie.
 
 
 ## Comédien
