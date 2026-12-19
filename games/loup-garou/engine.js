@@ -134,7 +134,7 @@ export function startNight(source) {
 
   const roleIds = living(game).filter((player) => (!game.villagePowersDisabled || player.camp !== "village") && (player.roleId !== "renard" || !player.foxPowerLost)).map((player) => player.roleId);
   const ordered = getNightOrder([...new Set(roleIds)])
-    .filter((entry) => !entry.firstNightOnly || game.day === 1)
+    .filter((entry) => !entry.firstNightOnly || game.day === 1 || (entry.id !== "voleur" && living(game).some((player) => player.roleId === entry.id && player.roleResetPending)))
     .filter((entry) => entry.id !== "montreur-ours" && entry.id !== "petite-fille");
   const queue = [];
   const seen = new Set();
@@ -158,6 +158,7 @@ export function startNight(source) {
     }
   }
   game.nightQueue = queue;
+  for (const player of living(game)) { if (player.roleResetPending) player.roleResetPending = false; }
   game.nightIndex = 0;
   game.history.push({ type: "night-start", day: game.day, text: "Le village s'endort. La nuit " + game.day + " commence." });
   if (game.pendingReactions?.length) {
@@ -331,6 +332,17 @@ function eliminate(game, playerId, cause) {
     child.modelId = null;
     game.history.push({ type: "wild-child-transformed", day: game.day, text: child.name + " rejoint les Loups-Garous après la disparition de son modèle." });
   }
+  if (cause === "village") {
+    const servant = living(game).find((candidate) =>
+      candidate.roleId === "servante-devouee" &&
+      !candidate.servantePowerUsed &&
+      !(game.lovers || []).includes(candidate.id)
+    );
+    if (servant) {
+      game.pendingReactions = game.pendingReactions || [];
+      game.pendingReactions.unshift({ type: "servante-choice", playerId: servant.id, victimId: player.id });
+    }
+  }
   if (player.roleId === "ange" && cause === "village" && game.day === 1) {
     game.winner = "ange";
     game.phase = "finished";
@@ -391,6 +403,61 @@ export function resolveScapegoatChoice(source, mode, playerIds) {
     game.phase = "death-reaction";
     return game;
   }
+  const nextPhase = game.afterDeathPhase || "day-end";
+  delete game.afterDeathPhase;
+  return resumePhase(game, nextPhase);
+}
+
+export function resolveServanteChoice(source, takeRole) {
+  const game = clone(source);
+  if (game.phase !== "death-reaction") throw new Error("Aucune décision de la Servante Dévouée n'est en attente.");
+  const reaction = currentDeathReaction(game);
+  if (!reaction || reaction.type !== "servante-choice") throw new Error("La Servante Dévouée n'est pas appelée.");
+  const servant = byId(game, reaction.playerId);
+  const victim = byId(game, reaction.victimId);
+  if (!servant?.alive || servant.roleId !== "servante-devouee" || !victim || victim.alive) {
+    throw new Error("La situation ne permet plus cet échange.");
+  }
+  game.pendingReactions.shift();
+  if (takeRole) {
+    const inherited = {
+      roleId: victim.roleId,
+      roleName: victim.roleName,
+      camp: servant.infected ? "loups" : victim.camp,
+    };
+    const wasInfected = Boolean(servant.infected);
+    servant.roleId = inherited.roleId;
+    servant.roleName = inherited.roleName + (wasInfected ? " (infecté)" : "");
+    servant.camp = inherited.camp;
+    servant.servantePowerUsed = true;
+    servant.charmed = false;
+    servant.protected = false;
+    servant.foxPowerLost = false;
+    servant.infectionUsed = false;
+    servant.judgeSignalReady = false;
+    servant.judgePowerUsed = false;
+    servant.canVote = true;
+    servant.votes = 0;
+    servant.crowVotes = 0;
+    servant.revealed = false;
+    servant.publiclyKnown = false;
+    servant.modelId = null;
+    servant.hunterShot = false;
+    servant.roleResetPending = inherited.roleId !== "voleur";
+    if (inherited.roleId === "sorciere") servant.potions = { save: true, kill: true };
+    else delete servant.potions;
+    servant.ancientLives = inherited.roleId === "ancien" ? 1 : 0;
+    victim.roleId = "servante-devouee";
+    victim.roleName = role("servante-devouee")?.name || "Servante Dévouée";
+    victim.camp = "village";
+    victim.revealed = true;
+    victim.publiclyKnown = true;
+    game.history.push({ type: "servante-take", day: game.day, text: "La Servante Dévouée a endossé secrètement le rôle de " + inherited.roleName + ". La carte révélée de la personne éliminée est celle de la Servante Dévouée." });
+  } else {
+    servant.servantePowerUsed = true;
+    game.history.push({ type: "servante-decline", day: game.day, text: "La Servante Dévouée conserve son identité. La carte de la personne éliminée peut être révélée." });
+  }
+  if (game.pendingReactions.length) return game;
   const nextPhase = game.afterDeathPhase || "day-end";
   delete game.afterDeathPhase;
   return resumePhase(game, nextPhase);
