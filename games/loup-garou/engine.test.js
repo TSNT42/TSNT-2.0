@@ -365,12 +365,14 @@ test("l'Enfant Sauvage devient Loup-Garou lorsque son modèle est éliminé", ()
     roleId: "enfant-sauvage", action: "choose-model", targetId: model.id,
   }, child.id);
   const after = selected.players.find(player => player.id === model.id);
-  after.alive = false;
-  const resolved = checkVictory(selected);
+  selected.phase = "day";
+  selected.day = 1;
+  selected.players.find(player => player.id === model.id).votes = 6;
+  const resolved = resolveVote(selected);
   const transformed = resolved.players.find(player => player.id === child.id);
-  assert.equal(transformed.roleId, "enfant-sauvage");
-  assert.equal(transformed.camp, "ambiguous");
-  // La transformation est déclenchée par l'élimination, pas par un simple changement d'état.
-  assert.equal(transformed.modelId, model.id);
+  assert.equal(resolved.players.find(player => player.id === model.id).alive, false);
+  assert.equal(transformed.roleId, "loup-garou");
+  assert.equal(transformed.camp, "loups");
+  assert.equal(transformed.modelId, null);
 });
 
