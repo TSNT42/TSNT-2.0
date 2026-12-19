@@ -93,6 +93,7 @@ export function createGame(names, composition, options = {}) {
     history: [],
     winner: null,
     captainId: null,
+    judgeSecondVoteRequested: false,
     settings: { revealRolesOnDeath: true, captainEnabled: options.captainEnabled !== false },
   };
 }
@@ -273,6 +274,10 @@ export function applyRoleAction(source, result, actorId) {
       actor.roleId = nextRole.id; actor.roleName = nextRole.name; actor.camp = nextRole.camp;
       game.history.push({ type: "thief-exchange", day: game.day, text: actor.name + " a échangé sa carte contre une carte du centre." });
     }
+  } else if (result.roleId === "juge-begue" && action === "signal-ready") {
+    if (game.day !== 1 || actor.roleId !== "juge-begue" || actor.judgeSignalReady) throw new Error("Le signal du Juge Bègue a déjà été enregistré ou n’est pas disponible.");
+    actor.judgeSignalReady = true;
+    game.history.push({ type: "judge-ready", day: game.day, text: "Le Juge Bègue a mémorisé son signal secret pour la journée." });
   } else if (result.roleId === "chien-loup" && action === "choose-camp") {
     if (!["village", "loups"].includes(result.camp)) throw new Error("Choisis un camp valide.");
     actor.camp = result.camp;
@@ -497,7 +502,7 @@ function canPlayerVote(game, player) {
 
 export function addVote(source, targetId) {
   const game = clone(source);
-  if (game.phase !== "day") throw new Error("Les votes ne sont possibles que pendant le jour.");
+  if (!["day", "second-vote"].includes(game.phase)) throw new Error("Les votes ne sont possibles que pendant le jour.");
   if (game.scapegoatRestriction?.day === game.day) throw new Error("Pour cette journée, il faut identifier chaque votant.");
   const target = byId(game, targetId);
   if (!target?.alive) throw new Error("Choisissez un joueur encore en vie.");
@@ -507,7 +512,7 @@ export function addVote(source, targetId) {
 
 export function castVote(source, voterId, targetId) {
   const game = clone(source);
-  if (game.phase !== "day") throw new Error("Les votes ne sont possibles que pendant le jour.");
+  if (!["day", "second-vote"].includes(game.phase)) throw new Error("Les votes ne sont possibles que pendant le jour.");
   const voter = byId(game, voterId);
   const target = byId(game, targetId);
   if (!voter?.alive || !canPlayerVote(game, voter)) throw new Error("Ce joueur n'est pas autorisé à voter aujourd'hui.");
@@ -541,7 +546,19 @@ export function clearVotes(source) {
 
 export function resolveVote(source) {
   const game = clone(source);
-  if (game.phase !== "day") throw new Error("Aucun vote en cours.");
+  if (!["day", "second-vote"].includes(game.phase)) throw new Error("Aucun vote en cours.");
+  const isSecondRound = game.phase === "second-vote";
+  const nextAfterElimination = () => {
+    if (!isSecondRound && game.judgeSecondVoteRequested) {
+      game.judgeSecondVoteRequested = false;
+      game.players.forEach((player) => { player.votes = 0; player.crowVotes = 0; });
+      game.voteRecords = [];
+      game.tiePlayerIds = [];
+      game.history.push({ type: "judge-second-vote", day: game.day, text: "Le Juge Bègue déclenche immédiatement un second vote, sans débat supplémentaire." });
+      return "second-vote";
+    }
+    return "day-end";
+  };
   const restrictedDay = game.scapegoatRestriction?.day === game.day;
   const candidates = living(game).map((player) => {
     const recordedVotes = restrictedDay
@@ -570,7 +587,7 @@ export function resolveVote(source) {
       game.history.push({ type: "vote-tie", day: game.day, text: "Égalité ! Le Bouc Émissaire est éliminé à la place des joueurs ex æquo." });
       const deaths = eliminate(game, scapegoat.id, "vote-tie");
       game.lastDeaths = deaths.map((player) => player.id);
-      return continueAfterElimination(game, "day-end");
+      return continueAfterElimination(game, nextAfterElimination());
     }
     game.history.push({ type: "vote-tie", day: game.day, text: "Égalité ! Le village doit départager les joueurs concernés." });
     game.tiePlayerIds = winners.map((entry) => entry.player.id);
@@ -587,7 +604,19 @@ export function resolveVote(source) {
   const deaths = eliminate(game, victim.id, "village");
   game.lastDeaths = deaths.map((player) => player.id);
   game.history.push({ type: "vote-result", day: game.day, text: victim.name + " est éliminé par le village." });
-  return continueAfterElimination(game, "day-end");
+  return continueAfterElimination(game, nextAfterElimination());
+}
+
+export function requestJudgeSecondVote(source) {
+  const game = clone(source);
+  if (game.phase !== "day") throw new Error("Le signal ne peut être pris en compte que pendant le premier vote du jour.");
+  const judge = living(game).find((player) => player.roleId === "juge-begue" && player.judgeSignalReady && !player.judgePowerUsed);
+  if (!judge) throw new Error("Aucun Juge Bègue vivant et disponible.");
+  if (game.judgeSecondVoteRequested) throw new Error("Le second vote a déjà été demandé.");
+  judge.judgePowerUsed = true;
+  game.judgeSecondVoteRequested = true;
+  game.history.push({ type: "judge-signal", day: game.day, text: "Le maître du jeu a reçu le signal du Juge Bègue." });
+  return game;
 }
 
 export function resolveTie(source, chosenId) {
@@ -597,6 +626,13 @@ export function resolveTie(source, chosenId) {
   game.lastDeaths = deaths.map((player) => player.id);
   game.tiePlayerIds = [];
   game.history.push({ type: "vote-result", day: game.day, text: byId(game, chosenId).name + " est éliminé après le départage." });
+  if (game.judgeSecondVoteRequested) {
+    game.judgeSecondVoteRequested = false;
+    game.players.forEach((player) => { player.votes = 0; player.crowVotes = 0; });
+    game.voteRecords = [];
+    game.history.push({ type: "judge-second-vote", day: game.day, text: "Le Juge Bègue déclenche immédiatement un second vote, sans débat supplémentaire." });
+    return continueAfterElimination(game, "second-vote");
+  }
   return continueAfterElimination(game, "day-end");
 }
 
