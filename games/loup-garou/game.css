@@ -18,3 +18,13 @@
 @keyframes seat-appear{from{opacity:0;transform:translate(-50%,-46%) scale(.94)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 
 .voice-toggle{border:1px solid var(--line);border-radius:999px;background:#ffffff08;color:#c8bda6;padding:7px 10px;font-size:9px;font-weight:800;letter-spacing:.08em}.voice-toggle.is-on{border-color:#9acb9d;color:#b8e4ba;background:#31543a55}
+
+
+.exchange-setup{display:grid;gap:7px;margin-top:18px;padding:13px;border:1px solid var(--line);border-radius:12px;background:#ffffff05}
+.exchange-setup label{font-size:12px;font-weight:800;color:var(--gold2)}
+.exchange-setup select{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:#121a14;color:var(--ink);font-size:12px}
+.exchange-setup small{font-size:10px;line-height:1.45;color:var(--muted)}
+.exchange-clock-card{display:grid;justify-items:center;gap:5px;padding:12px;border:1px solid #d5b77c55;border-radius:12px;background:radial-gradient(ellipse at center,#3a402d,#1b261d)}
+.exchange-clock-card span{font-size:9px;letter-spacing:.18em;color:var(--gold);font-weight:850}
+.exchange-clock-card strong{font:600 clamp(28px,4vw,38px) ui-monospace,monospace;color:var(--gold2);font-variant-numeric:tabular-nums}
+.exchange-clock-card small{font-size:10px;color:var(--muted)}
