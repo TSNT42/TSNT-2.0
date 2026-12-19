@@ -239,7 +239,8 @@ test("en cas d'égalité, le Bouc Émissaire est éliminé et choisit les votant
   assert.deepEqual(result.scapegoatRestriction.playerIds, [eligible.id]);
   result = startNight(result);
   result.phase = "day";
-  assert.throws(() => addVote(result, game.players.find(player => player.id !== eligible.id && player.alive).id), /ne peut pas voter/);
+  const forbidden = result.players.find(player => player.alive && player.id !== eligible.id);
+  assert.throws(() => addVote(result, forbidden.id), /ne peut pas voter/);
   result = addVote(result, eligible.id);
   assert.equal(result.players.find(player => player.id === eligible.id).votes, 1);
 });
