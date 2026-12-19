@@ -60,12 +60,14 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Première version du moteur local ; 5 tests automatisés réussis sur GitHub Actions.
+- [x] Moteur local étendu ; 11 tests automatisés ajoutés (validation GitHub Actions en cours sur la dernière révision).
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
 - [x] Table circulaire, cartes joueurs, consultation du rôle et narration contextuelle.
 - [x] Branchement initial des interactions privées sur le moteur (Sorcière, Voyante, Cupidon, Renard, Corbeau, Salvateur, Loups-Garous).
-- [ ] Compléter les rôles avancés et les réactions à la mort (Chasseur, Infect Père des Loups, Grand Méchant Loup, etc.).
+- [x] Premiers pouvoirs avancés branchés : infection du Père des Loups, attaque conditionnelle du Grand Méchant Loup, attaque individuelle du Loup-Garou Blanc, résistance initiale de l’Ancien, révélation de l’Idiot du Village et victoire du Joueur de Flûte.
+- [ ] Réactions à la mort et chaînes d’élimination : Chasseur, Colosse, Chevalier à l’Épée Rouillée, Bouc Émissaire et autres variantes.
+- [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
 - [ ] Synchronisation Supabase et règles RLS.
 - [ ] Intégration dans le menu TSNT-2.0 après validation du prototype.
 - [ ] Tests multi-joueurs et validation avant fusion.
@@ -76,3 +78,17 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 Le prototype est autonome et ne nécessite pas Supabase. Il permet de saisir les joueurs, d'ajuster une composition, de distribuer les rôles, de conduire les premières nuits, d'afficher les interactions privées, de révéler le jour, de comptabiliser les votes et de gérer un départage. Le narrateur consulte les cartes en touchant les joueurs autour de la table.
 
 Les règles non encore implémentées sont volontairement signalées dans l'interface et ne doivent pas être considérées comme prises en charge. Le prototype ne doit pas être fusionné dans main ni ajouté au menu de production avant les tests fonctionnels et la validation de l'association.
+
+
+## Règles déjà traitées dans le moteur
+
+Le moteur gère maintenant, en plus des pouvoirs précédents :
+
+- La première attaque des Loups-Garous ne tue pas l'Ancien ; son avantage est ensuite consommé.
+- L'Infect Père des Loups peut convertir la victime de l'attaque en membre du camp des loups, une seule fois.
+- Le Grand Méchant Loup dispose d'une action supplémentaire tant qu'aucune infection n'a eu lieu ; il peut aussi choisir de ne pas l'utiliser.
+- Le Loup-Garou Blanc dispose d'une action individuelle une nuit sur deux et vise un autre membre du camp des loups.
+- L'Idiot du Village survit à sa première élimination par vote et perd ensuite son droit de vote.
+- Le Joueur de Flûte remporte la partie lorsque tous les autres joueurs encore vivants sont charmés.
+
+Ces règles constituent une implémentation de travail. Les rôles à variantes, les réactions en chaîne et les conditions de victoire de tous les solitaires ne sont pas encore considérés comme finalisés. Une validation avec les règles exactes retenues par TSNT reste nécessaire.
