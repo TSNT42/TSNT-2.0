@@ -694,8 +694,9 @@ test("l'Abominable Sectaire ne gagne pas tant qu'un membre du groupe opposé sur
   ], { captainEnabled: false });
   const sectarian = game.players.find(player => player.roleId === "abominable-sectaire");
   const opposite = sectarian.sectarianGroup === "A" ? "B" : "A";
-  game.players.filter(player => player.sectarianGroup === opposite)
-    .filter(player => player.id !== game.players.find(player => player.roleId === "loup-garou").id)
+  const opposingSurvivor = game.players.find(player => player.sectarianGroup === opposite);
+  assert.ok(opposingSurvivor);
+  game.players.filter(player => player.sectarianGroup === opposite && player.id !== opposingSurvivor.id)
     .forEach(player => { player.alive = false; });
   const result = checkVictory(game);
   assert.notEqual(result.winner, "abominable-sectaire");
