@@ -78,6 +78,8 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Deux Sœurs et Trois Frères : réveil groupé lors de la première nuit et reconnaissance des membres du groupe.
 - [x] Villageois-Villageois : identité marquée comme publiquement connue dès la préparation.
 - [x] Ange : victoire s’il est éliminé par le village au premier jour.
+- [x] Juge Bègue : second vote consécutif sans débat, déclenché par un signal secret.
+- [x] Juge Bègue : signal secret mémorisé la première nuit, activation par le maître du jeu pendant le premier vote, puis second vote immédiat sans débat ; pouvoir utilisable une seule fois.
 - [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
 - [ ] Synchronisation Supabase et règles RLS.
 - [ ] Intégration dans le menu TSNT-2.0 après validation du prototype.
