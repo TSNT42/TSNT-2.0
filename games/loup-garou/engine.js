@@ -67,10 +67,12 @@ export function createGame(names, composition) {
     day: 0,
     nightQueue: [],
     nightIndex: 0,
-    night: { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, saved: false, actions: [] },
+    night: { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, wolfActorIds: [], saved: false, actions: [] },
     lovers: [],
     pendingReactions: [],
     voteRecords: [],
+    pendingNightDeaths: [],
+    rustedWolfId: null,
     villagePowersDisabled: false,
     voteMode: false,
     voteTargetId: null,
@@ -90,7 +92,17 @@ export function startNight(source) {
   game.voteTargetId = null;
   game.players.forEach((player) => { player.votes = 0; player.crowVotes = 0; player.protected = false; });
   game.voteRecords = [];
-  game.night = { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, saved: false, actions: [] };
+  game.night = { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, wolfActorIds: [], saved: false, actions: [] };
+
+  if (game.rustedWolfId) {
+    const rusted = byId(game, game.rustedWolfId);
+    game.rustedWolfId = null;
+    if (rusted?.alive) {
+      const deaths = eliminate(game, rusted.id, "rust");
+      game.pendingNightDeaths = [...(game.pendingNightDeaths || []), ...deaths];
+      game.history.push({ type: "rusted-wolf", day: game.day, text: "La blessure causée par l’épée rouillée emporte un Loup-Garou." });
+    }
+  }
 
   const roleIds = living(game).filter((player) => (!game.villagePowersDisabled || player.camp !== "village") && (player.roleId !== "renard" || !player.foxPowerLost)).map((player) => player.roleId);
   const ordered = getNightOrder([...new Set(roleIds)])
@@ -115,7 +127,12 @@ export function startNight(source) {
   game.nightQueue = queue;
   game.nightIndex = 0;
   game.history.push({ type: "night-start", day: game.day, text: "Le village s'endort. La nuit " + game.day + " commence." });
-  return game;
+  if (game.pendingReactions?.length) {
+    game.afterDeathPhase = "night";
+    game.phase = "death-reaction";
+    return game;
+  }
+  return checkVictory(game);
 }
 
 export function currentNightAction(game) {
@@ -156,6 +173,7 @@ export function applyRoleAction(source, result, actorId) {
   if (result.roleId === "loup-garou" && action === "wolf-attack") {
     if (!byId(game, result.targetId)?.alive || isWolf(byId(game, result.targetId))) throw new Error("Victime des loups invalide.");
     game.night.wolfVictimId = result.targetId;
+    game.night.wolfActorIds = living(game).filter(isWolf).map(player => player.id);
   } else if (result.roleId === "grand-mechant-loup" && action === "extra-attack") {
     const target = byId(game, result.targetId);
     if (!target?.alive || isWolf(target) || living(game).some((player) => player.infected)) throw new Error("L'attaque supplémentaire n'est pas disponible.");
@@ -322,14 +340,31 @@ function continueAfterElimination(game, nextPhase) {
 
 export function resolveNight(source) {
   const game = clone(source);
-  const deaths = [];
+  const deaths = [...(game.pendingNightDeaths || [])];
+  game.pendingNightDeaths = [];
   const wolf = byId(game, game.night.wolfVictimId);
   if (game.night.infectedVictimId && wolf?.alive && !game.night.saved && !wolf.protected) {
     wolf.infected = true; wolf.camp = "loups"; wolf.roleName = "Loup-Garou infecté";
     game.history.push({ type: "infection", day: game.day, text: "Une victime a rejoint secrètement le camp des Loups-Garous." });
   } else if (wolf && wolf.alive && !game.night.saved && !wolf.protected) {
     if (wolf.roleId === "ancien" && wolf.ancientLives > 0) wolf.ancientLives -= 1;
-    else deaths.push(...eliminate(game, wolf.id, "loups"));
+    else {
+      deaths.push(...eliminate(game, wolf.id, "loups"));
+      if (wolf.roleId === "chevalier-epee-rouillee") {
+        const sorted = [...game.players].sort((a, b) => a.seat - b.seat);
+        const index = sorted.findIndex(player => player.id === wolf.id);
+        const attackers = new Set(game.night.wolfActorIds || []);
+        let infectedWolf = null;
+        for (let step = 1; step < sorted.length; step += 1) {
+          const candidate = sorted[(index - step + sorted.length) % sorted.length];
+          if (attackers.has(candidate.id) && isWolf(candidate)) { infectedWolf = candidate; break; }
+        }
+        if (infectedWolf) {
+          game.rustedWolfId = infectedWolf.id;
+          game.history.push({ type: "rust-infection", day: game.day, text: "Un Loup-Garou a été contaminé par l’épée rouillée. La maladie le rattrapera à la prochaine nuit." });
+        }
+      }
+    }
   }
   const extraWolf = byId(game, game.night.extraWolfVictimId);
   if (extraWolf?.alive && !extraWolf.protected) deaths.push(...eliminate(game, extraWolf.id, "grand-mechant-loup"));
