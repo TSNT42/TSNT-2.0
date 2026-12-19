@@ -303,3 +303,35 @@ test("le Chevalier à l'Épée Rouillée contamine le premier loup à sa gauche,
   result = resolveNight(result);
   assert.ok(result.history.some(entry => entry.type === "night-result" && entry.deaths.includes(nearestWolfOnLeft.id)));
 });
+
+
+test("l'Ange gagne s'il est éliminé par le village au premier jour", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "ange", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const angel = game.players.find(player => player.roleId === "ange");
+  game.day = 1;
+  game.phase = "day";
+  angel.votes = 6;
+  const result = resolveVote(game);
+  assert.equal(result.players.find(player => player.id === angel.id).alive, false);
+  assert.equal(result.winner, "ange");
+  assert.equal(result.phase, "finished");
+});
+
+test("l'Ange ne gagne pas s'il est éliminé après le premier jour", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "ange", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const angel = game.players.find(player => player.roleId === "ange");
+  game.day = 2;
+  game.phase = "day";
+  angel.votes = 6;
+  const result = resolveVote(game);
+  assert.equal(result.players.find(player => player.id === angel.id).alive, false);
+  assert.notEqual(result.winner, "ange");
+});
