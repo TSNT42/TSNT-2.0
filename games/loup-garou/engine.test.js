@@ -19,14 +19,14 @@ test("le Juge Bègue mémorise son signal et déclenche un second vote sans déb
   const judge = night.players.find(player => player.roleId === "juge-begue");
   night = applyRoleAction(night, { roleId: "juge-begue", action: "signal-ready" }, judge.id);
   night.phase = "day"; night.day = 1;
-  const firstVictim = night.players.find(player => player.alive && player.id !== judge.id);
-  night.players.find(player => player.id !== firstVictim.id && player.alive).votes = 1;
+  const firstVictim = night.players.find(player => player.alive && player.id !== judge.id && player.camp === "village");
+  firstVictim.votes = 1;
   night = requestJudgeSecondVote(night);
   const firstResult = resolveVote(night);
   assert.equal(firstResult.phase, "second-vote");
   assert.equal(firstResult.judgeSecondVoteRequested, false);
   assert.equal(firstResult.players.every(player => player.votes === 0), true);
-  const secondVictim = firstResult.players.find(player => player.alive);
+  const secondVictim = firstResult.players.find(player => player.alive && player.camp === "village");
   secondVictim.votes = 1;
   const final = resolveVote(firstResult);
   assert.equal(final.phase, "day-end");
