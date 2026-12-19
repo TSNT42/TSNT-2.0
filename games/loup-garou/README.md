@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 39 tests automatisés (34 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
+- [x] Moteur local étendu ; 41 tests automatisés (36 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -85,6 +85,10 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [ ] Intégration dans le menu TSNT-2.0 après validation du prototype.
 - [ ] Tests multi-joueurs et validation avant fusion.
 
+
+## Victoire des amoureux de camps opposés
+
+Lorsque les deux derniers joueurs vivants sont les amoureux et que l'un appartient au camp des Loups-Garous tandis que l'autre appartient à un camp opposé, ils remportent seuls la partie. Le moteur vérifie aussi qu'aucune victoire prématurée du couple n'est déclenchée tant qu'un troisième joueur survit.
 
 ## Servante Dévouée
 
