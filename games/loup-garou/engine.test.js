@@ -433,6 +433,19 @@ test("le Voleur reçoit les deux cartes supplémentaires réellement prévues da
   ]), /deux cartes supplémentaires/);
 });
 
+test("le Voleur et au moins un Loup-Garou sont toujours distribués sur 200 mélanges", () => {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const game = createGame(names, [
+      { roleId: "loup-garou", count: 1 },
+      { roleId: "voleur", count: 1 },
+      { roleId: "simple-villageois", count: 8 },
+    ]);
+    assert.ok(game.players.some(player => player.roleId === "voleur"));
+    assert.ok(game.players.some(player => player.camp === "loups"));
+    assert.equal(game.hiddenCards.length, 2);
+  }
+});
+
 test("la Petite Fille repérée meurt à la place de la victime des loups", () => {
   const game = createGame(names, [
     { roleId: "loup-garou", count: 1 },
