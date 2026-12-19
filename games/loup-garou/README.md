@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 49 tests automatisés (44 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
+- [x] Moteur local étendu ; 55 tests automatisés (50 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -176,3 +176,11 @@ Quand le rôle est présent, le maître du jeu répartit les joueurs en deux gro
 ## Comédien
 
 La préparation exige trois jetons de pouvoirs compatibles : Voyante, Renard, Corbeau ou Salvateur. Le Comédien est appelé chaque nuit tant qu'il lui reste des jetons. Il choisit un jeton, puis utilise immédiatement l'interaction correspondante sur le téléphone. Le jeton utilisé est consommé et ne peut pas être repris ; les autres restent disponibles pour les nuits suivantes. Cette première intégration limite volontairement les choix à quatre pouvoirs nocturnes dont l'action est déjà prise en charge par le moteur, afin d'éviter de proposer des rôles dont les règles ne sont pas exécutées.
+
+
+## Rôles de l’édition anniversaire
+
+- **Colosse** : s'il est éliminé par l'attaque nocturne des loups, il choisit l'un de ses attaquants encore vivant et l'entraîne dans sa chute. Le choix est géré comme une réaction du maître du jeu.
+- **Marionnettiste** : la première attaque collective des loups détruit sa marionnette ; il survit, son identité est révélée et l'interface indique qu'il ne peut plus parler. Une nouvelle élimination le tue normalement.
+- **Singe Savant** : il est appelé chaque nuit jusqu'à ce qu'il utilise son enquête. Il peut observer plusieurs villageois au cours d'une même nuit, puis arrêter ; s'il découvre un Loup-Garou, il est éliminé immédiatement.
+- **Puissante Mère des Loups** : après l'action collective des loups, elle peut choisir un villageois lors de chacune des deux premières nuits pour le transformer secrètement en Simple Villageois. Le lien amoureux éventuel est conservé.
