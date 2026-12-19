@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 14 tests automatisés réussis sur GitHub Actions (0 échec sur la dernière exécution validée).
+- [x] Moteur local étendu ; 19 tests automatisés réussis sur GitHub Actions (0 échec).
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -68,8 +68,10 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Branchement initial des interactions privées sur le moteur (Sorcière, Voyante, Cupidon, Renard, Corbeau, Salvateur, Loups-Garous).
 - [x] Premiers pouvoirs avancés branchés : infection du Père des Loups, attaque conditionnelle du Grand Méchant Loup, attaque individuelle du Loup-Garou Blanc, résistance initiale de l’Ancien, perte des pouvoirs villageois (y compris les indices passifs) si l’Ancien est éliminé par le village, révélation de l’Idiot du Village et victoire du Joueur de Flûte.
 - [x] Réaction du Chasseur après élimination, y compris si sa mort est provoquée par le chagrin d’un amoureux ; les tirs peuvent déclencher une nouvelle réaction en chaîne.
-- [x] Bouc Émissaire : remplace les joueurs ex æquo lors d’une égalité et choisit qui pourra voter ou non le lendemain.
-- [ ] Autres réactions à la mort : Colosse, Chevalier à l’Épée Rouillée et variantes.
+- [x] Bouc Émissaire : remplace les joueurs ex æquo lors d’une égalité et choisit qui pourra voter ou non le lendemain ; le vote est attribué nominativement pour faire respecter cette restriction.
+- [x] Chevalier à l’Épée Rouillée : si les loups le dévorent, le premier loup coupable situé à sa gauche est contaminé et meurt au début de la nuit suivante ; sa disparition est annoncée au matin.
+- [ ] Autres réactions à la mort : Colosse et variantes.
+- [x] Ange : victoire s’il est éliminé par le village au premier jour.
 - [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
 - [ ] Synchronisation Supabase et règles RLS.
 - [ ] Intégration dans le menu TSNT-2.0 après validation du prototype.
@@ -118,3 +120,16 @@ La dernière évolution du moteur ajoute la résolution interactive du dernier t
 En cas d'égalité au vote du village, si le Bouc Émissaire est vivant, il est éliminé à la place des joueurs ex æquo. Sa dernière prérogative est ensuite présentée sur le téléphone : il sélectionne les joueurs qui seront les seuls autorisés à voter le lendemain, ou ceux qui en seront privés. La restriction ne s'applique qu'à la prochaine journée puis est automatiquement levée. Sans Bouc Émissaire vivant, le départage manuel existant reste disponible.
 
 Cette mécanique suit la règle de l'extension Nouvelle Lune. La composition et les variantes retenues restent configurables par le maître du jeu.
+
+
+## Chevalier à l'Épée Rouillée
+
+Si le Chevalier est tué par l'attaque du groupe des Loups-Garous (et non par une autre cause), le moteur parcourt les places vers sa gauche et identifie le premier loup ayant participé à cette attaque. Ce loup reste vivant pendant la journée suivante, puis est éliminé au démarrage de la nuit d'après. Son élimination est ajoutée au bilan révélé au matin. La règle tient compte des places conservées autour de la table, même après des éliminations.
+
+## Ange
+
+L'Ange remporte immédiatement la partie s'il est éliminé par le vote du village au premier jour. Une élimination par une autre cause ou lors d'une journée ultérieure ne déclenche pas sa victoire.
+
+## Votes nominatifs après le Bouc Émissaire
+
+Lorsque la restriction du Bouc Émissaire est active, le maître du jeu enregistre chaque vote en sélectionnant d'abord le votant autorisé, puis la cible de son vote. Le moteur refuse les votes des joueurs interdits, empêche un même joueur de voter deux fois et calcule le résultat à partir des votes effectivement enregistrés.
