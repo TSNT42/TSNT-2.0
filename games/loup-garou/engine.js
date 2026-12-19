@@ -153,6 +153,8 @@ export function startNight(source) {
         if (littleGirl && !game.villagePowersDisabled) queue.push({ roleId: "petite-fille-detection", actorIds: [littleGirl.id] });
         seen.add("loup-garou");
       }
+    } else if (entry.id === "puissante-mere-des-loups") {
+      if (game.day <= 2) for (const player of living(game).filter((candidate) => candidate.roleId === entry.id)) queue.push({ roleId: entry.id, actorIds: [player.id] });
     } else if (entry.id === "loup-garou-blanc") {
       if (game.day % 2 === 0) for (const player of living(game).filter((candidate) => candidate.roleId === entry.id)) queue.push({ roleId: entry.id, actorIds: [player.id] });
     } else if (entry.id === "deux-soeurs" || entry.id === "trois-freres") {
@@ -202,6 +204,8 @@ export function buildInteractionContext(game, action) {
     forbiddenTargetIds: actor?.roleId === "salvateur" && game.lastProtectedId ? [game.lastProtectedId] : [],
     maxTargets: 2,
     comedianRoles: (game.comedianRoles || []).filter((item) => !((actor?.comedianUsedRoleIds || []).includes(item.roleId))),
+    singeHasStarted: Boolean(actor?.singeHasStarted),
+    singeSeenIds: actor?.singeSeenIds || [],
     availableRoles: (game.hiddenCards || []).map((card, index) => ({ id: card.roleId, name: card.roleName, camp: card.camp, index, summary: role(card.roleId)?.summary || "" })),
     modelId: actor?.modelId || null,
     relatedPlayers: actor && ["deux-soeurs", "trois-freres"].includes(actor.roleId)
@@ -263,6 +267,45 @@ export function applyRoleAction(source, result, actorId) {
     } else if (action === "kill") {
       if (!actor.potions.kill || !byId(game, result.targetId)?.alive) throw new Error("La potion de mort n'est pas disponible ou la cible est invalide.");
       game.night.poisonVictimId = result.targetId; actor.potions.kill = false;
+    }
+  } else if (result.roleId === "puissante-mere-des-loups" && action === "remove-power") {
+    const target = byId(game, result.targetId);
+    if (game.day > 2 || actor.roleId !== "puissante-mere-des-loups" || !target?.alive || target.camp !== "village") throw new Error("La cible doit être un villageois vivant pendant l’une des deux premières nuits.");
+    if (target.roleId !== "simple-villageois") {
+      target.roleId = "simple-villageois";
+      target.roleName = role("simple-villageois").name;
+      target.camp = "village";
+      target.canVote = true;
+      target.ancientLives = 0;
+      target.protected = false;
+      target.charmed = false;
+      target.modelId = null;
+      target.foxPowerLost = false;
+      target.infectionUsed = false;
+      delete target.potions;
+      game.history.push({ type: "wolf-mother-power", day: game.day, text: "La Puissante Mère des Loups a neutralisé secrètement le pouvoir d’un villageois." });
+    }
+  } else if (result.roleId === "singe-savant" && ["inspect", "stop-investigation"].includes(action)) {
+    if (actor.roleId !== "singe-savant" || actor.singeUsed) throw new Error("L’enquête du Singe Savant n’est plus disponible.");
+    if (action === "stop-investigation") {
+      actor.singeUsed = true;
+      game.history.push({ type: "singe-stop", day: game.day, text: "Le Singe Savant met fin à son enquête pour cette partie." });
+    } else {
+      const target = byId(game, result.targetId);
+      if (!target?.alive || target.id === actor.id || (actor.singeSeenIds || []).includes(target.id)) throw new Error("Choisis un joueur vivant dont le rôle n’a pas encore été observé.");
+      if (isWolf(target)) {
+        actor.singeUsed = true;
+        eliminate(game, actor.id, "singe-risque");
+        result.privateMessage = "Vous avez découvert un Loup-Garou. Votre enquête s’arrête immédiatement : vous êtes éliminé.";
+        game.history.push({ type: "singe-caught-wolf", day: game.day, text: "Le Singe Savant a découvert un Loup-Garou et a été éliminé." });
+      } else {
+        actor.singeHasStarted = true;
+        actor.singeSeenIds = [...(actor.singeSeenIds || []), target.id];
+        result.privateMessage = "Vous découvrez le rôle de " + target.name + " : " + target.roleName + ". Vous pouvez continuer ou arrêter votre enquête la prochaine fois que vous serez appelé.";
+        const remaining = living(game).some((player) => player.id !== actor.id && !(actor.singeSeenIds || []).includes(player.id));
+        if (remaining) game.nightQueue.splice(game.nightIndex + 1, 0, { roleId: "singe-savant", actorIds: [actor.id] });
+        else actor.singeUsed = true;
+      }
     }
   } else if (result.roleId === "salvateur" && action === "protect") {
     const target = byId(game, result.targetId);
@@ -496,6 +539,19 @@ export function resolveDeathReaction(source, targetId) {
   const reaction = currentDeathReaction(game);
   if (!reaction) throw new Error("Réaction inconnue.");
   if (reaction.type === "captain-succession") return resolveCaptainSuccession(game, targetId);
+  if (reaction.type === "colossus-choice") {
+    const colossus = byId(game, reaction.playerId);
+    const wolf = byId(game, targetId);
+    if (!colossus || colossus.alive || !wolf?.alive || !reaction.wolfIds.includes(wolf.id) || !isWolf(wolf)) throw new Error("Le Colosse doit choisir un Loup-Garou encore vivant parmi ses attaquants.");
+    game.pendingReactions.shift();
+    const deaths = eliminate(game, wolf.id, "colosse");
+    game.lastDeaths = [...new Set([...(game.lastDeaths || []), ...deaths.map((player) => player.id)])];
+    game.history.push({ type: "colossus-retaliation", day: game.day, text: "Le Colosse entraîne " + wolf.name + " dans sa chute." });
+    if (game.pendingReactions.length) return game;
+    const nextPhase = game.afterDeathPhase || "day-end";
+    delete game.afterDeathPhase;
+    return resumePhase(game, nextPhase);
+  }
   if (reaction.type !== "hunter-shot") throw new Error("Réaction inconnue.");
   const hunter = byId(game, reaction.playerId);
   const target = byId(game, targetId);
@@ -548,9 +604,22 @@ export function resolveNight(source) {
     wolf.infected = true; wolf.camp = "loups"; wolf.roleName = "Loup-Garou infecté";
     game.history.push({ type: "infection", day: game.day, text: "Une victime a rejoint secrètement le camp des Loups-Garous." });
   } else if (wolf && wolf.alive && !game.night.saved && !wolf.protected) {
-    if (wolf.roleId === "ancien" && wolf.ancientLives > 0) wolf.ancientLives -= 1;
+    if (wolf.roleId === "marionnettiste" && !wolf.puppetUsed) {
+      wolf.puppetUsed = true;
+      wolf.revealed = true;
+      wolf.publiclyKnown = true;
+      wolf.silenced = true;
+      game.history.push({ type: "puppet-sacrifice", day: game.day, text: wolf.name + " survit grâce à sa marionnette, mais ne peut plus parler." });
+    } else if (wolf.roleId === "ancien" && wolf.ancientLives > 0) wolf.ancientLives -= 1;
     else {
       deaths.push(...eliminate(game, wolf.id, "loups"));
+      if (wolf.roleId === "colosse") {
+        const attackers = (game.night.wolfActorIds || []).filter((id) => byId(game, id)?.alive);
+        if (attackers.length) {
+          game.pendingReactions = game.pendingReactions || [];
+          game.pendingReactions.unshift({ type: "colossus-choice", playerId: wolf.id, wolfIds: attackers });
+        }
+      }
       if (wolf.roleId === "chevalier-epee-rouillee") {
         const sorted = [...game.players].sort((a, b) => a.seat - b.seat);
         const index = sorted.findIndex(player => player.id === wolf.id);
