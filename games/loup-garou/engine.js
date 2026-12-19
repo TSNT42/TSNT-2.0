@@ -730,13 +730,16 @@ export function checkVictory(source) {
   const solo = alive.filter((player) => player.camp === "solo");
   const whiteWolf = alive.find((player) => player.roleId === "loup-garou-blanc");
   const flute = alive.find((player) => player.roleId === "joueur-de-flute");
-  if (flute && alive.filter((player) => player.id !== flute.id).every((player) => player.charmed)) game.winner = "joueur-de-flute";
+  const livingLovers = (game.lovers || []).map((id) => byId(game, id)).filter((player) => player?.alive);
+  const crossCampLovers = alive.length === 2 && livingLovers.length === 2 && isWolf(livingLovers[0]) !== isWolf(livingLovers[1]);
+  if (crossCampLovers) game.winner = "amoureux";
+  else if (flute && alive.filter((player) => player.id !== flute.id).every((player) => player.charmed)) game.winner = "joueur-de-flute";
   else if (whiteWolf && alive.length === 1) game.winner = "loup-garou-blanc";
   else if (wolves === 0) game.winner = "village";
   else if (wolves >= village + solo.length) game.winner = "loups";
   if (game.winner) {
     game.phase = "finished";
-    game.history.push({ type: "game-over", winner: game.winner, text: game.winner === "ange" ? "L’Ange a obtenu son élimination au premier jour !" : game.winner === "village" ? "Le village a remporté la partie !" : game.winner === "joueur-de-flute" ? "Le Joueur de Flûte a charmé tout le village !" : game.winner === "loup-garou-blanc" ? "Le Loup-Garou Blanc remporte la partie !" : "Les Loups-Garous ont pris le contrôle du village !" });
+    game.history.push({ type: "game-over", winner: game.winner, text: game.winner === "ange" ? "L’Ange a obtenu son élimination au premier jour !" : game.winner === "amoureux" ? "Les amoureux de camps opposés remportent seuls la partie !" : game.winner === "village" ? "Le village a remporté la partie !" : game.winner === "joueur-de-flute" ? "Le Joueur de Flûte a charmé tout le village !" : game.winner === "loup-garou-blanc" ? "Le Loup-Garou Blanc remporte la partie !" : "Les Loups-Garous ont pris le contrôle du village !" });
   }
   return game;
 }
