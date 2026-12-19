@@ -88,7 +88,7 @@ export function createGame(names, composition, options = {}) {
     revealed: dealtCards[index].id === "villageois-villageois",
     publiclyKnown: dealtCards[index].id === "villageois-villageois",
     canVote: true,
-    sectarianGroup: hasSectarian ? (index % 2 === 0 ? "A" : "B") : null,
+    sectarianGroup: hasSectarian ? (options.sectarianGroups?.[index] === "B" ? "B" : options.sectarianGroups?.[index] === "A" ? "A" : (index % 2 === 0 ? "A" : "B")) : null,
     comedianUsedRoleIds: [],
   }));
   return {
