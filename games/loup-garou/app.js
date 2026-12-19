@@ -1,5 +1,5 @@
 import { ROLE_CATALOG } from "./roles.js";
-import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice, castVote } from "./engine.js";
+import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice, castVote, electCaptain, resolveCaptainSuccession } from "./engine.js";
 import { mountRoleInteraction } from "./interaction-ui.js";
 
 const root = document.querySelector("#werewolf-app");
@@ -27,7 +27,7 @@ const narration = () => {
   if (game.phase === "death-reaction") {
     const reaction = currentDeathReaction(game);
     const hunter = game.players.find((p) => p.id === reaction?.playerId);
-    return reaction?.type === "scapegoat-choice" ? "Le Bouc Émissaire doit choisir qui pourra voter ou non lors de la prochaine journée." : (hunter?.name || "Le Chasseur") + " vient d’être éliminé et peut encore choisir une cible pour son dernier tir.";
+    return reaction?.type === "scapegoat-choice" ? "Le Bouc Émissaire doit choisir qui pourra voter ou non lors de la prochaine journée." : reaction?.type === "captain-succession" ? "Le Capitaine a été éliminé : il doit transmettre son titre." : (hunter?.name || "Le Chasseur") + " vient d’être éliminé et peut encore choisir une cible pour son dernier tir.";
   }
   if (game.phase === "night") {
     const action = currentNightAction(game);
@@ -157,7 +157,7 @@ function controls() {
     const total = game.players.reduce((n,p)=>n+(p.votes||0),0);
     const restricted = game.scapegoatRestriction?.day === game.day || Boolean(game.captainId && game.players.find(p=>p.id===game.captainId)?.alive);
     const voterHint = restricted ? (selectedVoterId ? "Votant sélectionné : " + (game.players.find(p=>p.id===selectedVoterId)?.name || "") + ". Touche maintenant la personne visée." : "Touche d’abord le votant, puis la personne qu’il désigne. Le vote du Capitaine compte double.") : "Le village discute avant de passer au vote. Tu peux écourter le temps si tout le monde est prêt.";
-    return '<div class="action-card"><div class="exchange-clock-card"><span>TEMPS D’ÉCHANGE</span><strong id="exchange-clock">' + formatExchangeTime(exchangeRemaining()) + '</strong><small id="exchange-status">' + (exchangeUnlocked ? "Le village peut voter" : "Le village discute…") + '</small></div><div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>' + voterHint + '</p>' + (restricted ? '<p class="selection-count">Restriction du Bouc Émissaire active : ' + (game.scapegoatRestriction.mode === "allow" ? "seuls les joueurs désignés peuvent voter." : "les joueurs désignés ne peuvent pas voter.") + '</p>' : '') + '<button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote" ' + (voteMode ? '' : 'disabled') + '>Terminer le vote →</button></div>';
+    return '<div class="action-card"><div class="exchange-clock-card"><span>TEMPS D’ÉCHANGE</span><strong id="exchange-clock">' + formatExchangeTime(exchangeRemaining()) + '</strong><small id="exchange-status">' + (exchangeUnlocked ? "Le village peut voter" : "Le village discute…") + '</small></div><div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>' + voterHint + '</p>' + (game.scapegoatRestriction?.day === game.day ? '<p class="selection-count">Restriction du Bouc Émissaire active : ' + (game.scapegoatRestriction.mode === "allow" ? "seuls les joueurs désignés peuvent voter." : "les joueurs désignés ne peuvent pas voter.") + '</p>' : game.captainId ? '<p class="selection-count">Le Capitaine dispose d’une voix double.</p>' : '') + '<button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote" ' + (voteMode ? '' : 'disabled') + '>Terminer le vote →</button></div>';
   }
   if (game.phase === "death-reaction") {
     const reaction = currentDeathReaction(game);
