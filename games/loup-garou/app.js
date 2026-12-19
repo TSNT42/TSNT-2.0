@@ -1,5 +1,5 @@
 import { ROLE_CATALOG } from "./roles.js";
-import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice, castVote, electCaptain, resolveCaptainSuccession, requestJudgeSecondVote } from "./engine.js";
+import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice, resolveServanteChoice, castVote, electCaptain, resolveCaptainSuccession, requestJudgeSecondVote } from "./engine.js";
 import { mountRoleInteraction } from "./interaction-ui.js";
 import { loadSession, saveSession, clearSession } from "./session-store.js";
 
@@ -28,7 +28,7 @@ const narration = () => {
   if (game.phase === "death-reaction") {
     const reaction = currentDeathReaction(game);
     const hunter = game.players.find((p) => p.id === reaction?.playerId);
-    return reaction?.type === "scapegoat-choice" ? "Le Bouc Émissaire doit choisir qui pourra voter ou non lors de la prochaine journée." : reaction?.type === "captain-succession" ? "Le Capitaine a été éliminé : il doit transmettre son titre." : (hunter?.name || "Le Chasseur") + " vient d’être éliminé et peut encore choisir une cible pour son dernier tir.";
+    return reaction?.type === "servante-choice" ? "La Servante Dévouée peut prendre secrètement le rôle de la personne éliminée, avant la révélation de sa carte." : reaction?.type === "scapegoat-choice" ? "Le Bouc Émissaire doit choisir qui pourra voter ou non lors de la prochaine journée." : reaction?.type === "captain-succession" ? "Le Capitaine a été éliminé : il doit transmettre son titre." : (hunter?.name || "Le Chasseur") + " vient d’être éliminé et peut encore choisir une cible pour son dernier tir.";
   }
   if (game.phase === "night") {
     const action = currentNightAction(game);
@@ -168,6 +168,10 @@ function controls() {
     const reaction = currentDeathReaction(game);
     const hunter = game.players.find((p) => p.id === reaction?.playerId);
     const targets = living().filter((p) => p.id !== reaction?.playerId);
+    if (reaction?.type === "servante-choice") {
+      const victim = game.players.find((p) => p.id === reaction.victimId);
+      return '<div class="action-card hunter-reaction-card"><span class="section-kicker">AVANT LA RÉVÉLATION</span><h2>La Servante Dévouée</h2><p>' + esc(victim?.name || "La personne éliminée") + ' vient d’être éliminé(e) par le village. La Servante peut prendre son rôle sans connaître son identité.</p><div class="vote-actions"><button class="soft-button" id="servante-decline">Garder mon rôle</button><button class="gold-button" id="servante-take">Prendre son rôle</button></div></div>';
+    }
     if (reaction?.type === "captain-succession") return '<div class="action-card hunter-reaction-card"><span class="section-kicker">TRANSMISSION DU TITRE</span><h2>Choisir le nouveau Capitaine</h2><p>Le Capitaine éliminé désigne son successeur.</p>' + targets.map(p => '<button class="soft-button full-width" data-captain-successor="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div>';
     if (reaction?.type === "scapegoat-choice") {
       return '<div class="action-card hunter-reaction-card"><span class="section-kicker">DERNIÈRE PRÉROGATIVE</span><h2>Le choix du Bouc Émissaire</h2><p>Sélectionne les joueurs concernés, puis indique s’ils pourront voter ou s’ils seront privés de vote à la prochaine journée.</p><div class="hunter-targets">' + targets.map((p) => '<button class="soft-button full-width ' + (selectedScapegoatIds.includes(p.id) ? 'is-selected' : '') + '" data-scapegoat-player="' + p.id + '">' + (selectedScapegoatIds.includes(p.id) ? '✓ ' : '') + esc(p.name) + '</button>').join("") + '</div><p class="selection-count">' + selectedScapegoatIds.length + ' joueur(s) sélectionné(s)</p><div class="vote-actions"><button class="soft-button" id="scapegoat-allow" ' + (!selectedScapegoatIds.length ? 'disabled' : '') + '>Seuls eux votent</button><button class="gold-button" id="scapegoat-forbid" ' + (!selectedScapegoatIds.length ? 'disabled' : '') + '>Ils ne votent pas</button></div></div>';
@@ -197,6 +201,8 @@ function bindGame() {
   $("#history")?.addEventListener("click",()=>modal("Journal de la partie",game.history.map(x=>"• "+x.text).join("\n")));
   root.querySelectorAll("[data-tie]").forEach((b)=>b.addEventListener("click",()=>{game=resolveTie(game,b.dataset.tie);renderGame();}));
   root.querySelectorAll("[data-elect-captain]").forEach((b)=>b.addEventListener("click",()=>{game=electCaptain(game,b.dataset.electCaptain);startExchangeTimer();renderGame();}));
+  $("#servante-take")?.addEventListener("click",()=>{game=resolveServanteChoice(game,true);renderGame();});
+  $("#servante-decline")?.addEventListener("click",()=>{game=resolveServanteChoice(game,false);renderGame();});
   root.querySelectorAll("[data-captain-successor]").forEach((b)=>b.addEventListener("click",()=>{game=resolveCaptainSuccession(game,b.dataset.captainSuccessor);if(game.phase==="day")startExchangeTimer();renderGame();}));
   root.querySelectorAll("[data-hunter-target]").forEach((b)=>b.addEventListener("click",()=>{const wasAfterNight=game.afterDeathPhase==="day";game=resolveDeathReaction(game,b.dataset.hunterTarget);if(wasAfterNight && game.phase==="day")startExchangeTimer();renderGame();}));
   root.querySelectorAll("[data-scapegoat-player]").forEach((b)=>b.addEventListener("click",()=>{const id=b.dataset.scapegoatPlayer;selectedScapegoatIds=selectedScapegoatIds.includes(id)?selectedScapegoatIds.filter(x=>x!==id):[...selectedScapegoatIds,id];renderGame();}));
