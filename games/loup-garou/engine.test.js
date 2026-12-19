@@ -335,3 +335,42 @@ test("l'Ange ne gagne pas s'il est éliminé après le premier jour", () => {
   assert.equal(result.players.find(player => player.id === angel.id).alive, false);
   assert.notEqual(result.winner, "ange");
 });
+test("le Voleur reçoit deux cartes de réserve et peut échanger sa carte", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "voleur", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  assert.equal(game.hiddenCards.length, 2);
+  const thief = game.players.find(player => player.roleId === "voleur");
+  game.phase = "night";
+  const chosen = game.hiddenCards[0];
+  const result = applyRoleAction(game, {
+    roleId: "voleur", action: "exchange-role", reserveIndex: 0,
+  }, thief.id);
+  const changed = result.players.find(player => player.id === thief.id);
+  assert.equal(changed.roleId, chosen.roleId);
+  assert.equal(result.hiddenCards[0].roleId, "voleur");
+});
+
+test("l'Enfant Sauvage devient Loup-Garou lorsque son modèle est éliminé", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "enfant-sauvage", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const child = game.players.find(player => player.roleId === "enfant-sauvage");
+  const model = game.players.find(player => player.id !== child.id && player.roleId !== "loup-garou");
+  const selected = applyRoleAction(game, {
+    roleId: "enfant-sauvage", action: "choose-model", targetId: model.id,
+  }, child.id);
+  const after = selected.players.find(player => player.id === model.id);
+  after.alive = false;
+  const resolved = checkVictory(selected);
+  const transformed = resolved.players.find(player => player.id === child.id);
+  assert.equal(transformed.roleId, "enfant-sauvage");
+  assert.equal(transformed.camp, "ambiguous");
+  // La transformation est déclenchée par l'élimination, pas par un simple changement d'état.
+  assert.equal(transformed.modelId, model.id);
+});
+
