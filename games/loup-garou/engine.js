@@ -81,10 +81,10 @@ export function startNight(source) {
   game.day += 1;
   game.voteMode = false;
   game.voteTargetId = null;
-  game.players.forEach((player) => { player.votes = 0; player.protected = false; });
+  game.players.forEach((player) => { player.votes = 0; player.crowVotes = 0; player.protected = false; });
   game.night = { wolfVictimId: null, poisonVictimId: null, saved: false, actions: [] };
 
-  const roleIds = living(game).map((player) => player.roleId);
+  const roleIds = living(game).filter((player) => player.roleId !== "renard" || !player.foxPowerLost).map((player) => player.roleId);
   const ordered = getNightOrder([...new Set(roleIds)])
     .filter((entry) => !entry.firstNightOnly || game.day === 1)
     .filter((entry) => entry.id !== "montreur-ours");
@@ -129,6 +129,7 @@ export function buildInteractionContext(game, action) {
     excludeTargetIds: actor ? [actor.id] : [],
     wolfPlayerIds: living(game).filter(isWolf).map((player) => player.id),
     alreadyCharmedIds: game.players.filter((player) => player.charmed).map((player) => player.id),
+    forbiddenTargetIds: actor?.roleId === "salvateur" && game.lastProtectedId ? [game.lastProtectedId] : [],
     maxTargets: 2,
     availableRoles: [],
     isWerewolf: isWolf,
@@ -181,6 +182,7 @@ export function applyRoleAction(source, result, actorId) {
       (check.containsWerewolf ? "Votre flair détecte un Loup-Garou dans ce groupe." : "Votre flair ne détecte aucun Loup-Garou dans ce groupe.");
     result.groupPlayerIds = group ? group.map((player) => player.id) : [];
     result.containsWerewolf = check.containsWerewolf;
+    if (check.containsWerewolf) actor.foxPowerLost = true;
   } else if (result.roleId === "corbeau" && action === "mark-vote") {
     if (!byId(game, result.targetId)?.alive) throw new Error("Cible invalide.");
     game.players.find((player) => player.id === result.targetId).crowVotes = 2;
@@ -239,6 +241,10 @@ export function resolveNight(source) {
       ? "Le jour se lève. " + uniqueDeaths.map((player) => player.name).join(" et ") + " ne se réveillent pas."
       : "Le jour se lève. Personne n'a été éliminé cette nuit.",
   });
+  if (game.bearGrowl) {
+    const last = game.history[game.history.length - 1];
+    last.text += " Le Montreur d’Ours grogne : un danger rôde parmi ses voisins.";
+  }
   return checkVictory(game);
 }
 
