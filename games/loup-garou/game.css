@@ -7,3 +7,12 @@
 @media(max-width:560px){.game-shell{height:auto;min-height:100dvh;max-height:none;overflow:visible}.game-topbar{position:sticky;top:0;background:#101612ed;z-index:5}.table-layout{display:flex;flex-direction:column}.table-stage{min-height:330px}.village-table{width:100%;min-height:260px;max-height:370px}.control-panel{overflow:visible}.player-seat{width:70px}.setup-bottom{align-items:flex-start;flex-direction:column}.setup-bottom .gold-button{width:100%}.build-tag{display:none}}
 @media(orientation:portrait) and (max-width:900px){.game-shell:before{content:"Pour jouer confortablement, tourne ton téléphone à l’horizontale.";position:fixed;bottom:8px;left:8px;right:8px;z-index:80;text-align:center;background:#101612ee;border:1px solid var(--line);border-radius:9px;padding:8px;color:#d8c8a9;font-size:10px;pointer-events:none}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+.night-scene .village-table{background:radial-gradient(ellipse,#292e45 0,#202638 50%,#151b27 78%,#10151d 100%);border-color:#8c86b16b;box-shadow:inset 0 0 0 9px #111521,inset 0 0 0 10px #9386bd4a,0 0 75px #6c64a522}
+.night-scene .center-moon{color:#c9c4f1;text-shadow:0 0 28px #aaa4ff77}
+.night-scene .table-center>span{color:#c1b9ed}
+.night-scene .player-seat{background:linear-gradient(145deg,#34364a,#202432);border-color:#9990c15c}
+.night-scene .player-seat.is-wolf{background:linear-gradient(145deg,#51313b,#2c202a);border-color:#c87987a8}
+.day-scene .village-table{transition:background .65s ease,border-color .65s ease}
+.player-seat{animation:seat-appear .38s ease both}
+@keyframes seat-appear{from{opacity:0;transform:translate(-50%,-46%) scale(.94)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
