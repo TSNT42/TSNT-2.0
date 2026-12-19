@@ -417,6 +417,32 @@ test("l'Enfant Sauvage devient Loup-Garou lorsque son modèle est éliminé", ()
 });
 
 
+test("la Servante peut prendre l'Ange avant que sa victoire ne soit confirmée", () => {
+  const makeGame = () => createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "ange", count: 1 },
+    { roleId: "servante-devouee", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  let game = makeGame();
+  const angel = game.players.find(player => player.roleId === "ange");
+  const servant = game.players.find(player => player.roleId === "servante-devouee");
+  game.phase = "day"; game.day = 1; angel.votes = 1;
+  let result = resolveVote(game);
+  assert.equal(result.winner, null);
+  result = resolveServanteChoice(result, true);
+  assert.equal(result.winner, null);
+  assert.equal(result.players.find(player => player.id === servant.id).roleId, "ange");
+
+  game = makeGame();
+  const secondAngel = game.players.find(player => player.roleId === "ange");
+  game.phase = "day"; game.day = 1; secondAngel.votes = 1;
+  result = resolveVote(game);
+  result = resolveServanteChoice(result, false);
+  assert.equal(result.winner, "ange");
+  assert.equal(result.phase, "finished");
+});
+
 test("les amoureux de camps opposés gagnent seuls lorsqu'ils sont les deux derniers vivants", () => {
   const game = createGame(names, [
     { roleId: "loup-garou", count: 1 },
