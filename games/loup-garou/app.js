@@ -19,6 +19,7 @@ let exchangeUnlocked = true;
 let selectedScapegoatIds = [];
 let selectedVoterId = null;
 let comedianRoleIds = ["voyante", "renard", "corbeau"];
+let sectarianGroups = {};
 const COMEDIAN_ROLE_OPTIONS = ["voyante", "renard", "corbeau", "salvateur"];
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -65,6 +66,8 @@ function setup() {
   $("#exchange-duration").addEventListener("change", (e) => { exchangeDurationSeconds = Number(e.target.value); });
   $("#names").addEventListener("input", (e) => {
     names = e.target.value.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
+    names.forEach((name,index) => { if (!sectarianGroups[name]) sectarianGroups[name] = index % 2 === 0 ? "A" : "B"; });
+    const groupList = $("#sectarian-groups"); if (groupList) groupList.innerHTML = sectarianGroupOptions();
     $("#player-count").textContent = names.length;
     status();
   });
@@ -74,13 +77,16 @@ function setup() {
     if (next) { composition.push({roleId:next.id,count:1}); setup(); }
   };
   $("#comedian-roles")?.addEventListener("change", (e) => { comedianRoleIds = [...e.target.selectedOptions].map((option) => option.value); status(); });
+  $("#sectarian-groups")?.addEventListener("change", (e) => { const name = e.target.dataset.sectarianName; if (name) sectarianGroups[name] = e.target.value; });
   $("#composition").addEventListener("change", (e) => {
     const row = e.target.closest("[data-index]");
     if (!row) return;
     const item = composition[Number(row.dataset.index)];
+    const previousRoleId = item.roleId;
     if (e.target.matches("select")) item.roleId = e.target.value;
     if (e.target.matches("input")) item.count = Math.max(0, Math.min(24, Number(e.target.value) || 0));
-    status();
+    if (e.target.matches("select") || previousRoleId === "comedien" || item.roleId === "comedien" || previousRoleId === "abominable-sectaire" || item.roleId === "abominable-sectaire") setup();
+    else status();
   });
   $("#composition").addEventListener("click", (e) => {
     const row = e.target.closest("[data-index]");
@@ -93,12 +99,21 @@ function setup() {
     }
   });
   $("#start").onclick = () => {
-    try { game = createGame(names, composition, { captainEnabled, comedianRoleIds }); game.phase = "setup"; renderGame(); }
+    try { game = createGame(names, composition, { captainEnabled, comedianRoleIds, sectarianGroups: names.map((name,index) => sectarianGroups[name] || (index % 2 === 0 ? "A" : "B")) }); game.phase = "setup"; renderGame(); }
     catch (e) { $("#status").textContent = e.message; $("#status").classList.add("error"); }
   };
   status();
 }
 function $(s) { return root.querySelector(s); }
+function sectarianGroupOptions() {
+  return names.map((name,index) => {
+    const selected = sectarianGroups[name] || (index % 2 === 0 ? "A" : "B");
+    return '<label class="sectarian-row">' + esc(name) + '<select data-sectarian-name="' + esc(name) + '"><option value="A" ' + (selected === "A" ? "selected" : "") + '>Groupe A</option><option value="B" ' + (selected === "B" ? "selected" : "") + '>Groupe B</option></select></label>';
+  }).join("");
+}
+function sectarianSetupRows() {
+  return '<div class="exchange-setup"><b>Répartition des deux groupes du Sectaire</b><small>Choisis librement le groupe public de chaque joueur avant la distribution des rôles.</small><div id="sectarian-groups">' + sectarianGroupOptions() + '</div></div>';
+}
 function compositionRows() {
   return composition.map((item,i) => '<div class="composition-row" data-index="' + i + '"><select>' +
     ROLE_CATALOG.map((r) => '<option value="' + r.id + '"' + (r.id === item.roleId ? " selected" : "") + '>' + esc(r.name) + '</option>').join("") +
@@ -266,13 +281,13 @@ function modal(title,body,html=false) {
 
 function persistGame() {
   if (!game) return;
-  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled, comedianRoleIds });
+  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled, comedianRoleIds, sectarianGroups });
 }
 function resumeSavedGame() {
   const saved = loadSession(window.localStorage);
   if (!saved) { alert("Aucune sauvegarde valide n’a été trouvée sur cet appareil."); setup(); return; }
   game = saved.game; names = saved.names; composition = saved.composition; voteMode = saved.voteMode;
-  exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled; comedianRoleIds = saved.comedianRoleIds || comedianRoleIds;
+  exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled; comedianRoleIds = saved.comedianRoleIds || comedianRoleIds; sectarianGroups = saved.sectarianGroups || sectarianGroups;
   selectedScapegoatIds = []; selectedVoterId = null;
   renderGame();
   if (game.phase === "day" && !exchangeUnlocked && saved.exchangeRemainingSeconds > 0) startExchangeTimer(saved.exchangeRemainingSeconds);
