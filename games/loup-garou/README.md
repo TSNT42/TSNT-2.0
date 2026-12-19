@@ -71,6 +71,9 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Bouc Émissaire : remplace les joueurs ex æquo lors d’une égalité et choisit qui pourra voter ou non le lendemain ; le vote est attribué nominativement pour faire respecter cette restriction.
 - [x] Chevalier à l’Épée Rouillée : si les loups le dévorent, le premier loup coupable situé à sa gauche est contaminé et meurt au début de la nuit suivante ; sa disparition est annoncée au matin.
 - [ ] Autres réactions à la mort : Colosse et variantes.
+- [x] Petite Fille : phase d'espionnage pendant l'action des loups ; le narrateur confirme si elle a été repérée et le moteur applique sa substitution à la victime.
+- [x] Voleur : deux cartes de réserve réellement ajoutées à la composition (joueurs + 2), sans duplication aléatoire ; échange obligatoire si les deux réserves sont des Loups-Garous.
+- [x] Capitaine : élection au premier jour, voix double, départage des égalités et transmission du titre après élimination.
 - [x] Ange : victoire s’il est éliminé par le village au premier jour.
 - [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
 - [ ] Synchronisation Supabase et règles RLS.
@@ -80,7 +83,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 
 ## Prototype jouable local — état actuel
 
-Le prototype est autonome et ne nécessite pas Supabase. Il permet de saisir les joueurs, d'ajuster une composition, de distribuer les rôles, de conduire les premières nuits, d'afficher les interactions privées, de révéler le jour, de comptabiliser les votes et de gérer un départage. Le narrateur consulte les cartes en touchant les joueurs autour de la table.
+Le prototype est autonome et ne nécessite pas Supabase. Il permet de saisir les joueurs, d'ajuster une composition (avec deux cartes supplémentaires pour le Voleur), de distribuer les rôles, de conduire les nuits, d'afficher les interactions privées, de gérer l'espionnage de la Petite Fille, d'élire le Capitaine, de transmettre son titre, de révéler le jour, de comptabiliser les votes et de gérer un départage. Le narrateur consulte les cartes en touchant les joueurs autour de la table.
 
 Les règles non encore implémentées sont volontairement signalées dans l'interface et ne doivent pas être considérées comme prises en charge. Le prototype ne doit pas être fusionné dans main ni ajouté au menu de production avant les tests fonctionnels et la validation de l'association.
 
