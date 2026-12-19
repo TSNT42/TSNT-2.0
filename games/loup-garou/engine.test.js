@@ -2,10 +2,50 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   suggestComposition, createGame, startNight, currentNightAction, electCaptain, resolveCaptainSuccession,
-  applyRoleAction, buildInteractionContext, resolveNight, resolveVote, checkVictory, resolveDeathReaction, currentDeathReaction, resolveScapegoatChoice, addVote, castVote,
+  applyRoleAction, buildInteractionContext, resolveNight, resolveVote, checkVictory, resolveDeathReaction, currentDeathReaction, resolveScapegoatChoice, addVote, castVote, requestJudgeSecondVote,
 } from "./engine.js";
 
 const names = ["Ana","Baptiste","Chloé","Dylan","Emma","Farid","Gaël","Hugo"];
+
+
+test("le Juge Bègue mémorise son signal et déclenche un second vote sans débat", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "juge-begue", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  let night = startNight(game);
+  assert.equal(currentNightAction(night).roleId, "juge-begue");
+  const judge = night.players.find(player => player.roleId === "juge-begue");
+  night = applyRoleAction(night, { roleId: "juge-begue", action: "signal-ready" }, judge.id);
+  night.phase = "day"; night.day = 1;
+  const firstVictim = night.players.find(player => player.alive && player.id !== judge.id);
+  night.players.find(player => player.id !== firstVictim.id && player.alive).votes = 1;
+  night = requestJudgeSecondVote(night);
+  const firstResult = resolveVote(night);
+  assert.equal(firstResult.phase, "second-vote");
+  assert.equal(firstResult.judgeSecondVoteRequested, false);
+  assert.equal(firstResult.players.every(player => player.votes === 0), true);
+  const secondVictim = firstResult.players.find(player => player.alive);
+  secondVictim.votes = 1;
+  const final = resolveVote(firstResult);
+  assert.equal(final.phase, "day-end");
+  assert.equal(final.history.some(entry => entry.type === "judge-second-vote"), true);
+});
+
+test("le Juge Bègue ne peut pas demander deux fois le second vote", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "juge-begue", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  let night = startNight(game);
+  const judge = night.players.find(player => player.roleId === "juge-begue");
+  night = applyRoleAction(night, { roleId: "juge-begue", action: "signal-ready" }, judge.id);
+  night.phase = "day"; night.day = 1;
+  night = requestJudgeSecondVote(night);
+  assert.throws(() => requestJudgeSecondVote(night), /déjà été demandé/);
+});
 
 test("la composition suggérée correspond exactement au nombre de joueurs", () => {
   for (let count = 5; count <= 18; count += 1) {
