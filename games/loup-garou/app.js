@@ -11,6 +11,7 @@ let voiceEnabled = false;
 let lastSpoken = "";
 let interactionHandle = null;
 let exchangeDurationSeconds = 60;
+let captainEnabled = true;
 let exchangeTimerInterval = null;
 let exchangeEndsAt = null;
 let exchangeUnlocked = true;
@@ -38,7 +39,7 @@ const narration = () => {
   }
   return game.history.length ? game.history[game.history.length - 1].text : "Le village attend les instructions du maître du jeu.";
 };
-const phaseName = () => game.phase === "setup" ? "PRÉPARATION" : game.phase === "night" ? "LA NUIT" : game.phase === "death-reaction" ? "DERNIÈRE ACTION" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : "LE JOUR";
+const phaseName = () => game.phase === "setup" ? "PRÉPARATION" : game.phase === "night" ? "LA NUIT" : game.phase === "death-reaction" ? "DERNIÈRE ACTION" : game.phase === "captain-election" ? "ÉLECTION DU CAPITAINE" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : "LE JOUR";
 
 function setup() {
   root.innerHTML = [
@@ -53,6 +54,8 @@ function setup() {
     '<p class="setup-footnote">Pour une action secrète, tends le téléphone au joueur concerné. Il choisit, valide, puis te rend le téléphone.</p></section>'
   ].join("");
   $("#exchange-duration").value = String(exchangeDurationSeconds);
+  $("#captain-enabled").checked = captainEnabled;
+  $("#captain-enabled").addEventListener("change", (e) => { captainEnabled = e.target.checked; });
   $("#exchange-duration").addEventListener("change", (e) => { exchangeDurationSeconds = Number(e.target.value); });
   $("#names").addEventListener("input", (e) => {
     names = e.target.value.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
@@ -83,7 +86,7 @@ function setup() {
     }
   });
   $("#start").onclick = () => {
-    try { game = createGame(names, composition); game.phase = "setup"; renderGame(); }
+    try { game = createGame(names, composition, { captainEnabled }); game.phase = "setup"; renderGame(); }
     catch (e) { $("#status").textContent = e.message; $("#status").classList.add("error"); }
   };
   status();
@@ -149,16 +152,18 @@ function controls() {
     return '<div class="action-card"><span class="section-kicker">PROCHAIN RÔLE</span><h2>' + esc(r?.name || action.roleId) + '</h2><p>' + esc(actors.join(", ")) + '</p>' +
       (interactive ? '<button class="gold-button full-width" id="interact">Présenter le téléphone →</button>' : '<p>Pas d’interaction disponible pour ce rôle dans cette version.</p><button class="soft-button full-width" id="skip">Passer ce rôle</button>') + '</div>';
   }
+  if (game.phase === "captain-election") return '<div class="action-card"><span class="section-kicker">PREMIER JOUR</span><h2>Élection du Capitaine</h2><p>Après le vote public du village, désigne ici la personne élue. Sa voix comptera double et elle départagera les égalités.</p>' + living().map(p => '<button class="soft-button full-width" data-elect-captain="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div>';
   if (game.phase === "day") {
     const total = game.players.reduce((n,p)=>n+(p.votes||0),0);
-    const restricted = game.scapegoatRestriction?.day === game.day;
-    const voterHint = restricted ? (selectedVoterId ? "Votant sélectionné : " + (game.players.find(p=>p.id===selectedVoterId)?.name || "") + ". Touche maintenant la personne visée." : "Touche d’abord un joueur autorisé à voter, puis la personne qu’il désigne.") : "Le village discute avant de passer au vote. Tu peux écourter le temps si tout le monde est prêt.";
+    const restricted = game.scapegoatRestriction?.day === game.day || Boolean(game.captainId && game.players.find(p=>p.id===game.captainId)?.alive);
+    const voterHint = restricted ? (selectedVoterId ? "Votant sélectionné : " + (game.players.find(p=>p.id===selectedVoterId)?.name || "") + ". Touche maintenant la personne visée." : "Touche d’abord le votant, puis la personne qu’il désigne. Le vote du Capitaine compte double.") : "Le village discute avant de passer au vote. Tu peux écourter le temps si tout le monde est prêt.";
     return '<div class="action-card"><div class="exchange-clock-card"><span>TEMPS D’ÉCHANGE</span><strong id="exchange-clock">' + formatExchangeTime(exchangeRemaining()) + '</strong><small id="exchange-status">' + (exchangeUnlocked ? "Le village peut voter" : "Le village discute…") + '</small></div><div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>' + voterHint + '</p>' + (restricted ? '<p class="selection-count">Restriction du Bouc Émissaire active : ' + (game.scapegoatRestriction.mode === "allow" ? "seuls les joueurs désignés peuvent voter." : "les joueurs désignés ne peuvent pas voter.") + '</p>' : '') + '<button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote" ' + (voteMode ? '' : 'disabled') + '>Terminer le vote →</button></div>';
   }
   if (game.phase === "death-reaction") {
     const reaction = currentDeathReaction(game);
     const hunter = game.players.find((p) => p.id === reaction?.playerId);
     const targets = living().filter((p) => p.id !== reaction?.playerId);
+    if (reaction?.type === "captain-succession") return '<div class="action-card hunter-reaction-card"><span class="section-kicker">TRANSMISSION DU TITRE</span><h2>Choisir le nouveau Capitaine</h2><p>Le Capitaine éliminé désigne son successeur.</p>' + targets.map(p => '<button class="soft-button full-width" data-captain-successor="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div>';
     if (reaction?.type === "scapegoat-choice") {
       return '<div class="action-card hunter-reaction-card"><span class="section-kicker">DERNIÈRE PRÉROGATIVE</span><h2>Le choix du Bouc Émissaire</h2><p>Sélectionne les joueurs concernés, puis indique s’ils pourront voter ou s’ils seront privés de vote à la prochaine journée.</p><div class="hunter-targets">' + targets.map((p) => '<button class="soft-button full-width ' + (selectedScapegoatIds.includes(p.id) ? 'is-selected' : '') + '" data-scapegoat-player="' + p.id + '">' + (selectedScapegoatIds.includes(p.id) ? '✓ ' : '') + esc(p.name) + '</button>').join("") + '</div><p class="selection-count">' + selectedScapegoatIds.length + ' joueur(s) sélectionné(s)</p><div class="vote-actions"><button class="soft-button" id="scapegoat-allow" ' + (!selectedScapegoatIds.length ? 'disabled' : '') + '>Seuls eux votent</button><button class="gold-button" id="scapegoat-forbid" ' + (!selectedScapegoatIds.length ? 'disabled' : '') + '>Ils ne votent pas</button></div></div>';
     }
@@ -185,6 +190,8 @@ function bindGame() {
   $("#new-game")?.addEventListener("click",restart);
   $("#history")?.addEventListener("click",()=>modal("Journal de la partie",game.history.map(x=>"• "+x.text).join("\n")));
   root.querySelectorAll("[data-tie]").forEach((b)=>b.addEventListener("click",()=>{game=resolveTie(game,b.dataset.tie);renderGame();}));
+  root.querySelectorAll("[data-elect-captain]").forEach((b)=>b.addEventListener("click",()=>{game=electCaptain(game,b.dataset.electCaptain);startExchangeTimer();renderGame();}));
+  root.querySelectorAll("[data-captain-successor]").forEach((b)=>b.addEventListener("click",()=>{game=resolveCaptainSuccession(game,b.dataset.captainSuccessor);if(game.phase==="day")startExchangeTimer();renderGame();}));
   root.querySelectorAll("[data-hunter-target]").forEach((b)=>b.addEventListener("click",()=>{const wasAfterNight=game.afterDeathPhase==="day";game=resolveDeathReaction(game,b.dataset.hunterTarget);if(wasAfterNight && game.phase==="day")startExchangeTimer();renderGame();}));
   root.querySelectorAll("[data-scapegoat-player]").forEach((b)=>b.addEventListener("click",()=>{const id=b.dataset.scapegoatPlayer;selectedScapegoatIds=selectedScapegoatIds.includes(id)?selectedScapegoatIds.filter(x=>x!==id):[...selectedScapegoatIds,id];renderGame();}));
   $("#scapegoat-allow")?.addEventListener("click",()=>{game=resolveScapegoatChoice(game,"allow",selectedScapegoatIds);selectedScapegoatIds=[];renderGame();});
@@ -192,7 +199,7 @@ function bindGame() {
   root.querySelectorAll("[data-player]").forEach((b)=>b.addEventListener("click",()=>{
     const p=game.players.find(x=>x.id===b.dataset.player);
     if(voteMode && game.phase==="day" && p.alive){
-      if(game.scapegoatRestriction?.day===game.day){
+      if(game.scapegoatRestriction?.day===game.day || Boolean(game.captainId && game.players.find(x=>x.id===game.captainId)?.alive)){
         if(!selectedVoterId){
           if(!isAllowedVoter(p)){alert("Ce joueur n’est pas autorisé à voter aujourd’hui.");return;}
           if((game.voteRecords||[]).some(record=>record.voterId===p.id)){alert("Ce joueur a déjà voté aujourd’hui.");return;}
