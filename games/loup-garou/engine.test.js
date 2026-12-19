@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   suggestComposition, createGame, startNight, currentNightAction,
-  applyRoleAction, resolveNight, resolveVote, checkVictory,
+  applyRoleAction, resolveNight, resolveVote, checkVictory, resolveDeathReaction, currentDeathReaction,
 } from "./engine.js";
 
 const names = ["Ana","Baptiste","Chloé","Dylan","Emma","Farid","Gaël","Hugo"];
@@ -156,4 +156,44 @@ test("le Loup-Garou Blanc n'agit pas la première nuit et vise un autre loup ens
   const wolf = secondNight.players.find(player => player.roleId === "loup-garou");
   const acted = applyRoleAction(secondNight, { roleId: "loup-garou-blanc", action: "white-wolf-attack", targetId: wolf.id }, white.id);
   assert.equal(acted.night.whiteWolfVictimId, wolf.id);
+});
+
+
+test("le Chasseur déclenche son dernier tir après son élimination par le village", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "chasseur", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const hunter = game.players.find(player => player.roleId === "chasseur");
+  const wolf = game.players.find(player => player.roleId === "loup-garou");
+  game.phase = "day";
+  hunter.votes = 5;
+  let result = resolveVote(game);
+  assert.equal(result.phase, "death-reaction");
+  assert.equal(currentDeathReaction(result).playerId, hunter.id);
+  result = resolveDeathReaction(result, wolf.id);
+  assert.equal(result.players.find(player => player.id === wolf.id).alive, false);
+  assert.equal(result.phase, "finished");
+  assert.equal(result.winner, "village");
+});
+
+test("la mort d'un amoureux Chasseur déclenche son tir et peut terminer la chaîne", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "chasseur", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const hunter = game.players.find(player => player.roleId === "chasseur");
+  const wolf = game.players.find(player => player.roleId === "loup-garou");
+  const lover = game.players.find(player => player.roleId === "simple-villageois");
+  game.lovers = [hunter.id, lover.id];
+  game.phase = "night";
+  game.night.wolfVictimId = lover.id;
+  let result = resolveNight(game);
+  assert.equal(result.phase, "death-reaction");
+  assert.equal(result.players.find(player => player.id === hunter.id).alive, false);
+  result = resolveDeathReaction(result, wolf.id);
+  assert.equal(result.players.find(player => player.id === wolf.id).alive, false);
+  assert.equal(result.winner, "village");
 });
