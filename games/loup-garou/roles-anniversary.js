@@ -1,7 +1,7 @@
 /**
  * Rôles inédits de l'édition anniversaire 25 ans.
  * Résumés d'aide de jeu rédigés pour TSNT Games, sans reproduction du livret.
- * Importé dans le catalogue principal ; les pouvoirs restent à valider et à implémenter dans le moteur.
+ * Importé dans le catalogue principal ; les quatre pouvoirs sont exécutés par le moteur local.
  */
 export const ANNIVERSARY_ROLES = [
   {
