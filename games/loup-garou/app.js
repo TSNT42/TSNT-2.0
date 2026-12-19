@@ -245,7 +245,20 @@ function modal(title,body,html=false) {
   host.querySelectorAll(".modal-close,.close-modal,.modal-backdrop").forEach((b)=>b.addEventListener("click",(e)=>{if(e.target===b)host.replaceChildren();}));
 }
 
-function persistGame() {\n  if (!game) return;\n  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled });\n}\nfunction resumeSavedGame() {\n  const saved = loadSession(window.localStorage);\n  if (!saved) { alert("Aucune sauvegarde valide n’a été trouvée sur cet appareil."); setup(); return; }\n  game = saved.game; names = saved.names; composition = saved.composition; voteMode = saved.voteMode;\n  exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled;\n  selectedScapegoatIds = []; selectedVoterId = null;\n  renderGame();\n  if (game.phase === "day" && !exchangeUnlocked && saved.exchangeRemainingSeconds > 0) startExchangeTimer(saved.exchangeRemainingSeconds);\n}\nfunction formatExchangeTime(seconds) {
+function persistGame() {
+  if (!game) return;
+  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled });
+}
+function resumeSavedGame() {
+  const saved = loadSession(window.localStorage);
+  if (!saved) { alert("Aucune sauvegarde valide n’a été trouvée sur cet appareil."); setup(); return; }
+  game = saved.game; names = saved.names; composition = saved.composition; voteMode = saved.voteMode;
+  exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled;
+  selectedScapegoatIds = []; selectedVoterId = null;
+  renderGame();
+  if (game.phase === "day" && !exchangeUnlocked && saved.exchangeRemainingSeconds > 0) startExchangeTimer(saved.exchangeRemainingSeconds);
+}
+function formatExchangeTime(seconds) {
   const safe = Math.max(0, Math.ceil(seconds));
   return String(Math.floor(safe / 60)).padStart(2, "0") + ":" + String(safe % 60).padStart(2, "0");
 }
