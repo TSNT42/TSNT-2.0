@@ -53,7 +53,7 @@ function setup() {
     '<section class="setup-card"><div class="section-kicker">02 — LES PERSONNAGES</div><h2>Composer la partie</h2><p>La composition est suggérée selon le nombre de joueurs. Tu peux modifier les cartes.</p>',
     '<div class="composition-tools"><button id="auto" class="soft-button">↻ Composition conseillée</button><b id="card-count">' + totalCards() + ' / ' + requiredCards() + '</b></div>',
     '<div id="composition">' + compositionRows() + '</div><div class="composition-footer"><span id="status"></span><button id="add-role" class="soft-button">＋ Ajouter un rôle</button></div></section>',
-    '</div><footer class="setup-bottom"><div><b>Partie locale sur cet appareil</b><small>Les rôles et actions restent sur le téléphone du maître du jeu.</small></div><button id="start" class="gold-button">Distribuer les rôles →</button></footer>',
+    '</div><footer class="setup-bottom"><div><b>Partie locale sur cet appareil</b><small>Les rôles et actions restent sur le téléphone du maître du jeu.</small></div>' + (savedSession ? '<button id="resume-game" class="soft-button">↻ Reprendre la partie sauvegardée</button>' : '') + '<button id="start" class="gold-button">Distribuer les rôles →</button></footer>',
     '<p class="setup-footnote">Pour une action secrète, tends le téléphone au joueur concerné. Il choisit, valide, puis te rend le téléphone.</p></section>'
   ].join("");
   $("#resume-game")?.addEventListener("click", resumeSavedGame);
