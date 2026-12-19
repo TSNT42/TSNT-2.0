@@ -421,11 +421,11 @@ test("la Servante Dévouée peut prendre le rôle d'une victime du vote avant sa
   let game = createGame(names, [
     { roleId: "loup-garou", count: 1 },
     { roleId: "servante-devouee", count: 1 },
-    { roleId: "voyante", count: 1 },
+    { roleId: "cupidon", count: 1 },
     { roleId: "simple-villageois", count: 5 },
   ], { captainEnabled: false });
   const servant = game.players.find(player => player.roleId === "servante-devouee");
-  const victim = game.players.find(player => player.roleId === "voyante");
+  const victim = game.players.find(player => player.roleId === "cupidon");
   game.phase = "day";
   game.day = 1;
   victim.votes = 1;
@@ -435,13 +435,13 @@ test("la Servante Dévouée peut prendre le rôle d'une victime du vote avant sa
   result = resolveServanteChoice(result, true);
   const transformed = result.players.find(player => player.id === servant.id);
   const eliminated = result.players.find(player => player.id === victim.id);
-  assert.equal(transformed.roleId, "voyante");
+  assert.equal(transformed.roleId, "cupidon");
   assert.equal(transformed.alive, true);
   assert.equal(transformed.roleResetPending, true);
   assert.equal(eliminated.roleId, "servante-devouee");
   assert.equal(eliminated.alive, false);
   const nextNight = startNight(result);
-  assert.ok(nextNight.nightQueue.some(action => action.roleId === "voyante" && action.actorIds.includes(servant.id)));
+  assert.ok(nextNight.nightQueue.some(action => action.roleId === "cupidon" && action.actorIds.includes(servant.id)));
 });
 
 test("la Servante Dévouée ne peut pas changer de rôle si elle est amoureuse", () => {
