@@ -243,10 +243,10 @@ export const ROLE_INTERACTIONS = Object.freeze({
       id: "target",
       title: "Choisir une seconde victime",
       description: "Cette attaque est indépendante de celle du groupe.",
-      options: context => [
+      options: context => context.canExtraAttack ? [
         ...playerChoices(context.players, { excludeIds: context.wolfPlayerIds ?? [] }).map(player => choice(player.id, player.name, "Cible de l'attaque supplémentaire.")),
         choice("pass", "NE PAS ATTAQUER", "Conserver votre pouvoir cette nuit."),
-      ],
+      ] : [choice("pass", "POUVOIR INDISPONIBLE", "Une infection a déjà eu lieu.", { disabled: true })],
     }],
     complete: answers => Boolean(answers.target),
     result: answers => ({ roleId: "grand-mechant-loup", action: answers.target === "pass" ? "pass" : "extra-attack", targetId: answers.target === "pass" ? null : answers.target }),
