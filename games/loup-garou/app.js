@@ -144,7 +144,7 @@ function controls() {
     const action = currentNightAction(game);
     if (!action) return '<div class="action-card"><b>La nuit est terminée</b><p>Toutes les actions prévues ont été traitées.</p><button class="gold-button full-width" id="resolve-night">Réveiller le village →</button></div>';
     const r = role(action.roleId), actors = action.actorIds.map((id) => game.players.find((p)=>p.id===id)?.name).filter(Boolean);
-    const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc"].includes(action.roleId);
+    const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage"].includes(action.roleId);
     return '<div class="action-card"><span class="section-kicker">PROCHAIN RÔLE</span><h2>' + esc(r?.name || action.roleId) + '</h2><p>' + esc(actors.join(", ")) + '</p>' +
       (interactive ? '<button class="gold-button full-width" id="interact">Présenter le téléphone →</button>' : '<p>Pas d’interaction disponible pour ce rôle dans cette version.</p><button class="soft-button full-width" id="skip">Passer ce rôle</button>') + '</div>';
   }
@@ -213,6 +213,9 @@ function openInteraction() {
     context.canSave=Boolean(game.night.wolfVictimId && actor.potions.save);
     context.canKill=actor.potions.kill;
     context.victimName=game.players.find(p=>p.id===game.night.wolfVictimId)?.name||null;
+  }
+  if(action.roleId==="voleur"){
+    context.hiddenCardsAreWolves=(game.hiddenCards||[]).length===2 && game.hiddenCards.every(card=>card.camp==="loups");
   }
   interactionHandle=mountRoleInteraction(root,{roleId:action.roleId,context,
     onComplete:(result)=>{try{game=applyRoleAction(game,result,actorId);game=advanceNight(game);interactionHandle?.close();interactionHandle=null;renderGame();}catch(e){interactionHandle=null;renderGame();alert(e.message);}},
