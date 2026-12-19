@@ -243,14 +243,19 @@ export function applyRoleAction(source, result, actorId) {
   } else if (result.roleId === "joueur-de-flute" && action === "charm") {
     (result.targetIds || []).forEach((id) => { const target = byId(game, id); if (target?.alive) target.charmed = true; });
   } else if (result.roleId === "voleur" && action === "exchange-role") {
-    const reserveIndex = Number(result.reserveIndex);
-    const reserveCard = game.hiddenCards?.[reserveIndex];
-    const nextRole = reserveCard && role(reserveCard.roleId);
-    const bothWolves = game.hiddenCards?.length === 2 && game.hiddenCards.every((card) => card.camp === "loups");
-    if (!nextRole || (bothWolves && nextRole.camp !== "loups")) throw new Error("Le Voleur doit choisir une carte disponible ; deux cartes Loups imposent d'en prendre une.");
-    game.hiddenCards[reserveIndex] = { roleId: actor.roleId, roleName: actor.roleName, camp: actor.camp };
-    actor.roleId = nextRole.id; actor.roleName = nextRole.name; actor.camp = nextRole.camp;
-    game.history.push({ type: "thief-exchange", day: game.day, text: actor.name + " a échangé sa carte contre une carte du centre." });
+    if (result.keep) {
+      const bothWolves = game.hiddenCards?.length === 2 && game.hiddenCards.every((card) => card.camp === "loups");
+      if (bothWolves) throw new Error("Le Voleur doit prendre une carte : les deux cartes du centre sont des Loups-Garous.");
+    } else {
+      const reserveIndex = Number(result.reserveIndex);
+      const reserveCard = game.hiddenCards?.[reserveIndex];
+      const nextRole = reserveCard && role(reserveCard.roleId);
+      const bothWolves = game.hiddenCards?.length === 2 && game.hiddenCards.every((card) => card.camp === "loups");
+      if (!nextRole || (bothWolves && nextRole.camp !== "loups")) throw new Error("Le Voleur doit choisir une carte disponible ; deux cartes Loups imposent d'en prendre une.");
+      game.hiddenCards[reserveIndex] = { roleId: actor.roleId, roleName: actor.roleName, camp: actor.camp };
+      actor.roleId = nextRole.id; actor.roleName = nextRole.name; actor.camp = nextRole.camp;
+      game.history.push({ type: "thief-exchange", day: game.day, text: actor.name + " a échangé sa carte contre une carte du centre." });
+    }
   } else if (result.roleId === "enfant-sauvage" && action === "choose-model") {
     const target = byId(game, result.targetId);
     if (!target?.alive || target.id === actor.id) throw new Error("L'Enfant Sauvage doit choisir un autre joueur vivant comme modèle.");
