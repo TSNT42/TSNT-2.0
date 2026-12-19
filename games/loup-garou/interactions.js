@@ -156,6 +156,17 @@ export const ROLE_INTERACTIONS = Object.freeze({
     complete: (answers) => answers.role !== undefined,
     result: (answers) => ({ roleId: "voleur", action: "exchange-role", reserveIndex: answers.role === "keep" ? null : Number(answers.role), keep: answers.role === "keep" }),
   },
+  comedien: {
+    title: "Le Comédien",
+    intro: "Choisissez l’un des pouvoirs mis de côté pour cette partie. Vous pourrez utiliser chaque rôle temporaire une seule fois.",
+    steps: [{
+      id: "temporaryRole", title: "Quel rôle souhaitez-vous incarner cette nuit ?",
+      description: "Le jeton choisi sera retiré de votre réserve après utilisation.",
+      options: (context) => (context.comedianRoles || []).map((item) => choice(item.roleId, item.roleName, "Utiliser ce pouvoir une fois.")),
+    }],
+    complete: (answers) => Boolean(answers.temporaryRole),
+    result: (answers) => ({ roleId: "comedien", action: "choose-temporary-role", temporaryRoleId: answers.temporaryRole }),
+  },
   "juge-begue": {
     title: "Le Juge Bègue",
     intro: "Pendant cette première nuit, indiquez discrètement au maître du jeu le signe que vous utiliserez pour demander un second vote.",
