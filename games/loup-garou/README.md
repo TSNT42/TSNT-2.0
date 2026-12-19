@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 19 tests automatisés réussis sur GitHub Actions (0 échec).
+- [x] Moteur local étendu ; 29 tests automatisés réussis sur GitHub Actions (0 échec).
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -74,6 +74,9 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Petite Fille : phase d'espionnage pendant l'action des loups ; le narrateur confirme si elle a été repérée et le moteur applique sa substitution à la victime.
 - [x] Voleur : deux cartes de réserve réellement ajoutées à la composition (joueurs + 2), sans duplication aléatoire ; échange obligatoire si les deux réserves sont des Loups-Garous.
 - [x] Capitaine : élection au premier jour, voix double, départage des égalités et transmission du titre après élimination.
+- [x] Chien-Loup : choix définitif du camp à la première nuit ; s'il rejoint les loups, il est intégré à leur groupe de vote.
+- [x] Deux Sœurs et Trois Frères : réveil groupé lors de la première nuit et reconnaissance des membres du groupe.
+- [x] Villageois-Villageois : identité marquée comme publiquement connue dès la préparation.
 - [x] Ange : victoire s’il est éliminé par le village au premier jour.
 - [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
 - [ ] Synchronisation Supabase et règles RLS.
@@ -136,3 +139,10 @@ L'Ange remporte immédiatement la partie s'il est éliminé par le vote du villa
 ## Votes nominatifs après le Bouc Émissaire
 
 Lorsque la restriction du Bouc Émissaire est active, le maître du jeu enregistre chaque vote en sélectionnant d'abord le votant autorisé, puis la cible de son vote. Le moteur refuse les votes des joueurs interdits, empêche un même joueur de voter deux fois et calcule le résultat à partir des votes effectivement enregistrés.
+
+
+## Rôles ajoutés au dernier lot
+
+Le Voleur dispose de deux cartes supplémentaires réellement issues de la composition : elles ne sont pas dupliquées aléatoirement et sa carte est toujours distribuée à un joueur. La Petite Fille est appelée au moment de l'action des loups ; le maître du jeu indique si elle a été repérée, et le moteur applique alors la substitution de victime. Le Chien-Loup choisit son camp avant le réveil collectif des loups. Les Deux Sœurs et les Trois Frères sont appelés ensemble pour se reconnaître. Le Villageois-Villageois est signalé comme identité connue publiquement.
+
+Le Capitaine est optionnel dans la préparation. Lorsqu'il est activé, une élection est proposée au premier jour ; son vote compte double et il transmet son titre à un successeur s'il est éliminé.
