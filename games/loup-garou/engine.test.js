@@ -913,3 +913,66 @@ test("le Singe Savant est éliminé s'il découvre le Loup-Garou Blanc", () => {
   night = applyRoleAction(night, { roleId: "singe-savant", action: "inspect", targetId: whiteWolf.id }, monkey.id);
   assert.equal(night.players.find(player => player.id === monkey.id).alive, false);
 });
+
+
+test("le Pyromane transforme l'occupant d'une maison incendiée en Vagabond sans l'éliminer", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "pyromane", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const pyromane = game.players.find(player => player.roleId === "pyromane");
+  const target = game.players.find(player => player.id !== pyromane.id && player.camp === "village");
+  game.phase = "night";
+  game.night.pyromaneTargetId = target.id;
+  const result = resolveNight(game);
+  const burned = result.players.find(player => player.id === target.id);
+  assert.equal(burned.alive, true);
+  assert.equal(burned.vagabond, true);
+});
+
+test("si la maison incendiée abrite la victime des loups, un attaquant est brûlé à sa place", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 2 },
+    { roleId: "pyromane", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const victim = game.players.find(player => player.roleId === "simple-villageois");
+  const wolves = game.players.filter(player => player.camp === "loups");
+  victim.seat = 0;
+  wolves[0].seat = 1;
+  wolves[1].seat = 2;
+  game.phase = "night";
+  game.night.wolfVictimId = victim.id;
+  game.night.wolfActorIds = wolves.map(player => player.id);
+  game.night.pyromaneTargetId = victim.id;
+  const result = resolveNight(game);
+  assert.equal(result.players.find(player => player.id === victim.id).alive, true);
+  assert.equal(result.players.find(player => player.id === victim.id).vagabond, true);
+  assert.equal(result.players.find(player => player.id === wolves[0].id).alive, false);
+  assert.equal(result.players.find(player => player.id === wolves[1].id).alive, true);
+});
+
+test("le Pyromane ne peut utiliser son pouvoir qu'une fois par partie", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "pyromane", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const pyromane = game.players.find(player => player.roleId === "pyromane");
+  pyromane.pyromaneUsed = true;
+  const night = startNight(game);
+  assert.equal(night.nightQueue.some(action => action.roleId === "pyromane"), false);
+});
+
+test("le Corbeau ne peut pas désigner un Vagabond", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "corbeau", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const raven = game.players.find(player => player.roleId === "corbeau");
+  const target = game.players.find(player => player.id !== raven.id && player.camp === "village");
+  target.vagabond = true;
+  assert.throws(() => applyRoleAction(game, { roleId: "corbeau", action: "mark-vote", targetId: target.id }, raven.id), /Vagabond/);
+});
