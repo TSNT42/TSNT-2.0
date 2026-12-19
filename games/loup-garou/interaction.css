@@ -77,7 +77,7 @@
   letter-spacing: .22em;
   text-transform: uppercase;
 }
-.lg-private-content h1, .lg-private-finished h1 {
+.lg-private-intro { max-width: 620px; margin: 0 auto 10px; color: #ddd2bc; font-size: 13px; line-height: 1.45; }\n.lg-private-content h1, .lg-private-finished h1 {
   margin: 0;
   color: #fff8e9;
   font-family: Georgia, "Times New Roman", serif;
