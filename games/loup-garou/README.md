@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 11 tests automatisés ajoutés (validation GitHub Actions en cours sur la dernière révision).
+- [x] Moteur local étendu ; 11 tests automatisés réussis sur GitHub Actions (0 échec).
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
 - [x] Table circulaire, cartes joueurs, consultation du rôle et narration contextuelle.
