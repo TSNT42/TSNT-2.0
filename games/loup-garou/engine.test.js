@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  suggestComposition, createGame, startNight, currentNightAction,
+  suggestComposition, createGame, startNight, currentNightAction, electCaptain, resolveCaptainSuccession,
   applyRoleAction, resolveNight, resolveVote, checkVictory, resolveDeathReaction, currentDeathReaction, resolveScapegoatChoice, addVote, castVote,
 } from "./engine.js";
 
@@ -424,4 +424,57 @@ test("si la Petite Fille n'est pas repérée, la victime normale des loups est �
   result = resolveNight(result);
   assert.equal(result.players.find(player => player.id === girl.id).alive, true);
   assert.equal(result.players.find(player => player.id === victim.id).alive, false);
+});
+
+test("le Capitaine est élu au premier jour et sa voix compte double", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "simple-villageois", count: 7 },
+  ]);
+  let firstDay = startNight(game);
+  firstDay.phase = "night";
+  firstDay.night.wolfVictimId = null;
+  firstDay.nightQueue = [];
+  firstDay = resolveNight(firstDay);
+  assert.equal(firstDay.phase, "captain-election");
+  const captain = firstDay.players.find(player => player.alive && player.roleId === "simple-villageois");
+  let elected = electCaptain(firstDay, captain.id);
+  assert.equal(elected.captainId, captain.id);
+  assert.equal(elected.phase, "day");
+  const target = elected.players.find(player => player.alive && player.id !== captain.id);
+  elected = castVote(elected, captain.id, target.id);
+  assert.equal(elected.players.find(player => player.id === target.id).votes, 2);
+});
+
+test("le vote du Capitaine départage une égalité et sa succession est possible", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "simple-villageois", count: 7 },
+  ]);
+  game.phase = "day";
+  game.day = 1;
+  const captain = game.players[0];
+  const a = game.players[1], b = game.players[2];
+  game.captainId = captain.id;
+  let voting = castVote(game, captain.id, a.id);
+  voting = castVote(voting, b.id, a.id);
+  voting = castVote(voting, game.players[3].id, b.id);
+  voting = castVote(voting, game.players[4].id, b.id);
+  const resolved = resolveVote(voting);
+  assert.equal(resolved.players.find(player => player.id === a.id).alive, false);
+  assert.equal(resolved.history.some(entry => entry.type === "captain-tiebreak"), true);
+
+  const successionGame = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "simple-villageois", count: 7 },
+  ]);
+  successionGame.phase = "day";
+  successionGame.day = 1;
+  successionGame.captainId = successionGame.players[0].id;
+  successionGame.players[0].votes = 6;
+  const afterDeath = resolveVote(successionGame);
+  assert.equal(currentDeathReaction(afterDeath).type, "captain-succession");
+  const successor = afterDeath.players.find(player => player.alive && player.id !== successionGame.players[0].id);
+  const passed = resolveCaptainSuccession(afterDeath, successor.id);
+  assert.equal(passed.captainId, successor.id);
 });
