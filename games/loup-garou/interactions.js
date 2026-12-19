@@ -320,7 +320,7 @@ export const ROLE_INTERACTIONS = Object.freeze({
       id: "target",
       title: "Qui désignez-vous ?",
       description: "Cette personne recevra des voix supplémentaires au prochain vote.",
-      options: (context) => playerChoices(context.players).map((player) =>
+      options: (context) => playerChoices(context.players).filter((player) => !player.vagabond).map((player) =>
         choice(player.id, player.name, "Ajouter les voix du Corbeau.")
       ),
     }],
