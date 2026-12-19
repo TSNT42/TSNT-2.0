@@ -332,20 +332,21 @@ function eliminate(game, playerId, cause) {
     child.modelId = null;
     game.history.push({ type: "wild-child-transformed", day: game.day, text: child.name + " rejoint les Loups-Garous après la disparition de son modèle." });
   }
-  if (cause === "village") {
-    const servant = living(game).find((candidate) =>
-      candidate.roleId === "servante-devouee" &&
-      !candidate.servantePowerUsed &&
-      !(game.lovers || []).includes(candidate.id)
-    );
-    if (servant) {
-      game.pendingReactions = game.pendingReactions || [];
-      game.pendingReactions.unshift({ type: "servante-choice", playerId: servant.id, victimId: player.id });
-    }
+  const servant = cause === "village" ? living(game).find((candidate) =>
+    candidate.roleId === "servante-devouee" &&
+    !candidate.servantePowerUsed &&
+    !(game.lovers || []).includes(candidate.id)
+  ) : null;
+  if (servant) {
+    game.pendingReactions = game.pendingReactions || [];
+    game.pendingReactions.unshift({ type: "servante-choice", playerId: servant.id, victimId: player.id });
   }
   if (player.roleId === "ange" && cause === "village" && game.day === 1) {
-    game.winner = "ange";
-    game.phase = "finished";
+    if (servant) game.pendingAngeWinPlayerId = player.id;
+    else {
+      game.winner = "ange";
+      game.phase = "finished";
+    }
   }
   if (player.roleId === "ancien" && cause === "village") {
     game.villagePowersDisabled = true;
@@ -419,6 +420,13 @@ export function resolveServanteChoice(source, takeRole) {
     throw new Error("La situation ne permet plus cet échange.");
   }
   game.pendingReactions.shift();
+  if (game.pendingAngeWinPlayerId === victim.id) {
+    delete game.pendingAngeWinPlayerId;
+    if (!takeRole) {
+      game.winner = "ange";
+      game.phase = "finished";
+    }
+  }
   if (takeRole) {
     const inherited = {
       roleId: victim.roleId,
@@ -457,6 +465,7 @@ export function resolveServanteChoice(source, takeRole) {
     servant.servantePowerUsed = true;
     game.history.push({ type: "servante-decline", day: game.day, text: "La Servante Dévouée conserve son identité. La carte de la personne éliminée peut être révélée." });
   }
+  if (game.winner) return checkVictory(game);
   if (game.pendingReactions.length) return game;
   const nextPhase = game.afterDeathPhase || "day-end";
   delete game.afterDeathPhase;
