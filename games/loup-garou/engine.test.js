@@ -339,7 +339,7 @@ test("le Voleur reçoit deux cartes de réserve et peut échanger sa carte", () 
   const game = createGame(names, [
     { roleId: "loup-garou", count: 1 },
     { roleId: "voleur", count: 1 },
-    { roleId: "simple-villageois", count: 6 },
+    { roleId: "simple-villageois", count: 8 },
   ]);
   assert.equal(game.hiddenCards.length, 2);
   const thief = game.players.find(player => player.roleId === "voleur");
@@ -376,3 +376,52 @@ test("l'Enfant Sauvage devient Loup-Garou lorsque son modèle est éliminé", ()
   assert.equal(transformed.modelId, null);
 });
 
+
+test("le Voleur reçoit les deux cartes supplémentaires réellement prévues dans la composition", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "voleur", count: 1 },
+    { roleId: "simple-villageois", count: 8 },
+  ]);
+  assert.equal(game.players.length, names.length);
+  assert.equal(game.hiddenCards.length, 2);
+  assert.deepEqual(game.hiddenCards.map(card => card.roleId).sort(), ["simple-villageois", "simple-villageois"]);
+  assert.throws(() => createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "voleur", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]), /deux cartes supplémentaires/);
+});
+
+test("la Petite Fille repérée meurt à la place de la victime des loups", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "petite-fille", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const girl = game.players.find(player => player.roleId === "petite-fille");
+  const victim = game.players.find(player => player.roleId === "simple-villageois");
+  game.phase = "night";
+  game.night.wolfVictimId = victim.id;
+  let result = applyRoleAction(game, { roleId: "petite-fille-detection", action: "spotted" }, girl.id);
+  result = resolveNight(result);
+  assert.equal(result.players.find(player => player.id === girl.id).alive, false);
+  assert.equal(result.players.find(player => player.id === victim.id).alive, true);
+  assert.ok(result.lastDeaths.includes(girl.id));
+});
+
+test("si la Petite Fille n'est pas repérée, la victime normale des loups est éliminée", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "petite-fille", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const girl = game.players.find(player => player.roleId === "petite-fille");
+  const victim = game.players.find(player => player.roleId === "simple-villageois");
+  game.phase = "night";
+  game.night.wolfVictimId = victim.id;
+  let result = applyRoleAction(game, { roleId: "petite-fille-detection", action: "safe" }, girl.id);
+  result = resolveNight(result);
+  assert.equal(result.players.find(player => player.id === girl.id).alive, true);
+  assert.equal(result.players.find(player => player.id === victim.id).alive, false);
+});
