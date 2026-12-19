@@ -156,6 +156,18 @@ export const ROLE_INTERACTIONS = Object.freeze({
     complete: (answers) => answers.role !== undefined,
     result: (answers) => ({ roleId: "voleur", action: "exchange-role", reserveIndex: answers.role === "keep" ? null : Number(answers.role), keep: answers.role === "keep" }),
   },
+  pyromane: {
+    title: "Le Pyromane",
+    intro: "Désignez une maison à incendier. Son occupant deviendra Vagabond ; si les loups ont choisi cette maison, l'un des attaquants sera brûlé à sa place.",
+    steps: [{
+      id: "target",
+      title: "Quelle maison allez-vous incendier ?",
+      description: "Le pouvoir est unique. Une maison déjà abandonnée ne peut pas être ciblée.",
+      options: (context) => playerChoices(context.players).filter((player) => !player.vagabond).map((player) => choice(player.id, player.name, "Mettre le feu à cette maison.")),
+    }],
+    complete: (answers) => Boolean(answers.target),
+    result: (answers) => ({ roleId: "pyromane", action: "mark-building", targetId: answers.target }),
+  },
   "singe-savant": {
     title: "Le Singe Savant",
     intro: "Menez votre enquête avec prudence. Si vous découvrez un Loup-Garou, vous êtes immédiatement éliminé.",
