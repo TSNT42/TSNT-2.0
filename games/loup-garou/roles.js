@@ -1,3 +1,5 @@
+import { ANNIVERSARY_ROLES } from "./roles-anniversary.js";
+
 /**
  * Catalogue initial des rôles de TSNT Games — Loup-Garou.
  *
@@ -63,11 +65,14 @@ export const ROLE_CATALOG = [
   { id: "garde-champetre", name: "Garde Champêtre", camp: "village", edition: "nouvelle-lune", category: "special", count: 1, night: false, difficulty: 2, summary: "Intervient dans la gestion des événements selon la variante utilisée." },
 ];
 
+ROLE_CATALOG.push(...ANNIVERSARY_ROLES);
+
 export const ROLE_EDITIONS = [
   { id: "base", label: "Jeu de base" },
   { id: "nouvelle-lune", label: "Nouvelle Lune" },
   { id: "personnages", label: "Personnages" },
   { id: "le-village", label: "Le Village" },
+  { id: "anniversaire-25-ans", label: "Édition anniversaire — 25 ans" },
 ];
 
 export function getRoleById(id) {
