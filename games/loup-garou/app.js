@@ -1,6 +1,7 @@
 import { ROLE_CATALOG } from "./roles.js";
 import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice, castVote, electCaptain, resolveCaptainSuccession, requestJudgeSecondVote } from "./engine.js";
 import { mountRoleInteraction } from "./interaction-ui.js";
+import { loadSession, saveSession, clearSession } from "./session-store.js";
 
 const root = document.querySelector("#werewolf-app");
 let game = null;
@@ -43,6 +44,7 @@ const narration = () => {
 const phaseName = () => game.phase === "setup" ? "PRÉPARATION" : game.phase === "night" ? "LA NUIT" : game.phase === "death-reaction" ? "DERNIÈRE ACTION" : game.phase === "captain-election" ? "ÉLECTION DU CAPITAINE" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : game.phase === "second-vote" ? "SECOND VOTE" : "LE JOUR";
 
 function setup() {
+  const savedSession = loadSession(window.localStorage);
   root.innerHTML = [
     '<section class="setup-shell">',
     '<header class="brandline"><div class="brand-emblem">☾</div><div><span class="eyebrow">TSNT GAMES</span><h1>Le Loup-Garou</h1></div><span class="build-tag">MODE MAÎTRE DU JEU</span></header>',
@@ -54,6 +56,7 @@ function setup() {
     '</div><footer class="setup-bottom"><div><b>Partie locale sur cet appareil</b><small>Les rôles et actions restent sur le téléphone du maître du jeu.</small></div><button id="start" class="gold-button">Distribuer les rôles →</button></footer>',
     '<p class="setup-footnote">Pour une action secrète, tends le téléphone au joueur concerné. Il choisit, valide, puis te rend le téléphone.</p></section>'
   ].join("");
+  $("#resume-game")?.addEventListener("click", resumeSavedGame);
   $("#exchange-duration").value = String(exchangeDurationSeconds);
   $("#captain-enabled").checked = captainEnabled;
   $("#captain-enabled").addEventListener("change", (e) => { captainEnabled = e.target.checked; });
@@ -242,7 +245,7 @@ function modal(title,body,html=false) {
   host.querySelectorAll(".modal-close,.close-modal,.modal-backdrop").forEach((b)=>b.addEventListener("click",(e)=>{if(e.target===b)host.replaceChildren();}));
 }
 
-function formatExchangeTime(seconds) {
+function persistGame() {\n  if (!game) return;\n  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled });\n}\nfunction resumeSavedGame() {\n  const saved = loadSession(window.localStorage);\n  if (!saved) { alert("Aucune sauvegarde valide n’a été trouvée sur cet appareil."); setup(); return; }\n  game = saved.game; names = saved.names; composition = saved.composition; voteMode = saved.voteMode;\n  exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled;\n  selectedScapegoatIds = []; selectedVoterId = null;\n  renderGame();\n  if (game.phase === "day" && !exchangeUnlocked && saved.exchangeRemainingSeconds > 0) startExchangeTimer(saved.exchangeRemainingSeconds);\n}\nfunction formatExchangeTime(seconds) {
   const safe = Math.max(0, Math.ceil(seconds));
   return String(Math.floor(safe / 60)).padStart(2, "0") + ":" + String(safe % 60).padStart(2, "0");
 }
@@ -274,5 +277,5 @@ function startExchangeTimer() {
   }, 250);
 }
 
-function restart(){if(confirm("Abandonner la partie et revenir à la préparation ?")){stopExchangeTimer();game=null;voteMode=false;setup();}}
+function restart(){if(confirm("Abandonner la partie et revenir à la préparation ?")){stopExchangeTimer();clearSession(window.localStorage);game=null;voteMode=false;setup();}}
 setup();
