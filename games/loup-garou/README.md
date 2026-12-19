@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 45 tests automatisés (40 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
+- [x] Moteur local étendu ; 48 tests automatisés (43 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -171,3 +171,8 @@ Le Capitaine est optionnel dans la préparation. Lorsqu'il est activé, une éle
 ## Abominable Sectaire
 
 Quand le rôle est présent, les joueurs sont répartis publiquement en deux groupes alternés selon leur place autour de la table (A/B). Le groupe de chaque joueur est visible sur sa carte. L'Abominable Sectaire gagne seul dès qu'il est encore vivant, conserve son camp solo et qu'aucun membre du groupe opposé ne survit. S'il est infecté par le Père des Loups, il rejoint le camp des Loups-Garous et ne peut plus gagner comme Sectaire. Cette première version utilise une répartition automatique A/B ; une attribution manuelle des groupes et les variantes de mise en place restent à ajouter.
+
+
+## Comédien
+
+La préparation exige trois jetons de pouvoirs compatibles : Voyante, Renard, Corbeau ou Salvateur. Le Comédien est appelé chaque nuit tant qu'il lui reste des jetons. Il choisit un jeton, puis utilise immédiatement l'interaction correspondante sur le téléphone. Le jeton utilisé est consommé et ne peut pas être repris ; les autres restent disponibles pour les nuits suivantes. Cette première intégration limite volontairement les choix à quatre pouvoirs nocturnes dont l'action est déjà prise en charge par le moteur, afin d'éviter de proposer des rôles dont les règles ne sont pas exécutées.
