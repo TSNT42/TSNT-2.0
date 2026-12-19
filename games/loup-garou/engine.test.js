@@ -139,3 +139,21 @@ test("le Grand Méchant Loup peut enregistrer une attaque supplémentaire", () =
   const acted = applyRoleAction(game, { roleId: "grand-mechant-loup", action: "extra-attack", targetId: target.id }, boss.id);
   assert.equal(acted.night.extraWolfVictimId, target.id);
 });
+
+
+test("le Loup-Garou Blanc n'agit pas la première nuit et vise un autre loup ensuite", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "loup-garou-blanc", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  let firstNight = startNight(game);
+  assert.equal(firstNight.nightQueue.some(action => action.roleId === "loup-garou-blanc"), false);
+  firstNight.phase = "day-end";
+  let secondNight = startNight(firstNight);
+  assert.equal(secondNight.nightQueue.some(action => action.roleId === "loup-garou-blanc"), true);
+  const white = secondNight.players.find(player => player.roleId === "loup-garou-blanc");
+  const wolf = secondNight.players.find(player => player.roleId === "loup-garou");
+  const acted = applyRoleAction(secondNight, { roleId: "loup-garou-blanc", action: "white-wolf-attack", targetId: wolf.id }, white.id);
+  assert.equal(acted.night.whiteWolfVictimId, wolf.id);
+});
