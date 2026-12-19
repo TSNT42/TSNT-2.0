@@ -24,7 +24,7 @@ export function suggestComposition(playerCount) {
   return result;
 }
 
-export function createGame(names, composition) {
+export function createGame(names, composition, options = {}) {
   const cleanNames = (names || []).map((name) => String(name).trim()).filter(Boolean);
   if (cleanNames.length < 5) throw new Error("Il faut au moins 5 joueurs pour lancer une partie.");
   if (new Set(cleanNames.map((name) => name.toLocaleLowerCase("fr"))).size !== cleanNames.length) {
@@ -85,7 +85,8 @@ export function createGame(names, composition) {
     voteTargetId: null,
     history: [],
     winner: null,
-    settings: { revealRolesOnDeath: true },
+    captainId: null,
+    settings: { revealRolesOnDeath: true, captainEnabled: options.captainEnabled !== false },
   };
 }
 
@@ -299,6 +300,13 @@ function eliminate(game, playerId, cause) {
     game.pendingReactions = game.pendingReactions || [];
     game.pendingReactions.push({ type: "scapegoat-choice", playerId: player.id });
   }
+  if (game.captainId === player.id) {
+    game.captainId = null;
+    if (!game.winner && living(game).length) {
+      game.pendingReactions = game.pendingReactions || [];
+      game.pendingReactions.push({ type: "captain-succession", playerId: player.id });
+    }
+  }
   if (player.roleId === "chasseur" && !game.villagePowersDisabled && !player.hunterShot) {
     player.hunterShot = true;
     game.pendingReactions = game.pendingReactions || [];
@@ -340,9 +348,9 @@ export function resolveScapegoatChoice(source, mode, playerIds) {
     game.phase = "death-reaction";
     return game;
   }
-  game.phase = game.afterDeathPhase || "day-end";
+  const nextPhase = game.afterDeathPhase || "day-end";
   delete game.afterDeathPhase;
-  return checkVictory(game);
+  return resumePhase(game, nextPhase);
 }
 
 export function resolveDeathReaction(source, targetId) {
@@ -350,6 +358,7 @@ export function resolveDeathReaction(source, targetId) {
   if (game.phase !== "death-reaction") throw new Error("Aucune réaction après une élimination n'est en attente.");
   const reaction = currentDeathReaction(game);
   if (!reaction || reaction.type !== "hunter-shot") throw new Error("Réaction inconnue.");
+  if (reaction.type === "captain-succession") return resolveCaptainSuccession(game, targetId);
   const hunter = byId(game, reaction.playerId);
   const target = byId(game, targetId);
   if (!hunter || hunter.alive || !target?.alive || target.id === hunter.id) throw new Error("Choisis un joueur encore en vie.");
@@ -365,8 +374,17 @@ export function resolveDeathReaction(source, targetId) {
     game.phase = "death-reaction";
     return game;
   }
-  game.phase = game.afterDeathPhase || "day-end";
+  const nextPhase = game.afterDeathPhase || "day-end";
   delete game.afterDeathPhase;
+  return resumePhase(game, nextPhase);
+}
+
+function resumePhase(game, nextPhase) {
+  if (nextPhase === "day" && game.day === 1 && game.settings?.captainEnabled && !game.captainId) {
+    game.phase = "captain-election";
+  } else {
+    game.phase = nextPhase;
+  }
   return checkVictory(game);
 }
 
@@ -377,8 +395,7 @@ function continueAfterElimination(game, nextPhase) {
     game.phase = "death-reaction";
     return game;
   }
-  game.phase = nextPhase;
-  return checkVictory(game);
+  return resumePhase(game, nextPhase);
 }
 
 export function resolveNight(source) {
@@ -471,7 +488,10 @@ export function castVote(source, voterId, targetId) {
   if ((game.voteRecords || []).some(record => record.voterId === voterId)) throw new Error("Ce joueur a déjà voté aujourd'hui.");
   game.voteRecords = game.voteRecords || [];
   game.voteRecords.push({ voterId, targetId });
-  target.votes = (target.votes || 0) + 1;
+  const weight = voterId === game.captainId ? 2 : 1;
+  target.votes = (target.votes || 0) + weight;
+  game.voteRecords = game.voteRecords || [];
+  game.voteRecords.push({ voterId, targetId, weight });
   return game;
 }
 
@@ -479,8 +499,9 @@ export function undoVote(source, targetId) {
   const game = clone(source);
   const target = byId(game, targetId);
   if (target) {
-    target.votes = Math.max(0, (target.votes || 0) - 1);
     const index = (game.voteRecords || []).map(record => record.targetId).lastIndexOf(targetId);
+    const weight = index >= 0 ? (game.voteRecords[index].weight || (game.voteRecords[index].voterId === game.captainId ? 2 : 1)) : 1;
+    target.votes = Math.max(0, (target.votes || 0) - weight);
     if (index >= 0) game.voteRecords.splice(index, 1);
   }
   return game;
@@ -509,7 +530,15 @@ export function resolveVote(source) {
     return checkVictory(game);
   }
   const max = Math.max(...candidates.map((entry) => entry.total));
-  const winners = candidates.filter((entry) => entry.total === max);
+  let winners = candidates.filter((entry) => entry.total === max);
+  if (winners.length > 1 && game.captainId) {
+    const captainVote = (game.voteRecords || []).find((record) => record.voterId === game.captainId);
+    const captainChoice = captainVote && winners.find((entry) => entry.player.id === captainVote.targetId);
+    if (captainChoice) {
+      winners = [captainChoice];
+      game.history.push({ type: "captain-tiebreak", day: game.day, text: "Le vote du Capitaine départage l'égalité." });
+    }
+  }
   if (winners.length > 1) {
     const scapegoat = living(game).find((player) => player.roleId === "bouc-emissaire");
     if (scapegoat) {
@@ -570,6 +599,31 @@ export function checkVictory(source) {
     game.history.push({ type: "game-over", winner: game.winner, text: game.winner === "ange" ? "L’Ange a obtenu son élimination au premier jour !" : game.winner === "village" ? "Le village a remporté la partie !" : game.winner === "joueur-de-flute" ? "Le Joueur de Flûte a charmé tout le village !" : game.winner === "loup-garou-blanc" ? "Le Loup-Garou Blanc remporte la partie !" : "Les Loups-Garous ont pris le contrôle du village !" });
   }
   return game;
+}
+
+export function electCaptain(source, playerId) {
+  const game = clone(source);
+  if (game.phase !== "captain-election") throw new Error("L'élection du Capitaine n'est pas en cours.");
+  if (!byId(game, playerId)?.alive) throw new Error("Le Capitaine doit être choisi parmi les joueurs encore en vie.");
+  game.captainId = playerId;
+  game.history.push({ type: "captain-elected", day: game.day, text: byId(game, playerId).name + " est élu Capitaine du village." });
+  game.phase = "day";
+  return game;
+}
+
+export function resolveCaptainSuccession(source, playerId) {
+  const game = clone(source);
+  if (game.phase !== "death-reaction" || currentDeathReaction(game)?.type !== "captain-succession") {
+    throw new Error("Aucune succession du Capitaine n'est en attente.");
+  }
+  if (!byId(game, playerId)?.alive) throw new Error("Le successeur doit être un joueur encore en vie.");
+  game.pendingReactions.shift();
+  game.captainId = playerId;
+  game.history.push({ type: "captain-succession", day: game.day, text: byId(game, playerId).name + " reprend le titre de Capitaine." });
+  if (game.pendingReactions.length) return game;
+  const nextPhase = game.afterDeathPhase || "day-end";
+  delete game.afterDeathPhase;
+  return resumePhase(game, nextPhase);
 }
 
 export function advanceNight(source) {
