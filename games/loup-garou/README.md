@@ -60,13 +60,13 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 11 tests automatisés réussis sur GitHub Actions (0 échec).
+- [x] Moteur local étendu ; 14 tests automatisés réussis sur GitHub Actions (0 échec sur la dernière exécution validée).
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
 - [x] Table circulaire, cartes joueurs, consultation du rôle et narration contextuelle.
 - [x] Branchement initial des interactions privées sur le moteur (Sorcière, Voyante, Cupidon, Renard, Corbeau, Salvateur, Loups-Garous).
-- [x] Premiers pouvoirs avancés branchés : infection du Père des Loups, attaque conditionnelle du Grand Méchant Loup, attaque individuelle du Loup-Garou Blanc, résistance initiale de l’Ancien, perte des pouvoirs villageois si l’Ancien est éliminé par le village, révélation de l’Idiot du Village et victoire du Joueur de Flûte.
+- [x] Premiers pouvoirs avancés branchés : infection du Père des Loups, attaque conditionnelle du Grand Méchant Loup, attaque individuelle du Loup-Garou Blanc, résistance initiale de l’Ancien, perte des pouvoirs villageois (y compris les indices passifs) si l’Ancien est éliminé par le village, révélation de l’Idiot du Village et victoire du Joueur de Flûte.
 - [x] Réaction du Chasseur après élimination, y compris si sa mort est provoquée par le chagrin d’un amoureux ; les tirs peuvent déclencher une nouvelle réaction en chaîne.
 - [ ] Autres réactions à la mort : Colosse, Chevalier à l’Épée Rouillée, Bouc Émissaire et variantes.
 - [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
@@ -107,3 +107,6 @@ Lorsqu'un Chasseur est éliminé, le moteur met sa réaction en attente et suspe
 
 
 - Si l'Ancien est éliminé par le village, le moteur désactive les actions nocturnes des rôles du camp villageois pour les nuits suivantes. Cette règle ne se déclenche pas lorsque l'Ancien est éliminé par les loups.
+
+
+La dernière évolution du moteur ajoute la résolution interactive du dernier tir du Chasseur et la conséquence de l'élimination de l'Ancien par le village. Le workflow vérifie les tests du moteur et la syntaxe des principaux fichiers JavaScript.
