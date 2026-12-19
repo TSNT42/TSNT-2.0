@@ -143,7 +143,7 @@ export function startNight(source) {
     }
   }
 
-  const roleIds = living(game).filter((player) => (!game.villagePowersDisabled || player.camp !== "village") && (player.roleId !== "renard" || !player.foxPowerLost) && (player.roleId !== "singe-savant" || !player.singeUsed) && (player.roleId !== "pyromane" || !player.pyromaneUsed)).map((player) => player.roleId);
+  const roleIds = living(game).filter((player) => (!game.villagePowersDisabled || player.camp !== "village") && (player.roleId !== "renard" || !player.foxPowerLost) && (player.roleId !== "singe-savant" || !player.singeUsed) && (player.roleId !== "pyromane" || !player.pyromaneUsed) && (player.roleId !== "gitane" || game.spiritismCardsRemaining > 0)).map((player) => player.roleId);
   const ordered = getNightOrder([...new Set(roleIds)])
     .filter((entry) => !entry.firstNightOnly || game.day === 1 || (entry.id !== "voleur" && living(game).some((player) => player.roleId === entry.id && player.roleResetPending)))
     .filter((entry) => entry.id !== "montreur-ours" && entry.id !== "petite-fille");
@@ -211,6 +211,7 @@ export function buildInteractionContext(game, action) {
     comedianRoles: (game.comedianRoles || []).filter((item) => !((actor?.comedianUsedRoleIds || []).includes(item.roleId))),
     singeHasStarted: Boolean(actor?.singeHasStarted),
     singeSeenIds: actor?.singeSeenIds || [],
+    spiritismCardsRemaining: game.spiritismCardsRemaining || 0,
     availableRoles: (game.hiddenCards || []).map((card, index) => ({ id: card.roleId, name: card.roleName, camp: card.camp, index, summary: role(card.roleId)?.summary || "" })),
     modelId: actor?.modelId || null,
     relatedPlayers: actor && ["deux-soeurs", "trois-freres"].includes(actor.roleId)
