@@ -10,6 +10,10 @@ let voteMode = false;
 let voiceEnabled = false;
 let lastSpoken = "";
 let interactionHandle = null;
+let exchangeDurationSeconds = 60;
+let exchangeTimerInterval = null;
+let exchangeEndsAt = null;
+let exchangeUnlocked = true;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const role = (id) => ROLE_CATALOG.find((r) => r.id === id);
@@ -33,13 +37,15 @@ function setup() {
     '<section class="setup-shell">',
     '<header class="brandline"><div class="brand-emblem">☾</div><div><span class="eyebrow">TSNT GAMES</span><h1>Le Loup-Garou</h1></div><span class="build-tag">MODE MAÎTRE DU JEU</span></header>',
     '<div class="setup-grid">',
-    '<section class="setup-card"><div class="section-kicker">01 — LE VILLAGE</div><h2>Qui joue ce soir ?</h2><p>Un prénom par ligne, dans l’ordre autour de la table.</p><textarea id="names" rows="10">' + esc(names.join("\n")) + '</textarea><div class="player-count-line"><span>Joueurs inscrits</span><b id="player-count">' + names.length + '</b></div></section>',
+    '<section class="setup-card"><div class="section-kicker">01 — LE VILLAGE</div><h2>Qui joue ce soir ?</h2><p>Un prénom par ligne, dans l’ordre autour de la table.</p><textarea id="names" rows="10">' + esc(names.join("\n")) + '</textarea><div class="player-count-line"><span>Joueurs inscrits</span><b id="player-count">' + names.length + '</b></div><div class="exchange-setup"><label for="exchange-duration">Temps d’échange avant le vote</label><select id="exchange-duration"><option value="0">Sans minuterie</option><option value="30">30 secondes</option><option value="60" selected>1 minute (par défaut)</option><option value="90">1 min 30</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select><small>Ce temps démarre automatiquement au réveil du village, chaque journée.</small></div></section>',
     '<section class="setup-card"><div class="section-kicker">02 — LES PERSONNAGES</div><h2>Composer la partie</h2><p>La composition est suggérée selon le nombre de joueurs. Tu peux modifier les cartes.</p>',
     '<div class="composition-tools"><button id="auto" class="soft-button">↻ Composition conseillée</button><b id="card-count">' + totalCards() + ' / ' + names.length + '</b></div>',
     '<div id="composition">' + compositionRows() + '</div><div class="composition-footer"><span id="status"></span><button id="add-role" class="soft-button">＋ Ajouter un rôle</button></div></section>',
     '</div><footer class="setup-bottom"><div><b>Partie locale sur cet appareil</b><small>Les rôles et actions restent sur le téléphone du maître du jeu.</small></div><button id="start" class="gold-button">Distribuer les rôles →</button></footer>',
     '<p class="setup-footnote">Pour une action secrète, tends le téléphone au joueur concerné. Il choisit, valide, puis te rend le téléphone.</p></section>'
   ].join("");
+  $("#exchange-duration").value = String(exchangeDurationSeconds);
+  $("#exchange-duration").addEventListener("change", (e) => { exchangeDurationSeconds = Number(e.target.value); });
   $("#names").addEventListener("input", (e) => {
     names = e.target.value.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
     $("#player-count").textContent = names.length;
@@ -100,6 +106,7 @@ function renderGame() {
     controls(), '<div class="panel-bottom"><button class="text-button" id="history">Journal de partie</button><button class="text-button" id="new-game">Nouvelle partie</button></div></aside></div><div id="modal"></div></section>'
   ].join("");
   bindGame();
+  updateExchangeDisplay();
   speakNarration();
 }
 function speakNarration() {
@@ -139,14 +146,14 @@ function controls() {
   return "";
 }
 function bindGame() {
-  $("#begin-night")?.addEventListener("click",()=>{game=startNight(game);renderGame();});
+  $("#begin-night")?.addEventListener("click",()=>{stopExchangeTimer();game=startNight(game);renderGame();});
   $("#skip")?.addEventListener("click",()=>{game=advanceNight(game);renderGame();});
-  $("#resolve-night")?.addEventListener("click",()=>{game=resolveNight(game);voteMode=false;renderGame();});
+  $("#resolve-night")?.addEventListener("click",()=>{game=resolveNight(game);voteMode=false;if(game.phase==="day")startExchangeTimer();renderGame();});
   $("#interact")?.addEventListener("click",openInteraction);
-  $("#vote-mode")?.addEventListener("click",()=>{voteMode=!voteMode;renderGame();});
+  $("#vote-mode")?.addEventListener("click",()=>{if(!exchangeUnlocked){exchangeUnlocked=true;stopExchangeTimer();}voteMode=!voteMode;renderGame();});
   $("#undo")?.addEventListener("click",()=>{const p=game.players.filter(x=>x.votes>0).sort((a,b)=>b.votes-a.votes)[0];if(p)game=undoVote(game,p.id);renderGame();});
   $("#clear")?.addEventListener("click",()=>{game=clearVotes(game);renderGame();});
-  $("#resolve-vote")?.addEventListener("click",()=>{game=resolveVote(game);voteMode=false;renderGame();});
+  $("#resolve-vote")?.addEventListener("click",()=>{stopExchangeTimer();game=resolveVote(game);voteMode=false;renderGame();});
   $("#voice-toggle")?.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;lastSpoken="";if(!voiceEnabled&&("speechSynthesis" in window))window.speechSynthesis.cancel();renderGame();});
   $("#restart")?.addEventListener("click",restart);
   $("#new-game")?.addEventListener("click",restart);
@@ -181,5 +188,38 @@ function modal(title,body,html=false) {
   host.innerHTML='<div class="modal-backdrop"><section class="info-modal"><button class="modal-close">×</button><span class="section-kicker">TSNT GAMES</span><h2>'+esc(title)+'</h2><div class="modal-content">'+(html?body:"<p>"+esc(body)+"</p>")+'</div><button class="soft-button full-width close-modal">Fermer</button></section></div>';
   host.querySelectorAll(".modal-close,.close-modal,.modal-backdrop").forEach((b)=>b.addEventListener("click",(e)=>{if(e.target===b)host.replaceChildren();}));
 }
-function restart(){if(confirm("Abandonner la partie et revenir à la préparation ?")){game=null;voteMode=false;setup();}}
+
+function formatExchangeTime(seconds) {
+  const safe = Math.max(0, Math.ceil(seconds));
+  return String(Math.floor(safe / 60)).padStart(2, "0") + ":" + String(safe % 60).padStart(2, "0");
+}
+function exchangeRemaining() {
+  return exchangeEndsAt ? Math.max(0, (exchangeEndsAt - Date.now()) / 1000) : (exchangeUnlocked ? 0 : exchangeDurationSeconds);
+}
+function updateExchangeDisplay() {
+  const clock = $("#exchange-clock"), status = $("#exchange-status"), button = $("#vote-mode");
+  if (clock) clock.textContent = exchangeUnlocked ? "00:00" : formatExchangeTime(exchangeRemaining());
+  if (status) status.textContent = exchangeUnlocked ? "Le village peut voter" : "Le village discute…";
+  if (button && !voteMode) button.textContent = exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant";
+}
+function stopExchangeTimer() {
+  if (exchangeTimerInterval) clearInterval(exchangeTimerInterval);
+  exchangeTimerInterval = null;
+  exchangeEndsAt = null;
+}
+function startExchangeTimer() {
+  stopExchangeTimer();
+  exchangeUnlocked = exchangeDurationSeconds <= 0;
+  if (exchangeUnlocked) return;
+  exchangeEndsAt = Date.now() + exchangeDurationSeconds * 1000;
+  exchangeTimerInterval = setInterval(() => {
+    if (exchangeRemaining() <= 0) {
+      exchangeUnlocked = true;
+      stopExchangeTimer();
+    }
+    updateExchangeDisplay();
+  }, 250);
+}
+
+function restart(){if(confirm("Abandonner la partie et revenir à la préparation ?")){stopExchangeTimer();game=null;voteMode=false;setup();}}
 setup();
