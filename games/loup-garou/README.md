@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 37 tests automatisés (32 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
+- [x] Moteur local étendu ; 39 tests automatisés (34 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -85,6 +85,10 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [ ] Intégration dans le menu TSNT-2.0 après validation du prototype.
 - [ ] Tests multi-joueurs et validation avant fusion.
 
+
+## Servante Dévouée
+
+Après une élimination par le vote du village et avant la révélation de la carte, la Servante Dévouée encore vivante peut choisir de conserver son rôle ou d'endosser secrètement celui de la personne éliminée. Elle ne peut pas utiliser ce pouvoir si elle est amoureuse. En cas d'échange, la carte de la personne éliminée devient celle de la Servante ; le nouveau rôle est réinitialisé pour sa prochaine activation nocturne, avec les exceptions qui nécessitent un traitement dédié. Les effets personnels non transmissibles (amour, charme, titre de Capitaine) ne sont pas copiés.
 
 ## Fiabilisation de la distribution du Voleur
 
