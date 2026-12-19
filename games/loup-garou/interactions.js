@@ -156,6 +156,33 @@ export const ROLE_INTERACTIONS = Object.freeze({
     complete: (answers) => answers.role !== undefined,
     result: (answers) => ({ roleId: "voleur", action: "exchange-role", reserveIndex: answers.role === "keep" ? null : Number(answers.role), keep: answers.role === "keep" }),
   },
+  "singe-savant": {
+    title: "Le Singe Savant",
+    intro: "Menez votre enquête avec prudence. Si vous découvrez un Loup-Garou, vous êtes immédiatement éliminé.",
+    steps: [{
+      id: "target",
+      title: "Quelle maison souhaitez-vous visiter ?",
+      description: (context) => context.singeHasStarted ? "Vous avez déjà observé des villageois. Vous pouvez continuer ou arrêter votre enquête." : "Choisissez un joueur pour découvrir son rôle.",
+      options: (context) => [
+        ...playerChoices(context.players, { excludeIds: [context.actorId, ...(context.singeSeenIds || [])] }).map((player) => choice(player.id, player.name, "Découvrir secrètement son identité.")),
+        ...(context.singeHasStarted ? [choice("stop", "ARRÊTER L’ENQUÊTE", "Conserver les informations obtenues et ne plus prendre de risque.")] : []),
+      ],
+    }],
+    complete: (answers) => Boolean(answers.target),
+    result: (answers) => ({ roleId: "singe-savant", action: answers.target === "stop" ? "stop-investigation" : "inspect", targetId: answers.target === "stop" ? null : answers.target }),
+  },
+  "puissante-mere-des-loups": {
+    title: "La Puissante Mère des Loups",
+    intro: "Pendant les deux premières nuits, choisissez un villageois pour neutraliser secrètement son pouvoir spécial.",
+    steps: [{
+      id: "target",
+      title: "Quel pouvoir souhaitez-vous faire disparaître ?",
+      description: "Les amoureux restent amoureux ; seule l'identité spéciale du joueur peut être neutralisée.",
+      options: (context) => playerChoices(context.players).filter((player) => player.camp === "village").map((player) => choice(player.id, player.name, player.roleId === "simple-villageois" ? "Aucun pouvoir spécial à neutraliser." : "Le joueur deviendra Simple Villageois.")),
+    }],
+    complete: (answers) => Boolean(answers.target),
+    result: (answers) => ({ roleId: "puissante-mere-des-loups", action: "remove-power", targetId: answers.target }),
+  },
   comedien: {
     title: "Le Comédien",
     intro: "Choisissez l’un des pouvoirs mis de côté pour cette partie. Vous pourrez utiliser chaque rôle temporaire une seule fois.",
