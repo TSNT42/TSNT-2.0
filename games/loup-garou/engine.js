@@ -86,6 +86,7 @@ export function createGame(names, composition, options = {}) {
     protected: false,
     ancientLives: dealtCards[index].id === "ancien" ? 1 : 0,
     revealed: dealtCards[index].id === "villageois-villageois",
+    vagabond: false,
     publiclyKnown: dealtCards[index].id === "villageois-villageois",
     canVote: true,
     sectarianGroup: hasSectarian ? (options.sectarianGroups?.[index] === "B" ? "B" : options.sectarianGroups?.[index] === "A" ? "A" : (index % 2 === 0 ? "A" : "B")) : null,
@@ -100,7 +101,7 @@ export function createGame(names, composition, options = {}) {
     day: 0,
     nightQueue: [],
     nightIndex: 0,
-    night: { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, wolfActorIds: [], saved: false, actions: [] },
+    night: { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, pyromaneTargetId: null, wolfActorIds: [], saved: false, actions: [] },
     lovers: [],
     pendingReactions: [],
     voteRecords: [],
@@ -139,7 +140,7 @@ export function startNight(source) {
     }
   }
 
-  const roleIds = living(game).filter((player) => (!game.villagePowersDisabled || player.camp !== "village") && (player.roleId !== "renard" || !player.foxPowerLost) && (player.roleId !== "singe-savant" || !player.singeUsed)).map((player) => player.roleId);
+  const roleIds = living(game).filter((player) => (!game.villagePowersDisabled || player.camp !== "village") && (player.roleId !== "renard" || !player.foxPowerLost) && (player.roleId !== "singe-savant" || !player.singeUsed) && (player.roleId !== "pyromane" || !player.pyromaneUsed)).map((player) => player.roleId);
   const ordered = getNightOrder([...new Set(roleIds)])
     .filter((entry) => !entry.firstNightOnly || game.day === 1 || (entry.id !== "voleur" && living(game).some((player) => player.roleId === entry.id && player.roleResetPending)))
     .filter((entry) => entry.id !== "montreur-ours" && entry.id !== "petite-fille");
@@ -268,6 +269,12 @@ export function applyRoleAction(source, result, actorId) {
       if (!actor.potions.kill || !byId(game, result.targetId)?.alive) throw new Error("La potion de mort n'est pas disponible ou la cible est invalide.");
       game.night.poisonVictimId = result.targetId; actor.potions.kill = false;
     }
+  } else if (result.roleId === "pyromane" && action === "mark-building") {
+    const target = byId(game, result.targetId);
+    if (actor.roleId !== "pyromane" || actor.pyromaneUsed || !target?.alive || target.vagabond) throw new Error("Le Pyromane doit choisir une maison encore occupée et n’utilise son pouvoir qu’une fois.");
+    actor.pyromaneUsed = true;
+    game.night.pyromaneTargetId = target.id;
+    game.history.push({ type: "pyromane-fire", day: game.day, text: "Le Pyromane a désigné secrètement une maison pour y mettre le feu." });
   } else if (result.roleId === "puissante-mere-des-loups" && action === "remove-power") {
     const target = byId(game, result.targetId);
     if (game.day > 2 || actor.roleId !== "puissante-mere-des-loups" || !target?.alive || target.camp !== "village") throw new Error("La cible doit être un villageois vivant pendant l’une des deux premières nuits.");
@@ -598,7 +605,25 @@ export function resolveNight(source) {
   game.pendingNightDeaths = [];
   const wolf = byId(game, game.night.wolfVictimId);
   const littleGirl = byId(game, game.night.littleGirlId);
-  if (game.night.littleGirlCaught && littleGirl?.alive) {
+  const actualWolfVictim = game.night.littleGirlCaught && littleGirl?.alive ? littleGirl : wolf;
+  const pyromaneTarget = byId(game, game.night.pyromaneTargetId);
+  const fireInterceptsWolves = Boolean(pyromaneTarget?.alive && actualWolfVictim?.alive && pyromaneTarget.id === actualWolfVictim.id);
+  if (pyromaneTarget?.alive && !pyromaneTarget.vagabond) {
+    pyromaneTarget.vagabond = true;
+    game.history.push({ type: "pyromane-vagabond", day: game.day, text: pyromaneTarget.name + " perd sa maison et devient Vagabond, sans être éliminé." });
+  }
+  if (fireInterceptsWolves) {
+    const sorted = [...game.players].sort((a, b) => a.seat - b.seat);
+    const index = sorted.findIndex((player) => player.id === actualWolfVictim.id);
+    const attackers = new Set(game.night.wolfActorIds || []);
+    let burnedWolf = null;
+    for (let step = 1; step < sorted.length; step += 1) {
+      const candidate = sorted[(index + step) % sorted.length];
+      if (attackers.has(candidate.id) && candidate.alive && isWolf(candidate)) { burnedWolf = candidate; break; }
+    }
+    if (burnedWolf) deaths.push(...eliminate(game, burnedWolf.id, "pyromane"));
+    game.history.push({ type: "pyromane-interception", day: game.day, text: burnedWolf ? burnedWolf.name + " est éliminé par l’incendie à la place de la victime des loups." : "L’incendie interrompt l’attaque des loups ; aucune victime n’est éliminée." });
+  } else if (game.night.littleGirlCaught && littleGirl?.alive) {
     deaths.push(...eliminate(game, littleGirl.id, "petite-fille-reperee"));
   } else if (game.night.infectedVictimId && wolf?.alive && !game.night.saved && !wolf.protected) {
     wolf.infected = true; wolf.camp = "loups"; wolf.roleName = "Loup-Garou infecté";
