@@ -20,6 +20,7 @@ let selectedVoterId = null;
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const role = (id) => ROLE_CATALOG.find((r) => r.id === id);
 const totalCards = () => composition.reduce((n, r) => n + r.count, 0);
+const requiredCards = () => names.length + (composition.some((item) => item.roleId === "voleur" && item.count > 0) ? 2 : 0);
 const living = () => game.players.filter((p) => p.alive);
 const narration = () => {
   if (game.phase === "death-reaction") {
@@ -46,7 +47,7 @@ function setup() {
     '<div class="setup-grid">',
     '<section class="setup-card"><div class="section-kicker">01 — LE VILLAGE</div><h2>Qui joue ce soir ?</h2><p>Un prénom par ligne, dans l’ordre autour de la table.</p><textarea id="names" rows="10">' + esc(names.join("\n")) + '</textarea><div class="player-count-line"><span>Joueurs inscrits</span><b id="player-count">' + names.length + '</b></div><div class="exchange-setup"><label for="exchange-duration">Temps d’échange avant le vote</label><select id="exchange-duration"><option value="0">Sans minuterie</option><option value="30">30 secondes</option><option value="60" selected>1 minute (par défaut)</option><option value="90">1 min 30</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select><small>Ce temps démarre automatiquement au réveil du village, chaque journée.</small></div></section>',
     '<section class="setup-card"><div class="section-kicker">02 — LES PERSONNAGES</div><h2>Composer la partie</h2><p>La composition est suggérée selon le nombre de joueurs. Tu peux modifier les cartes.</p>',
-    '<div class="composition-tools"><button id="auto" class="soft-button">↻ Composition conseillée</button><b id="card-count">' + totalCards() + ' / ' + names.length + '</b></div>',
+    '<div class="composition-tools"><button id="auto" class="soft-button">↻ Composition conseillée</button><b id="card-count">' + totalCards() + ' / ' + requiredCards() + '</b></div>',
     '<div id="composition">' + compositionRows() + '</div><div class="composition-footer"><span id="status"></span><button id="add-role" class="soft-button">＋ Ajouter un rôle</button></div></section>',
     '</div><footer class="setup-bottom"><div><b>Partie locale sur cet appareil</b><small>Les rôles et actions restent sur le téléphone du maître du jeu.</small></div><button id="start" class="gold-button">Distribuer les rôles →</button></footer>',
     '<p class="setup-footnote">Pour une action secrète, tends le téléphone au joueur concerné. Il choisit, valide, puis te rend le téléphone.</p></section>'
@@ -94,11 +95,11 @@ function compositionRows() {
     '</select><div class="stepper"><button type="button" data-step="-1">−</button><input type="number" min="0" max="24" value="' + item.count + '"><button type="button" data-step="1">＋</button></div><button type="button" data-remove class="remove-role">×</button></div>').join("");
 }
 function status() {
-  const count = totalCards(), target = names.length;
+  const count = totalCards(), target = requiredCards();
   const node = $("#status"), badge = $("#card-count"), button = $("#start");
   if (node) { node.textContent = count === target ? "✓ Nombre de cartes correct" : count < target ? "Il manque " + (target-count) + " carte(s)" : (count-target) + " carte(s) en trop"; node.classList.toggle("error", count !== target); }
   if (badge) badge.textContent = count + " / " + target + " cartes";
-  if (button) button.disabled = count !== target || target < 5;
+  if (button) button.disabled = count !== target || names.length < 5;
 }
 function renderGame() {
   if (interactionHandle) { interactionHandle.close(); interactionHandle = null; }
@@ -144,7 +145,7 @@ function controls() {
     const action = currentNightAction(game);
     if (!action) return '<div class="action-card"><b>La nuit est terminée</b><p>Toutes les actions prévues ont été traitées.</p><button class="gold-button full-width" id="resolve-night">Réveiller le village →</button></div>';
     const r = role(action.roleId), actors = action.actorIds.map((id) => game.players.find((p)=>p.id===id)?.name).filter(Boolean);
-    const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage"].includes(action.roleId);
+    const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage","petite-fille-detection"].includes(action.roleId);
     return '<div class="action-card"><span class="section-kicker">PROCHAIN RÔLE</span><h2>' + esc(r?.name || action.roleId) + '</h2><p>' + esc(actors.join(", ")) + '</p>' +
       (interactive ? '<button class="gold-button full-width" id="interact">Présenter le téléphone →</button>' : '<p>Pas d’interaction disponible pour ce rôle dans cette version.</p><button class="soft-button full-width" id="skip">Passer ce rôle</button>') + '</div>';
   }
