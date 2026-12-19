@@ -24,7 +24,7 @@ const narration = () => {
   if (game.phase === "death-reaction") {
     const reaction = currentDeathReaction(game);
     const hunter = game.players.find((p) => p.id === reaction?.playerId);
-    return (hunter?.name || "Le Chasseur") + " vient d’être éliminé et peut encore choisir une cible pour son dernier tir.";
+    return reaction?.type === "scapegoat-choice" ? "Le Bouc Émissaire doit choisir qui pourra voter ou non lors de la prochaine journée." : (hunter?.name || "Le Chasseur") + " vient d’être éliminé et peut encore choisir une cible pour son dernier tir.";
   }
   if (game.phase === "night") {
     const action = currentNightAction(game);
