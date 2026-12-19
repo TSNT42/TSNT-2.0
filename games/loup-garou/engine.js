@@ -192,6 +192,7 @@ export function buildInteractionContext(game, action) {
       id: player.id, name: player.name, alive: player.alive,
       roleId: player.roleId, roleName: player.roleName, camp: player.camp,
       infected: player.infected,
+      vagabond: Boolean(player.vagabond),
     })),
     victimId: victim && victim.id,
     victimName: victim && victim.name,
@@ -335,7 +336,7 @@ export function applyRoleAction(source, result, actorId) {
     result.containsWerewolf = check.containsWerewolf;
     if (check.containsWerewolf) actor.foxPowerLost = true;
   } else if (result.roleId === "corbeau" && action === "mark-vote") {
-    if (!byId(game, result.targetId)?.alive) throw new Error("Cible invalide.");
+    if (!byId(game, result.targetId)?.alive || byId(game, result.targetId)?.vagabond) throw new Error("Le Corbeau ne peut pas désigner un Vagabond.");
     game.players.find((player) => player.id === result.targetId).crowVotes = 2;
   } else if (result.roleId === "chasseur" && action === "take-down") {
     eliminate(game, result.targetId, "chasseur");
