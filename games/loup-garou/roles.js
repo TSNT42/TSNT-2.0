@@ -58,7 +58,7 @@ export const ROLE_CATALOG = [
 
   // Le Village
   { id: "corbeau", name: "Corbeau", camp: "village", edition: "le-village", category: "vote", count: 1, night: true, order: 70, difficulty: 2, summary: "Désigne une personne qui reçoit des voix supplémentaires au vote du lendemain." },
-  { id: "pyromane", name: "Pyromane", camp: "village", edition: "le-village", category: "special", count: 1, night: true, order: 72, difficulty: 3, summary: "Utilise un pouvoir lié au feu et aux bâtiments selon le scénario retenu." },
+  { id: "pyromane", name: "Pyromane", camp: "village", edition: "le-village", category: "special", count: 1, night: true, order: 58, difficulty: 3, summary: "Désigne une maison à incendier une seule fois ; son occupant devient Vagabond, ou un loup est brûlé si la maison abrite la victime nocturne." },
 
   // Nouvelle Lune — personnages de la compilation Le Pacte
   { id: "gitane", name: "Gitane (sans philtre)", camp: "village", edition: "nouvelle-lune", category: "special", count: 1, night: true, order: 75, difficulty: 3, summary: "Permet une interaction particulière avec les événements et les questions du meneur." },
