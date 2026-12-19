@@ -70,6 +70,7 @@ export function createGame(names, composition) {
     night: { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, saved: false, actions: [] },
     lovers: [],
     pendingReactions: [],
+    voteRecords: [],
     villagePowersDisabled: false,
     voteMode: false,
     voteTargetId: null,
@@ -88,6 +89,7 @@ export function startNight(source) {
   game.voteMode = false;
   game.voteTargetId = null;
   game.players.forEach((player) => { player.votes = 0; player.crowVotes = 0; player.protected = false; });
+  game.voteRecords = [];
   game.night = { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, saved: false, actions: [] };
 
   const roleIds = living(game).filter((player) => (!game.villagePowersDisabled || player.camp !== "village") && (player.roleId !== "renard" || !player.foxPowerLost)).map((player) => player.roleId);
@@ -371,9 +373,23 @@ function canPlayerVote(game, player) {
 export function addVote(source, targetId) {
   const game = clone(source);
   if (game.phase !== "day") throw new Error("Les votes ne sont possibles que pendant le jour.");
+  if (game.scapegoatRestriction?.day === game.day) throw new Error("Pour cette journée, il faut identifier chaque votant.");
   const target = byId(game, targetId);
   if (!target?.alive) throw new Error("Choisissez un joueur encore en vie.");
-  if (!canPlayerVote(game, target)) throw new Error("Ce joueur ne peut pas voter aujourd’hui.");
+  target.votes = (target.votes || 0) + 1;
+  return game;
+}
+
+export function castVote(source, voterId, targetId) {
+  const game = clone(source);
+  if (game.phase !== "day") throw new Error("Les votes ne sont possibles que pendant le jour.");
+  const voter = byId(game, voterId);
+  const target = byId(game, targetId);
+  if (!voter?.alive || !canPlayerVote(game, voter)) throw new Error("Ce joueur n'est pas autorisé à voter aujourd'hui.");
+  if (!target?.alive) throw new Error("Choisissez une cible encore en vie.");
+  if ((game.voteRecords || []).some(record => record.voterId === voterId)) throw new Error("Ce joueur a déjà voté aujourd'hui.");
+  game.voteRecords = game.voteRecords || [];
+  game.voteRecords.push({ voterId, targetId });
   target.votes = (target.votes || 0) + 1;
   return game;
 }
@@ -381,22 +397,31 @@ export function addVote(source, targetId) {
 export function undoVote(source, targetId) {
   const game = clone(source);
   const target = byId(game, targetId);
-  if (target) target.votes = Math.max(0, (target.votes || 0) - 1);
+  if (target) {
+    target.votes = Math.max(0, (target.votes || 0) - 1);
+    const index = (game.voteRecords || []).map(record => record.targetId).lastIndexOf(targetId);
+    if (index >= 0) game.voteRecords.splice(index, 1);
+  }
   return game;
 }
 
 export function clearVotes(source) {
   const game = clone(source);
   game.players.forEach((player) => { player.votes = 0; });
+  game.voteRecords = [];
   return game;
 }
 
 export function resolveVote(source) {
   const game = clone(source);
   if (game.phase !== "day") throw new Error("Aucun vote en cours.");
-  const candidates = living(game).filter((player) => canPlayerVote(game, player)).map((player) => ({
-    player, total: (player.votes || 0) + (player.crowVotes || 0),
-  })).filter((entry) => entry.total > 0);
+  const restrictedDay = game.scapegoatRestriction?.day === game.day;
+  const candidates = living(game).map((player) => {
+    const recordedVotes = restrictedDay
+      ? (game.voteRecords || []).filter(record => record.targetId === player.id && canPlayerVote(game, byId(game, record.voterId))).length
+      : (player.votes || 0);
+    return { player, total: recordedVotes + (player.crowVotes || 0) };
+  }).filter((entry) => entry.total > 0);
   if (!candidates.length) {
     game.history.push({ type: "vote-result", day: game.day, text: "Le village n'a désigné personne." });
     game.phase = "day-end";
