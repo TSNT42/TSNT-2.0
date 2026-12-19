@@ -156,6 +156,21 @@ export const ROLE_INTERACTIONS = Object.freeze({
     complete: (answers) => answers.role !== undefined,
     result: (answers) => ({ roleId: "voleur", action: "exchange-role", reserveIndex: answers.role === "keep" ? null : Number(answers.role), keep: answers.role === "keep" }),
   },
+  "petite-fille-detection": {
+    title: "La Petite Fille",
+    intro: "Les Loups-Garous viennent de se concerter. Le maître du jeu indique si la Petite Fille a été repérée.",
+    steps: [{
+      id: "detection",
+      title: "A-t-elle été repérée ?",
+      description: "Si les loups l'ont surprise, elle est éliminée à la place de la victime choisie.",
+      options: () => [
+        choice("safe", "NON, ELLE RESTE CACHÉE", "La victime choisie par les loups reste la cible."),
+        choice("spotted", "OUI, ELLE A ÉTÉ REPÉRÉE", "La Petite Fille est éliminée à la place de la victime.", { tone: "danger" }),
+      ],
+    }],
+    complete: (answers) => Boolean(answers.detection),
+    result: (answers) => ({ roleId: "petite-fille-detection", action: answers.detection }),
+  },
   "enfant-sauvage": {
     title: "L'Enfant Sauvage",
     intro: "Choisissez secrètement un joueur qui sera votre modèle pour toute la partie.",
