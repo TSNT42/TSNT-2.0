@@ -128,7 +128,7 @@ export function startNight(source) {
   game.voteTargetId = null;
   game.players.forEach((player) => { player.votes = 0; player.crowVotes = 0; player.protected = false; });
   game.voteRecords = [];
-  game.night = { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, wolfActorIds: [], saved: false, actions: [] };
+  game.night = { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, pyromaneTargetId: null, wolfActorIds: [], saved: false, actions: [] };
 
   if (game.rustedWolfId) {
     const rusted = byId(game, game.rustedWolfId);
