@@ -100,7 +100,7 @@ export function startNight(source) {
         seen.add("loup-garou");
       }
     } else if (entry.id === "loup-garou-blanc") {
-      for (const player of living(game).filter((candidate) => candidate.roleId === entry.id)) queue.push({ roleId: entry.id, actorIds: [player.id] });
+      if (game.day % 2 === 0) for (const player of living(game).filter((candidate) => candidate.roleId === entry.id)) queue.push({ roleId: entry.id, actorIds: [player.id] });
     } else {
       for (const player of living(game).filter((candidate) => candidate.roleId === entry.id)) {
         queue.push({ roleId: entry.id, actorIds: [player.id] });
@@ -131,7 +131,7 @@ export function buildInteractionContext(game, action) {
     victimName: victim && victim.name,
     canSave: Boolean(victim && actor && !game.night.saved && actor.potions?.save !== false),
     canKill: Boolean(actor && actor.potions?.kill !== false),
-    canInfect: Boolean(actor?.roleId === "infect-pere-des-loups" && victim && !game.night.saved && !victim.infected),
+    canInfect: Boolean(actor?.roleId === "infect-pere-des-loups" && !actor.infectionUsed && victim && !game.night.saved && !victim.infected),
     canExtraAttack: Boolean(actor?.roleId === "grand-mechant-loup" && !living(game).some((player) => player.infected)),
     excludeTargetIds: actor ? [actor.id] : [],
     wolfPlayerIds: living(game).filter(isWolf).map((player) => player.id),
@@ -159,9 +159,10 @@ export function applyRoleAction(source, result, actorId) {
     const target = byId(game, game.night.wolfVictimId);
     if (!target?.alive || game.night.saved || target.infected) throw new Error("La victime ne peut pas être infectée.");
     game.night.infectedVictimId = target.id;
+    actor.infectionUsed = true;
   } else if (result.roleId === "loup-garou-blanc" && action === "white-wolf-attack") {
     const target = byId(game, result.targetId);
-    if (!target?.alive || isWolf(target) || target.id === actor.id) throw new Error("Cible invalide pour le Loup-Garou Blanc.");
+    if (!target?.alive || !isWolf(target) || target.id === actor.id) throw new Error("Le Loup-Garou Blanc doit viser un autre loup.");
     game.night.whiteWolfVictimId = target.id;
   } else if (result.roleId === "sorciere") {
     actor.potions = actor.potions || { save: true, kill: true };
@@ -350,13 +351,15 @@ export function checkVictory(source) {
   const wolves = alive.filter(isWolf).length;
   const village = alive.filter((player) => player.camp === "village").length;
   const solo = alive.filter((player) => player.camp === "solo");
+  const whiteWolf = alive.find((player) => player.roleId === "loup-garou-blanc");
   const flute = alive.find((player) => player.roleId === "joueur-de-flute");
   if (flute && alive.filter((player) => player.id !== flute.id).every((player) => player.charmed)) game.winner = "joueur-de-flute";
+  else if (whiteWolf && alive.length === 1) game.winner = "loup-garou-blanc";
   else if (wolves === 0) game.winner = "village";
   else if (wolves >= village + solo.length) game.winner = "loups";
   if (game.winner) {
     game.phase = "finished";
-    game.history.push({ type: "game-over", winner: game.winner, text: game.winner === "village" ? "Le village a remporté la partie !" : game.winner === "joueur-de-flute" ? "Le Joueur de Flûte a charmé tout le village !" : "Les Loups-Garous ont pris le contrôle du village !" });
+    game.history.push({ type: "game-over", winner: game.winner, text: game.winner === "village" ? "Le village a remporté la partie !" : game.winner === "joueur-de-flute" ? "Le Joueur de Flûte a charmé tout le village !" : game.winner === "loup-garou-blanc" ? "Le Loup-Garou Blanc remporte la partie !" : "Les Loups-Garous ont pris le contrôle du village !" });
   }
   return game;
 }
