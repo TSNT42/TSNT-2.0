@@ -8,6 +8,8 @@ let game = null;
 let names = ["Alex","Camille","Léo","Manon","Noah","Sarah","Tom","Zoé"];
 let composition = suggestComposition(names.length);
 let voteMode = false;
+let voiceEnabled = false;
+let lastSpoken = "";
 let interactionHandle = null;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -92,13 +94,24 @@ function renderGame() {
   root.innerHTML = [
     '<section class="game-shell ' + (game.phase === "night" ? "night-scene" : "day-scene") + '"><header class="game-topbar"><div class="game-brand"><span class="brand-emblem small">☾</span><div><b>TSNT GAMES</b><small>LE LOUP-GAROU</small></div></div>',
     '<div class="phase-chip ' + (game.phase === "night" ? "night" : game.phase === "finished" ? "finished" : "day") + '">' + phaseName() + '</div>',
-    '<div class="topbar-actions"><span class="living-counter">' + living().length + ' <small>/ ' + game.players.length + ' en vie</small></span><button class="icon-button" id="restart">↺</button></div></header>',
+    '<div class="topbar-actions"><span class="living-counter">' + living().length + ' <small>/ ' + game.players.length + ' en vie</small></span><button class="voice-toggle ' + (voiceEnabled ? "is-on" : "") + '" id="voice-toggle">' + (voiceEnabled ? "Voix ON" : "Voix OFF") + '</button><button class="icon-button" id="restart">↺</button></div></header',
     '<div class="table-layout"><section class="table-stage"><div class="village-table"><div class="table-center"><div class="center-moon">' + (game.phase === "night" ? "☾" : "☀") + '</div><span>' + phaseName() + '</span><strong>' + (game.phase === "setup" ? "Les rôles sont distribués" : game.phase === "night" ? "Le village dort" : game.phase === "finished" ? "Partie terminée" : "Place au débat") + '</strong><small>' + (game.phase === "night" ? "Nuit " + game.day : "Journée " + game.day) + '</small></div>',
     game.players.map(seat).join(""), '</div><div class="table-legend">Touchez une carte pour voir le rôle · En mode vote, touchez pour compter une voix</div></section>',
     '<aside class="control-panel"><span class="section-kicker">MAÎTRE DU JEU</span><div class="narration-box"><span>NARRATION</span><p>' + esc(last) + '</p></div>',
     controls(), '<div class="panel-bottom"><button class="text-button" id="history">Journal de partie</button><button class="text-button" id="new-game">Nouvelle partie</button></div></aside></div><div id="modal"></div></section>'
   ].join("");
   bindGame();
+  speakNarration();
+}
+function speakNarration() {
+  const line = narration();
+  if (!voiceEnabled || line === lastSpoken || !("speechSynthesis" in window)) return;
+  lastSpoken = line;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(line);
+  utterance.lang = "fr-FR";
+  utterance.rate = 0.92;
+  window.speechSynthesis.speak(utterance);
 }
 function seat(player,index) {
   const a = -Math.PI/2 + index * Math.PI*2/game.players.length;
@@ -135,6 +148,7 @@ function bindGame() {
   $("#undo")?.addEventListener("click",()=>{const p=game.players.filter(x=>x.votes>0).sort((a,b)=>b.votes-a.votes)[0];if(p)game=undoVote(game,p.id);renderGame();});
   $("#clear")?.addEventListener("click",()=>{game=clearVotes(game);renderGame();});
   $("#resolve-vote")?.addEventListener("click",()=>{game=resolveVote(game);voteMode=false;renderGame();});
+  $("#voice-toggle")?.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;lastSpoken="";if(!voiceEnabled&&("speechSynthesis" in window))window.speechSynthesis.cancel();renderGame();});
   $("#restart")?.addEventListener("click",restart);
   $("#new-game")?.addEventListener("click",restart);
   $("#history")?.addEventListener("click",()=>modal("Journal de la partie",game.history.map(x=>"• "+x.text).join("\n")));
