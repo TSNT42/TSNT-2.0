@@ -886,3 +886,30 @@ test("la Puissante Mère des Loups n'est plus appelée après la deuxième nuit"
   assert.equal(thirdNight.day, 3);
   assert.equal(thirdNight.nightQueue.some(action => action.roleId === "puissante-mere-des-loups"), false);
 });
+
+
+test("le Comédien et la Servante Dévouée appartiennent au camp du village avant tout changement", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "comedien", count: 1 },
+    { roleId: "servante-devouee", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false, comedianRoleIds: ["voyante", "renard", "corbeau"] });
+  assert.equal(game.players.find(player => player.roleId === "comedien").camp, "village");
+  assert.equal(game.players.find(player => player.roleId === "servante-devouee").camp, "village");
+});
+
+test("le Singe Savant est éliminé s'il découvre le Loup-Garou Blanc", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "loup-garou-blanc", count: 1 },
+    { roleId: "singe-savant", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  let night = startNight(game);
+  const monkey = night.players.find(player => player.roleId === "singe-savant");
+  const whiteWolf = night.players.find(player => player.roleId === "loup-garou-blanc");
+  night.nightIndex = night.nightQueue.findIndex(action => action.roleId === "singe-savant");
+  night = applyRoleAction(night, { roleId: "singe-savant", action: "inspect", targetId: whiteWolf.id }, monkey.id);
+  assert.equal(night.players.find(player => player.id === monkey.id).alive, false);
+});
