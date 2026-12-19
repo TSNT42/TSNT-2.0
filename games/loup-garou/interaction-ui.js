@@ -50,6 +50,7 @@ export function mountRoleInteraction(root, {
       <div class="lg-private-content">
         <div class="lg-role-emblem" aria-hidden="true">${icon}</div>
         <p class="lg-private-eyebrow">${escapeHtml(view.title)}</p>
+        <p class="lg-private-intro">${escapeHtml(view.intro ?? "")}</p>
         <h1>${escapeHtml(view.stepTitle)}</h1>
         <p class="lg-private-description">${escapeHtml(view.description)}</p>
         <div class="lg-choice-list ${view.multiple ? "is-multiple" : ""}">${options}</div>
