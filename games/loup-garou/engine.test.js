@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   suggestComposition, createGame, startNight, currentNightAction,
-  applyRoleAction, resolveNight, resolveVote, checkVictory, resolveDeathReaction, currentDeathReaction,
+  applyRoleAction, resolveNight, resolveVote, checkVictory, resolveDeathReaction, currentDeathReaction, resolveScapegoatChoice, addVote,
 } from "./engine.js";
 
 const names = ["Ana","Baptiste","Chloé","Dylan","Emma","Farid","Gaël","Hugo"];
@@ -216,4 +216,51 @@ test("l'élimination de l'Ancien par le village désactive les pouvoirs villageo
   assert.equal(nextNight.nightQueue.some(action => action.roleId === "voyante"), false);
   assert.equal(nextNight.nightQueue.some(action => action.roleId === "salvateur"), false);
   assert.equal(nextNight.nightQueue.some(action => action.roleId === "loup-garou"), true);
+});
+
+
+test("en cas d'égalité, le Bouc Émissaire est éliminé et choisit les votants du lendemain", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "bouc-emissaire", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const scapegoat = game.players.find(player => player.roleId === "bouc-emissaire");
+  const eligible = game.players.find(player => player.roleId === "simple-villageois");
+  game.phase = "day";
+  game.players[0].votes = 3;
+  game.players[1].votes = 3;
+  let result = resolveVote(game);
+  assert.equal(result.phase, "death-reaction");
+  assert.equal(currentDeathReaction(result).type, "scapegoat-choice");
+  assert.equal(result.players.find(player => player.id === scapegoat.id).alive, false);
+  result = resolveScapegoatChoice(result, "allow", [eligible.id]);
+  assert.equal(result.scapegoatRestriction.mode, "allow");
+  assert.deepEqual(result.scapegoatRestriction.playerIds, [eligible.id]);
+  result = startNight(result);
+  result.phase = "day";
+  assert.throws(() => addVote(result, game.players.find(player => player.id !== eligible.id && player.alive).id), /ne peut pas voter/);
+  result = addVote(result, eligible.id);
+  assert.equal(result.players.find(player => player.id === eligible.id).votes, 1);
+});
+
+test("le Bouc Émissaire peut aussi désigner les joueurs privés de vote le lendemain", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "bouc-emissaire", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const scapegoat = game.players.find(player => player.roleId === "bouc-emissaire");
+  const excluded = game.players.find(player => player.roleId === "simple-villageois");
+  game.phase = "day";
+  game.players[0].votes = 2;
+  game.players[1].votes = 2;
+  let result = resolveVote(game);
+  result = resolveScapegoatChoice(result, "forbid", [excluded.id]);
+  result = startNight(result);
+  result.phase = "day";
+  assert.throws(() => addVote(result, excluded.id), /ne peut pas voter/);
+  const allowed = result.players.find(player => player.alive && player.id !== excluded.id && player.roleId !== "loup-garou");
+  result = addVote(result, allowed.id);
+  assert.equal(result.players.find(player => player.id === allowed.id).votes, 1);
 });
