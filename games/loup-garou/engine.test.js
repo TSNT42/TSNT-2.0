@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   suggestComposition, createGame, startNight, currentNightAction,
-  applyRoleAction, resolveNight, resolveVote,
+  applyRoleAction, resolveNight, resolveVote, checkVictory,
 } from "./engine.js";
 
 const names = ["Ana","Baptiste","Chloé","Dylan","Emma","Farid","Gaël","Hugo"];
@@ -63,4 +63,79 @@ test("un vote à égalité ouvre une étape de départage", () => {
   const result = resolveVote(game);
   assert.equal(result.phase, "day-end");
   assert.equal(result.tiePlayerIds.length, 2);
+});
+
+
+test("l'Ancien résiste à une première attaque des loups", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "ancien", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const ancient = game.players.find(player => player.roleId === "ancien");
+  game.phase = "night";
+  game.night.wolfVictimId = ancient.id;
+  const result = resolveNight(game);
+  const survivor = result.players.find(player => player.id === ancient.id);
+  assert.equal(survivor.alive, true);
+  assert.equal(survivor.ancientLives, 0);
+});
+
+test("l'Infect Père des Loups transforme la victime au lieu de l'éliminer", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "infect-pere-des-loups", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const father = game.players.find(player => player.roleId === "infect-pere-des-loups");
+  const victim = game.players.find(player => player.roleId === "simple-villageois");
+  game.phase = "night";
+  game.night.wolfVictimId = victim.id;
+  const acted = applyRoleAction(game, { roleId: "infect-pere-des-loups", action: "infect" }, father.id);
+  const result = resolveNight(acted);
+  const converted = result.players.find(player => player.id === victim.id);
+  assert.equal(converted.alive, true);
+  assert.equal(converted.infected, true);
+  assert.equal(converted.camp, "loups");
+});
+
+test("l'Idiot du Village survit à son premier bannissement par vote", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "idiot-village", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  game.phase = "day";
+  const idiot = game.players.find(player => player.roleId === "idiot-village");
+  idiot.votes = 4;
+  const result = resolveVote(game);
+  const survivor = result.players.find(player => player.id === idiot.id);
+  assert.equal(survivor.alive, true);
+  assert.equal(survivor.revealed, true);
+  assert.equal(survivor.canVote, false);
+});
+
+test("le Joueur de Flûte gagne lorsque tous les autres vivants sont charmés", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "joueur-de-flute", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const flute = game.players.find(player => player.roleId === "joueur-de-flute");
+  game.players.filter(player => player.id !== flute.id).forEach(player => { player.charmed = true; });
+  const result = checkVictory(game);
+  assert.equal(result.winner, "joueur-de-flute");
+});
+
+test("le Grand Méchant Loup peut enregistrer une attaque supplémentaire", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "grand-mechant-loup", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const boss = game.players.find(player => player.roleId === "grand-mechant-loup");
+  const target = game.players.find(player => player.roleId === "simple-villageois");
+  game.phase = "night";
+  const acted = applyRoleAction(game, { roleId: "grand-mechant-loup", action: "extra-attack", targetId: target.id }, boss.id);
+  assert.equal(acted.night.extraWolfVictimId, target.id);
 });
