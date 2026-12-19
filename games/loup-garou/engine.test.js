@@ -669,3 +669,49 @@ test("le Villageois-Villageois est marqué comme identité publiquement connue",
   assert.equal(known.publiclyKnown, true);
   assert.equal(known.revealed, true);
 });
+
+
+test("l'Abominable Sectaire gagne lorsque son groupe survit seul", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "abominable-sectaire", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const sectarian = game.players.find(player => player.roleId === "abominable-sectaire");
+  assert.ok(sectarian.sectarianGroup === "A" || sectarian.sectarianGroup === "B");
+  const opposite = sectarian.sectarianGroup === "A" ? "B" : "A";
+  game.players.filter(player => player.sectarianGroup === opposite).forEach(player => { player.alive = false; });
+  const result = checkVictory(game);
+  assert.equal(result.winner, "abominable-sectaire");
+  assert.equal(result.phase, "finished");
+});
+
+test("l'Abominable Sectaire ne gagne pas tant qu'un membre du groupe opposé survit", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "abominable-sectaire", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const sectarian = game.players.find(player => player.roleId === "abominable-sectaire");
+  const opposite = sectarian.sectarianGroup === "A" ? "B" : "A";
+  game.players.filter(player => player.sectarianGroup === opposite)
+    .filter(player => player.id !== game.players.find(player => player.roleId === "loup-garou").id)
+    .forEach(player => { player.alive = false; });
+  const result = checkVictory(game);
+  assert.notEqual(result.winner, "abominable-sectaire");
+});
+
+test("un Sectaire infecté rejoint le camp des loups et perd sa victoire solo", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "abominable-sectaire", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const sectarian = game.players.find(player => player.roleId === "abominable-sectaire");
+  sectarian.infected = true;
+  sectarian.camp = "loups";
+  const opposite = sectarian.sectarianGroup === "A" ? "B" : "A";
+  game.players.filter(player => player.sectarianGroup === opposite).forEach(player => { player.alive = false; });
+  const result = checkVictory(game);
+  assert.notEqual(result.winner, "abominable-sectaire");
+});
