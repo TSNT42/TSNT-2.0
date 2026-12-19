@@ -95,7 +95,7 @@ export function mountRoleInteraction(root, {
           <div class="lg-finished-seal">✓</div>
           <p class="lg-private-eyebrow">ACTION ENREGISTRÉE</p>
           <h1>Merci.</h1>
-          <p class="lg-private-description">Rendez le téléphone au maître du jeu.</p>
+          <p class="lg-private-description">${escapeHtml(result.privateMessage ?? "Votre choix a bien été enregistré. Rendez le téléphone au maître du jeu.")}</p>
           <button class="lg-primary-button" type="button" data-return>Continuer la partie →</button>
         </section>`;
         root.querySelector("[data-return]")?.addEventListener("click", () => onComplete(result));
