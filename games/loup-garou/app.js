@@ -14,7 +14,17 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":
 const role = (id) => ROLE_CATALOG.find((r) => r.id === id);
 const totalCards = () => composition.reduce((n, r) => n + r.count, 0);
 const living = () => game.players.filter((p) => p.alive);
-const narration = () => game.history.length ? game.history[game.history.length - 1].text : "Le village attend les instructions du maître du jeu.";
+const narration = () => {
+  if (game.phase === "night") {
+    const action = currentNightAction(game);
+    if (!action) return "Tous les rôles ont agi. Le village peut se réveiller.";
+    const actorNames = action.actorIds.map((id) => game.players.find((p) => p.id === id)?.name).filter(Boolean);
+    return (role(action.roleId)?.name || action.roleId) + " se réveille" +
+      (actorNames.length ? " : " + actorNames.join(", ") + ", à vous de jouer." : ".") +
+      " Présente le téléphone au joueur concerné.";
+  }
+  return game.history.length ? game.history[game.history.length - 1].text : "Le village attend les instructions du maître du jeu.";
+};
 const phaseName = () => game.phase === "night" ? "LA NUIT" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : "LE JOUR";
 
 function setup() {
