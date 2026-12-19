@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 36 tests automatisés (31 tests moteur + 5 tests de sauvegarde) ; exécution CI du dernier lot en cours.
+- [x] Moteur local étendu ; 37 tests automatisés (32 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -86,9 +86,13 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [ ] Tests multi-joueurs et validation avant fusion.
 
 
+## Fiabilisation de la distribution du Voleur
+
+Le mélange a été corrigé pour garantir que le Voleur et au moins un Loup-Garou soient bien distribués aux joueurs, quelles que soient leurs positions après mélange. Les deux cartes de réserve restent réellement au centre. Un test répète 200 mélanges pour contrôler cette contrainte.
+
 ## Sauvegarde et reprise locale
 
-Depuis le lot de sauvegarde, l'application enregistre automatiquement l'état de la partie dans le stockage local du navigateur après les transitions de jeu et pendant le compte à rebours. Au retour sur l'écran de préparation, le maître du jeu peut reprendre la dernière partie sauvegardée. La reprise restaure les joueurs, les rôles, les phases, les votes, les interactions déjà résolues, les options du Capitaine et le temps d'échange restant.
+Depuis le lot de sauvegarde, l'application enregistre automatiquement l'état de la partie dans le stockage local du navigateur après les transitions de jeu et à intervalles réguliers pendant le compte à rebours. La durée restante est restaurée à la reprise au lieu de repartir de zéro. Au retour sur l'écran de préparation, le maître du jeu peut reprendre la dernière partie sauvegardée. La reprise restaure les joueurs, les rôles, les phases, les votes, les interactions déjà résolues, les options du Capitaine et le temps d'échange restant.
 
 La sauvegarde est strictement locale à l'appareil et au navigateur utilisés : elle n'est ni chiffrée, ni synchronisée, ni envoyée à Supabase. Il faut donc protéger l'accès au téléphone partagé. Le bouton « Nouvelle partie » efface la sauvegarde après confirmation. Les sauvegardes d'une version de schéma inconnue ou corrompues sont ignorées.
 
