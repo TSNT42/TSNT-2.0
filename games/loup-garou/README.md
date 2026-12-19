@@ -67,7 +67,8 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Table circulaire, cartes joueurs, consultation du rôle et narration contextuelle.
 - [x] Branchement initial des interactions privées sur le moteur (Sorcière, Voyante, Cupidon, Renard, Corbeau, Salvateur, Loups-Garous).
 - [x] Premiers pouvoirs avancés branchés : infection du Père des Loups, attaque conditionnelle du Grand Méchant Loup, attaque individuelle du Loup-Garou Blanc, résistance initiale de l’Ancien, révélation de l’Idiot du Village et victoire du Joueur de Flûte.
-- [ ] Réactions à la mort et chaînes d’élimination : Chasseur, Colosse, Chevalier à l’Épée Rouillée, Bouc Émissaire et autres variantes.
+- [x] Réaction du Chasseur après élimination, y compris si sa mort est provoquée par le chagrin d’un amoureux ; les tirs peuvent déclencher une nouvelle réaction en chaîne.
+- [ ] Autres réactions à la mort : Colosse, Chevalier à l’Épée Rouillée, Bouc Émissaire et variantes.
 - [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
 - [ ] Synchronisation Supabase et règles RLS.
 - [ ] Intégration dans le menu TSNT-2.0 après validation du prototype.
@@ -98,3 +99,8 @@ Ces règles constituent une implémentation de travail. Les rôles à variantes,
 ## Temps d'échange avant le vote
 
 Le maître du jeu choisit la durée pendant la préparation de la partie. La valeur initiale est d'une minute. Les choix proposés vont de 30 secondes à 10 minutes, avec une option sans minuterie. Le compte à rebours démarre à chaque réveil du village après la résolution de la nuit. À la fin du temps, le maître du jeu peut activer le mode vote ; il peut également écourter la discussion si le village est prêt. Le vote ne peut être clôturé qu'après activation du mode vote. Le workflow vérifie également la syntaxe des principaux fichiers JavaScript avec `node --check`.
+
+
+## Réaction du Chasseur
+
+Lorsqu'un Chasseur est éliminé, le moteur met sa réaction en attente et suspend la suite de la partie. Le maître du jeu choisit avec lui une cible encore vivante sur le téléphone. Si cette cible est liée à un amoureux qui possède lui aussi une réaction, celle-ci est ajoutée à la file et résolue à son tour. La vérification de victoire et la reprise de la journée n'ont lieu qu'après la dernière réaction.
