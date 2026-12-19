@@ -135,7 +135,7 @@ function controls() {
     if (game.tiePlayerIds?.length) return '<div class="action-card"><h2>Égalité !</h2><p>Choisis le joueur éliminé après le départage.</p>' + game.tiePlayerIds.map((id)=>'<button class="soft-button full-width" data-tie="' + id + '">' + esc(game.players.find((p)=>p.id===id).name) + '</button>').join("") + '</div>';
     return '<div class="action-card"><h2>La journée est terminée</h2><button class="gold-button full-width" id="begin-night">Commencer la nuit suivante →</button></div>';
   }
-  if (game.phase === "finished") return '<div class="action-card winner-card"><h2>' + (game.winner==="village"?"Victoire du village":"Victoire des loups") + '</h2><p>La partie est terminée. Touchez les cartes pour revoir les rôles.</p><button class="gold-button full-width" id="new-game">Rejouer →</button></div>';
+  if (game.phase === "finished") return '<div class="action-card winner-card"><h2>' + (game.winner==="village"?"Victoire du village":game.winner==="joueur-de-flute"?"Victoire du Joueur de Flûte":game.winner==="loup-garou-blanc"?"Victoire du Loup-Garou Blanc":"Victoire des loups") + '</h2><p>La partie est terminée. Touchez les cartes pour revoir les rôles.</p><button class="gold-button full-width" id="new-game">Rejouer →</button></div>';
   return "";
 }
 function bindGame() {
@@ -159,7 +159,7 @@ function bindGame() {
 }
 function openInteraction() {
   const action=currentNightAction(game), actorId=action.actorIds[0], context=buildInteractionContext(game,action);
-  if(action.roleId==="infect-pere-des-loups"){ context.victimName=game.players.find(p=>p.id===game.night.wolfVictimId)?.name||null; context.canInfect=Boolean(game.night.wolfVictimId && !game.night.saved); }
+  if(action.roleId==="infect-pere-des-loups"){ context.victimName=game.players.find(p=>p.id===game.night.wolfVictimId)?.name||null; context.canInfect=Boolean(game.night.wolfVictimId && !game.night.saved && !game.players.find(p=>p.id===actorId)?.infectionUsed); }
   if(action.roleId==="grand-mechant-loup" || action.roleId==="loup-garou-blanc"){ context.wolfPlayerIds=game.players.filter(p=>p.alive && p.camp==="loups").map(p=>p.id); }
   if(action.roleId==="sorciere"){
     const actor=game.players.find(p=>p.id===actorId);
