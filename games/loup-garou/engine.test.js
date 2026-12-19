@@ -976,3 +976,38 @@ test("le Corbeau ne peut pas désigner un Vagabond", () => {
   target.vagabond = true;
   assert.throws(() => applyRoleAction(game, { roleId: "corbeau", action: "mark-vote", targetId: target.id }, raven.id), /Vagabond/);
 });
+
+
+test("la Gitane consomme une carte Spiritisme et le premier éliminé devient son répondant", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "gitane", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  let night = startNight(game);
+  const gitane = night.players.find(player => player.roleId === "gitane");
+  const spirite = night.players.find(player => player.id !== gitane.id && player.camp === "village");
+  night = applyRoleAction(night, { roleId: "gitane", action: "use-spiritism", targetId: spirite.id }, gitane.id);
+  assert.equal(night.spiritismCardsRemaining, 4);
+  assert.equal(night.pendingSpiritism.spiriteId, spirite.id);
+  assert.equal(night.pendingSpiritism.answererId, null);
+  const victim = night.players.find(player => player.camp === "village" && player.id !== spirite.id);
+  night.night.wolfVictimId = victim.id;
+  night.night.wolfActorIds = night.players.filter(player => player.camp === "loups").map(player => player.id);
+  const morning = resolveNight(night);
+  assert.equal(morning.firstEliminatedId, victim.id);
+  assert.equal(morning.pendingSpiritism.answererId, victim.id);
+});
+
+test("la Gitane peut passer une nuit sans consommer de carte Spiritisme", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "gitane", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const night = startNight(game);
+  const gitane = night.players.find(player => player.roleId === "gitane");
+  const passed = applyRoleAction(night, { roleId: "gitane", action: "pass" }, gitane.id);
+  assert.equal(passed.spiritismCardsRemaining, 5);
+  assert.equal(passed.pendingSpiritism, null);
+});
