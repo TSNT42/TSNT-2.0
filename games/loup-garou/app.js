@@ -1,5 +1,5 @@
 import { ROLE_CATALOG } from "./roles.js";
-import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction } from "./engine.js";
+import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice } from "./engine.js";
 import { mountRoleInteraction } from "./interaction-ui.js";
 
 const root = document.querySelector("#werewolf-app");
@@ -14,6 +14,7 @@ let exchangeDurationSeconds = 60;
 let exchangeTimerInterval = null;
 let exchangeEndsAt = null;
 let exchangeUnlocked = true;
+let selectedScapegoatIds = [];
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const role = (id) => ROLE_CATALOG.find((r) => r.id === id);
@@ -147,6 +148,9 @@ function controls() {
     const reaction = currentDeathReaction(game);
     const hunter = game.players.find((p) => p.id === reaction?.playerId);
     const targets = living().filter((p) => p.id !== reaction?.playerId);
+    if (reaction?.type === "scapegoat-choice") {
+      return '<div class="action-card hunter-reaction-card"><span class="section-kicker">DERNIÈRE PRÉROGATIVE</span><h2>Le choix du Bouc Émissaire</h2><p>Sélectionne les joueurs concernés, puis indique s’ils pourront voter ou s’ils seront privés de vote à la prochaine journée.</p><div class="hunter-targets">' + targets.map((p) => '<button class="soft-button full-width ' + (selectedScapegoatIds.includes(p.id) ? 'is-selected' : '') + '" data-scapegoat-player="' + p.id + '">' + (selectedScapegoatIds.includes(p.id) ? '✓ ' : '') + esc(p.name) + '</button>').join("") + '</div><p class="selection-count">' + selectedScapegoatIds.length + ' joueur(s) sélectionné(s)</p><div class="vote-actions"><button class="soft-button" id="scapegoat-allow" ' + (!selectedScapegoatIds.length ? 'disabled' : '') + '>Seuls eux votent</button><button class="gold-button" id="scapegoat-forbid" ' + (!selectedScapegoatIds.length ? 'disabled' : '') + '>Ils ne votent pas</button></div></div>';
+    }
     return '<div class="action-card hunter-reaction-card"><span class="section-kicker">RÉACTION APRÈS ÉLIMINATION</span><h2>Dernier tir du Chasseur</h2><p>' + esc(hunter?.name || "Le Chasseur") + ' a été éliminé. Il peut entraîner un autre joueur avec lui.</p><div class="hunter-targets">' + targets.map((p) => '<button class="soft-button full-width" data-hunter-target="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div></div>';
   }
   if (game.phase === "day-end") {
@@ -171,6 +175,9 @@ function bindGame() {
   $("#history")?.addEventListener("click",()=>modal("Journal de la partie",game.history.map(x=>"• "+x.text).join("\n")));
   root.querySelectorAll("[data-tie]").forEach((b)=>b.addEventListener("click",()=>{game=resolveTie(game,b.dataset.tie);renderGame();}));
   root.querySelectorAll("[data-hunter-target]").forEach((b)=>b.addEventListener("click",()=>{const wasAfterNight=game.afterDeathPhase==="day";game=resolveDeathReaction(game,b.dataset.hunterTarget);if(wasAfterNight && game.phase==="day")startExchangeTimer();renderGame();}));
+  root.querySelectorAll("[data-scapegoat-player]").forEach((b)=>b.addEventListener("click",()=>{const id=b.dataset.scapegoatPlayer;selectedScapegoatIds=selectedScapegoatIds.includes(id)?selectedScapegoatIds.filter(x=>x!==id):[...selectedScapegoatIds,id];renderGame();}));
+  $("#scapegoat-allow")?.addEventListener("click",()=>{game=resolveScapegoatChoice(game,"allow",selectedScapegoatIds);selectedScapegoatIds=[];renderGame();});
+  $("#scapegoat-forbid")?.addEventListener("click",()=>{game=resolveScapegoatChoice(game,"forbid",selectedScapegoatIds);selectedScapegoatIds=[];renderGame();});
   root.querySelectorAll("[data-player]").forEach((b)=>b.addEventListener("click",()=>{
     const p=game.players.find(x=>x.id===b.dataset.player);
     if(voteMode && game.phase==="day" && p.alive){game=addVote(game,p.id);renderGame();}else showPlayer(p);
