@@ -38,6 +38,9 @@ export function createGame(names, composition, options = {}) {
   }
   const hasThief = cards.some((card) => card.id === "voleur");
   const hasSectarian = cards.some((card) => card.id === "abominable-sectaire");
+  const comedian = cards.some((card) => card.id === "comedien");
+  const comedianRoles = [...new Set(options.comedianRoleIds || [])].filter((id) => ["voyante", "renard", "corbeau", "salvateur"].includes(id));
+  if (comedian && comedianRoles.length !== 3) throw new Error("Le Comédien nécessite exactement trois rôles compatibles sélectionnés dans la préparation.");
   const expectedCards = cleanNames.length + (hasThief ? 2 : 0);
   if (cards.length !== expectedCards) {
     throw new Error(hasThief
@@ -86,11 +89,13 @@ export function createGame(names, composition, options = {}) {
     publiclyKnown: dealtCards[index].id === "villageois-villageois",
     canVote: true,
     sectarianGroup: hasSectarian ? (index % 2 === 0 ? "A" : "B") : null,
+    comedianUsedRoleIds: [],
   }));
   return {
     id: "local-" + Date.now(),
     players,
     hiddenCards,
+    comedianRoles: comedianRoles.map((id) => ({ roleId: id, roleName: role(id).name })),
     phase: "setup",
     day: 0,
     nightQueue: [],
@@ -140,6 +145,8 @@ export function startNight(source) {
     .filter((entry) => entry.id !== "montreur-ours" && entry.id !== "petite-fille");
   const queue = [];
   const seen = new Set();
+  const comedian = living(game).find((player) => player.roleId === "comedien");
+  if (comedian && (game.comedianRoles || []).some((item) => !(comedian.comedianUsedRoleIds || []).includes(item.roleId))) queue.push({ roleId: "comedien", actorIds: [comedian.id] });
   const littleGirl = living(game).find((player) => player.roleId === "petite-fille");
   for (const entry of ordered) {
     if (entry.id === "loup-garou" || entry.id === "grand-mechant-loup") {
@@ -196,6 +203,7 @@ export function buildInteractionContext(game, action) {
     alreadyCharmedIds: game.players.filter((player) => player.charmed).map((player) => player.id),
     forbiddenTargetIds: actor?.roleId === "salvateur" && game.lastProtectedId ? [game.lastProtectedId] : [],
     maxTargets: 2,
+    comedianRoles: (game.comedianRoles || []).filter((item) => !((actor?.comedianUsedRoleIds || []).includes(item.roleId))),
     availableRoles: (game.hiddenCards || []).map((card, index) => ({ id: card.roleId, name: card.roleName, camp: card.camp, index, summary: role(card.roleId)?.summary || "" })),
     modelId: actor?.modelId || null,
     relatedPlayers: actor && ["deux-soeurs", "trois-freres"].includes(actor.roleId)
@@ -206,12 +214,22 @@ export function buildInteractionContext(game, action) {
   };
 }
 
+function contextlessComedianRole(game, actor, roleId) {
+  return actor.roleId === "comedien" && (game.comedianRoles || []).some((item) => item.roleId === roleId) && !(actor.comedianUsedRoleIds || []).includes(roleId);
+}
+
 export function applyRoleAction(source, result, actorId) {
   const game = clone(source);
   const actor = byId(game, actorId);
   if (!actor || !actor.alive) throw new Error("Le joueur qui agit n'est plus en jeu.");
   const action = result.action;
-  if (result.roleId === "loup-garou" && action === "wolf-attack") {
+  if (actor.roleId === "comedien" && result.roleId !== "comedien") {
+    if (!contextlessComedianRole(game, actor, result.roleId)) throw new Error("Ce pouvoir du Comédien n’est pas disponible.");
+    actor.comedianUsedRoleIds = [...(actor.comedianUsedRoleIds || []), result.roleId];
+  }
+  if (result.roleId === "comedien" && action === "choose-temporary-role") {
+    if (!contextlessComedianRole(game, actor, result.temporaryRoleId)) throw new Error("Le rôle temporaire choisi n’est pas disponible.");
+  } else if (result.roleId === "loup-garou" && action === "wolf-attack") {
     if (!byId(game, result.targetId)?.alive || isWolf(byId(game, result.targetId))) throw new Error("Victime des loups invalide.");
     game.night.wolfVictimId = result.targetId;
     game.night.wolfActorIds = living(game).filter(isWolf).map(player => player.id);
