@@ -764,3 +764,14 @@ test("les jetons du Comédien non utilisés restent disponibles les nuits suivan
   assert.ok(night.nightQueue.some(action => action.roleId === "comedien" && action.actorIds.includes(actor.id)));
   assert.deepEqual(buildInteractionContext(night, currentNightAction(night)).comedianRoles.map(item => item.roleId), ["renard"]);
 });
+
+
+test("la préparation transmet la répartition manuelle des groupes du Sectaire", () => {
+  const groups = ["B", "B", "A", "A", "B", "A", "B", "A"];
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "abominable-sectaire", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false, sectarianGroups: groups });
+  assert.deepEqual(game.players.map(player => player.sectarianGroup), groups);
+});
