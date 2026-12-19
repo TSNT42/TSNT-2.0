@@ -457,9 +457,8 @@ test("le vote du Capitaine départage une égalité et sa succession est possibl
   const a = game.players[1], b = game.players[2];
   game.captainId = captain.id;
   let voting = castVote(game, captain.id, a.id);
-  voting = castVote(voting, b.id, a.id);
+  voting = castVote(voting, b.id, b.id);
   voting = castVote(voting, game.players[3].id, b.id);
-  voting = castVote(voting, game.players[4].id, b.id);
   const resolved = resolveVote(voting);
   assert.equal(resolved.players.find(player => player.id === a.id).alive, false);
   assert.equal(resolved.history.some(entry => entry.type === "captain-tiebreak"), true);
