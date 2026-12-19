@@ -417,6 +417,33 @@ test("l'Enfant Sauvage devient Loup-Garou lorsque son modèle est éliminé", ()
 });
 
 
+test("les amoureux de camps opposés gagnent seuls lorsqu'ils sont les deux derniers vivants", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "simple-villageois", count: 7 },
+  ], { captainEnabled: false });
+  const wolf = game.players.find(player => player.camp === "loups");
+  const villager = game.players.find(player => player.camp === "village");
+  game.lovers = [wolf.id, villager.id];
+  game.players.filter(player => player.id !== wolf.id && player.id !== villager.id).forEach(player => { player.alive = false; });
+  const result = checkVictory(game);
+  assert.equal(result.winner, "amoureux");
+  assert.equal(result.phase, "finished");
+});
+
+test("les amoureux de camps opposés ne gagnent pas tant qu'un troisième joueur survit", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "simple-villageois", count: 7 },
+  ], { captainEnabled: false });
+  const wolf = game.players.find(player => player.camp === "loups");
+  const villagers = game.players.filter(player => player.camp === "village");
+  game.lovers = [wolf.id, villagers[0].id];
+  game.players.filter(player => player.id !== wolf.id && player.id !== villagers[0].id && player.id !== villagers[1].id).forEach(player => { player.alive = false; });
+  const result = checkVictory(game);
+  assert.notEqual(result.winner, "amoureux");
+});
+
 test("la Servante Dévouée peut prendre le rôle d'une victime du vote avant sa révélation", () => {
   let game = createGame(names, [
     { roleId: "loup-garou", count: 1 },
