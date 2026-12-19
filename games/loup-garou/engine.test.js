@@ -477,3 +477,44 @@ test("le vote du Capitaine départage une égalité et sa succession est possibl
   const passed = resolveCaptainSuccession(afterDeath, successor.id);
   assert.equal(passed.captainId, successor.id);
 });
+
+test("le Chien-Loup choisit son camp avant l'action collective et rejoint le groupe s'il choisit les loups", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "chien-loup", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  let night = startNight(game);
+  assert.equal(currentNightAction(night).roleId, "chien-loup");
+  const dog = night.players.find(player => player.roleId === "chien-loup");
+  night = applyRoleAction(night, { roleId: "chien-loup", action: "choose-camp", camp: "loups" }, dog.id);
+  const wolves = night.nightQueue.find(action => action.roleId === "loup-garou");
+  assert.ok(wolves.actorIds.includes(dog.id));
+  assert.equal(night.players.find(player => player.id === dog.id).camp, "loups");
+});
+
+test("les Deux Sœurs sont appelées ensemble et reconnaissent leurs identités", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "deux-soeurs", count: 2 },
+    { roleId: "simple-villageois", count: 5 },
+  ]);
+  const night = startNight(game);
+  const action = night.nightQueue.find(entry => entry.roleId === "deux-soeurs");
+  assert.equal(action.actorIds.length, 2);
+  const context = buildInteractionContext(night, action);
+  assert.equal(context.relatedPlayers.length, 2);
+  const result = applyRoleAction(night, { roleId: "deux-soeurs", action: "recognize-siblings" }, action.actorIds[0]);
+  assert.match(result.night.actions.at(-1).result.privateMessage, /Vous reconnaissez/);
+});
+
+test("le Villageois-Villageois est marqué comme identité publiquement connue", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "villageois-villageois", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ]);
+  const known = game.players.find(player => player.roleId === "villageois-villageois");
+  assert.equal(known.publiclyKnown, true);
+  assert.equal(known.revealed, true);
+});
