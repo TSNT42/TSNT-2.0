@@ -49,7 +49,7 @@ export function createGame(names, composition, options = {}) {
     [cards[i], cards[j]] = [cards[j], cards[i]];
   }
   if (hasThief) {
-    const thiefIndex = cards.findIndex((card) => card.id === "voleur");
+    let thiefIndex = cards.findIndex((card) => card.id === "voleur");
     if (thiefIndex >= cleanNames.length) {
       // Garantit que le Voleur et au moins un Loup-Garou sont distribués.
       let wolfIndex = cards.findIndex((card) => card.camp === "loups");
