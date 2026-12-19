@@ -775,3 +775,114 @@ test("la préparation transmet la répartition manuelle des groupes du Sectaire"
   ], { captainEnabled: false, sectarianGroups: groups });
   assert.deepEqual(game.players.map(player => player.sectarianGroup), groups);
 });
+
+
+test("le Colosse choisit un de ses attaquants après une élimination nocturne", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 2 },
+    { roleId: "colosse", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const colossus = game.players.find(player => player.roleId === "colosse");
+  const wolves = game.players.filter(player => player.camp === "loups");
+  game.phase = "night";
+  game.night.wolfVictimId = colossus.id;
+  game.night.wolfActorIds = wolves.map(player => player.id);
+  let result = resolveNight(game);
+  assert.equal(result.phase, "death-reaction");
+  assert.equal(currentDeathReaction(result).type, "colossus-choice");
+  result = resolveDeathReaction(result, wolves[0].id);
+  assert.equal(result.players.find(player => player.id === colossus.id).alive, false);
+  assert.equal(result.players.find(player => player.id === wolves[0].id).alive, false);
+});
+
+test("le Marionnettiste survit à la première attaque des loups puis meurt à la seconde", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "marionnettiste", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const puppet = game.players.find(player => player.roleId === "marionnettiste");
+  game.phase = "night";
+  game.night.wolfVictimId = puppet.id;
+  game.night.wolfActorIds = game.players.filter(player => player.camp === "loups").map(player => player.id);
+  let first = resolveNight(game);
+  const survived = first.players.find(player => player.id === puppet.id);
+  assert.equal(survived.alive, true);
+  assert.equal(survived.puppetUsed, true);
+  assert.equal(survived.silenced, true);
+  assert.equal(survived.publiclyKnown, true);
+  first.phase = "night";
+  first.night = { wolfVictimId: puppet.id, wolfActorIds: first.players.filter(player => player.camp === "loups").map(player => player.id), actions: [] };
+  const second = resolveNight(first);
+  assert.equal(second.players.find(player => player.id === puppet.id).alive, false);
+});
+
+test("le Singe Savant peut observer un villageois puis arrêter son enquête", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "singe-savant", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  let night = startNight(game);
+  const monkey = night.players.find(player => player.roleId === "singe-savant");
+  const target = night.players.find(player => player.id !== monkey.id && player.camp === "village");
+  night.nightIndex = night.nightQueue.findIndex(action => action.roleId === "singe-savant");
+  night = applyRoleAction(night, { roleId: "singe-savant", action: "inspect", targetId: target.id }, monkey.id);
+  assert.ok(night.nightQueue[night.nightIndex + 1].roleId === "singe-savant");
+  assert.deepEqual(night.players.find(player => player.id === monkey.id).singeSeenIds, [target.id]);
+  night.nightIndex += 1;
+  night = applyRoleAction(night, { roleId: "singe-savant", action: "stop-investigation" }, monkey.id);
+  assert.equal(night.players.find(player => player.id === monkey.id).singeUsed, true);
+  night.day = 1;
+  const nextNight = startNight(night);
+  assert.equal(nextNight.nightQueue.some(action => action.roleId === "singe-savant"), false);
+});
+
+test("le Singe Savant est éliminé s'il découvre un Loup-Garou", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "singe-savant", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  let night = startNight(game);
+  const monkey = night.players.find(player => player.roleId === "singe-savant");
+  const wolf = night.players.find(player => player.camp === "loups");
+  night.nightIndex = night.nightQueue.findIndex(action => action.roleId === "singe-savant");
+  night = applyRoleAction(night, { roleId: "singe-savant", action: "inspect", targetId: wolf.id }, monkey.id);
+  assert.equal(night.players.find(player => player.id === monkey.id).alive, false);
+  assert.equal(night.players.find(player => player.id === monkey.id).singeUsed, true);
+});
+
+test("la Puissante Mère des Loups retire secrètement le pouvoir d'un villageois sans rompre les amoureux", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "puissante-mere-des-loups", count: 1 },
+    { roleId: "voyante", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const mother = game.players.find(player => player.roleId === "puissante-mere-des-loups");
+  const seer = game.players.find(player => player.roleId === "voyante");
+  const lover = game.players.find(player => player.id !== seer.id && player.camp === "village");
+  game.lovers = [seer.id, lover.id];
+  let night = startNight(game);
+  assert.ok(night.nightQueue.some(action => action.roleId === "puissante-mere-des-loups"));
+  night = applyRoleAction(night, { roleId: "puissante-mere-des-loups", action: "remove-power", targetId: seer.id }, mother.id);
+  const stripped = night.players.find(player => player.id === seer.id);
+  assert.equal(stripped.roleId, "simple-villageois");
+  assert.deepEqual(night.lovers, [seer.id, lover.id]);
+});
+
+test("la Puissante Mère des Loups n'est plus appelée après la deuxième nuit", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "puissante-mere-des-loups", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  let night = startNight(game);
+  night.day = 2;
+  night.phase = "day-end";
+  const thirdNight = startNight(night);
+  assert.equal(thirdNight.day, 3);
+  assert.equal(thirdNight.nightQueue.some(action => action.roleId === "puissante-mere-des-loups"), false);
+});
