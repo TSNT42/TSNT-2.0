@@ -156,6 +156,30 @@ export const ROLE_INTERACTIONS = Object.freeze({
     complete: (answers) => answers.role !== undefined,
     result: (answers) => ({ roleId: "voleur", action: "exchange-role", reserveIndex: answers.role === "keep" ? null : Number(answers.role), keep: answers.role === "keep" }),
   },
+  gitane: {
+    title: "La Gitane (sans philtre)",
+    intro: "Vous pouvez utiliser une carte Spiritisme de l’extension Nouvelle Lune. Le meneur de jeu doit disposer des cartes physiques.",
+    steps: [
+      {
+        id: "use",
+        title: "Souhaitez-vous faire du Spiritisme ?",
+        description: (context) => "Cartes encore disponibles : " + context.spiritismCardsRemaining + " sur 5.",
+        options: (context) => [
+          choice("yes", "UTILISER UNE CARTE", "Choisir un Spirite qui posera la question demain.", { disabled: context.spiritismCardsRemaining <= 0 }),
+          choice("no", "PASSER CETTE NUIT", "Conserver vos cartes pour une prochaine nuit."),
+        ],
+      },
+      {
+        id: "spirite",
+        title: "Qui sera le Spirite ?",
+        description: "Cette personne posera publiquement la question de la carte choisie par le meneur.",
+        visibleWhen: (answers) => answers.use === "yes",
+        options: (context) => playerChoices(context.players).map((player) => choice(player.id, player.name, "Confier la carte Spiritisme à cette personne.")),
+      },
+    ],
+    complete: (answers) => answers.use === "no" || (answers.use === "yes" && Boolean(answers.spirite)),
+    result: (answers) => ({ roleId: "gitane", action: answers.use === "yes" ? "use-spiritism" : "pass", targetId: answers.use === "yes" ? answers.spirite : null }),
+  },
   pyromane: {
     title: "Le Pyromane",
     intro: "Désignez une maison à incendier. Son occupant deviendra Vagabond ; si les loups ont choisi cette maison, l'un des attaquants sera brûlé à sa place.",
