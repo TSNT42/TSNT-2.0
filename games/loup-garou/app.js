@@ -1,0 +1,159 @@
+import { ROLE_CATALOG } from "./roles.js";
+import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie } from "./engine.js";
+import { mountRoleInteraction } from "./interaction-ui.js";
+
+const root = document.querySelector("#werewolf-app");
+let game = null;
+let names = ["Alex","Camille","Léo","Manon","Noah","Sarah","Tom","Zoé"];
+let composition = suggestComposition(names.length);
+let voteMode = false;
+let interactionHandle = null;
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const role = (id) => ROLE_CATALOG.find((r) => r.id === id);
+const totalCards = () => composition.reduce((n, r) => n + r.count, 0);
+const living = () => game.players.filter((p) => p.alive);
+const narration = () => game.history.length ? game.history[game.history.length - 1].text : "Le village attend les instructions du maître du jeu.";
+const phaseName = () => game.phase === "night" ? "LA NUIT" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : "LE JOUR";
+
+function setup() {
+  root.innerHTML = [
+    '<section class="setup-shell">',
+    '<header class="brandline"><div class="brand-emblem">☾</div><div><span class="eyebrow">TSNT GAMES</span><h1>Le Loup-Garou</h1></div><span class="build-tag">MODE MAÎTRE DU JEU</span></header>',
+    '<div class="setup-grid">',
+    '<section class="setup-card"><div class="section-kicker">01 — LE VILLAGE</div><h2>Qui joue ce soir ?</h2><p>Un prénom par ligne, dans l’ordre autour de la table.</p><textarea id="names" rows="10">' + esc(names.join("\n")) + '</textarea><div class="player-count-line"><span>Joueurs inscrits</span><b id="player-count">' + names.length + '</b></div></section>',
+    '<section class="setup-card"><div class="section-kicker">02 — LES PERSONNAGES</div><h2>Composer la partie</h2><p>La composition est suggérée selon le nombre de joueurs. Tu peux modifier les cartes.</p>',
+    '<div class="composition-tools"><button id="auto" class="soft-button">↻ Composition conseillée</button><b id="card-count">' + totalCards() + ' / ' + names.length + '</b></div>',
+    '<div id="composition">' + compositionRows() + '</div><div class="composition-footer"><span id="status"></span><button id="add-role" class="soft-button">＋ Ajouter un rôle</button></div></section>',
+    '</div><footer class="setup-bottom"><div><b>Partie locale sur cet appareil</b><small>Les rôles et actions restent sur le téléphone du maître du jeu.</small></div><button id="start" class="gold-button">Distribuer les rôles →</button></footer>',
+    '<p class="setup-footnote">Pour une action secrète, tends le téléphone au joueur concerné. Il choisit, valide, puis te rend le téléphone.</p></section>'
+  ].join("");
+  $("#names").addEventListener("input", (e) => {
+    names = e.target.value.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
+    $("#player-count").textContent = names.length;
+    status();
+  });
+  $("#auto").onclick = () => { composition = suggestComposition(names.length); setup(); };
+  $("#add-role").onclick = () => {
+    const next = ROLE_CATALOG.find((r) => r.id !== "simple-villageois" && !composition.some((x) => x.roleId === r.id));
+    if (next) { composition.push({roleId:next.id,count:1}); setup(); }
+  };
+  $("#composition").addEventListener("change", (e) => {
+    const row = e.target.closest("[data-index]");
+    if (!row) return;
+    const item = composition[Number(row.dataset.index)];
+    if (e.target.matches("select")) item.roleId = e.target.value;
+    if (e.target.matches("input")) item.count = Math.max(0, Math.min(24, Number(e.target.value) || 0));
+    status();
+  });
+  $("#composition").addEventListener("click", (e) => {
+    const row = e.target.closest("[data-index]");
+    if (!row) return;
+    if (e.target.matches("[data-remove]")) { composition.splice(Number(row.dataset.index),1); setup(); }
+    if (e.target.matches("[data-step]")) {
+      const input = row.querySelector("input");
+      input.value = Math.max(0, Number(input.value) + Number(e.target.dataset.step));
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+  });
+  $("#start").onclick = () => {
+    try { game = createGame(names, composition); game.phase = "setup"; renderGame(); }
+    catch (e) { $("#status").textContent = e.message; $("#status").classList.add("error"); }
+  };
+  status();
+}
+function $(s) { return root.querySelector(s); }
+function compositionRows() {
+  return composition.map((item,i) => '<div class="composition-row" data-index="' + i + '"><select>' +
+    ROLE_CATALOG.filter((r) => r.id !== "simple-villageois").map((r) => '<option value="' + r.id + '"' + (r.id === item.roleId ? " selected" : "") + '>' + esc(r.name) + '</option>').join("") +
+    '</select><div class="stepper"><button type="button" data-step="-1">−</button><input type="number" min="0" max="24" value="' + item.count + '"><button type="button" data-step="1">＋</button></div><button type="button" data-remove class="remove-role">×</button></div>').join("");
+}
+function status() {
+  const count = totalCards(), target = names.length;
+  const node = $("#status"), badge = $("#card-count"), button = $("#start");
+  if (node) { node.textContent = count === target ? "✓ Nombre de cartes correct" : count < target ? "Il manque " + (target-count) + " carte(s)" : (count-target) + " carte(s) en trop"; node.classList.toggle("error", count !== target); }
+  if (badge) badge.textContent = count + " / " + target + " cartes";
+  if (button) button.disabled = count !== target || target < 5;
+}
+function renderGame() {
+  if (interactionHandle) { interactionHandle.close(); interactionHandle = null; }
+  const last = narration();
+  root.innerHTML = [
+    '<section class="game-shell"><header class="game-topbar"><div class="game-brand"><span class="brand-emblem small">☾</span><div><b>TSNT GAMES</b><small>LE LOUP-GAROU</small></div></div>',
+    '<div class="phase-chip ' + (game.phase === "night" ? "night" : game.phase === "finished" ? "finished" : "day") + '">' + phaseName() + '</div>',
+    '<div class="topbar-actions"><span class="living-counter">' + living().length + ' <small>/ ' + game.players.length + ' en vie</small></span><button class="icon-button" id="restart">↺</button></div></header>',
+    '<div class="table-layout"><section class="table-stage"><div class="village-table"><div class="table-center"><div class="center-moon">' + (game.phase === "night" ? "☾" : "☀") + '</div><span>' + phaseName() + '</span><strong>' + (game.phase === "night" ? "Le village dort" : game.phase === "finished" ? "Partie terminée" : "Place au débat") + '</strong><small>' + (game.phase === "night" ? "Nuit " + game.day : "Journée " + game.day) + '</small></div>',
+    game.players.map(seat).join(""), '</div><div class="table-legend">Touchez une carte pour voir le rôle · En mode vote, touchez pour compter une voix</div></section>',
+    '<aside class="control-panel"><span class="section-kicker">MAÎTRE DU JEU</span><div class="narration-box"><span>NARRATION</span><p>' + esc(last) + '</p></div>',
+    controls(), '<div class="panel-bottom"><button class="text-button" id="history">Journal de partie</button><button class="text-button" id="new-game">Nouvelle partie</button></div></aside></div><div id="modal"></div></section>'
+  ].join("");
+  bindGame();
+}
+function seat(player,index) {
+  const a = -Math.PI/2 + index * Math.PI*2/game.players.length;
+  const x = 50 + Math.cos(a)*43, y = 50 + Math.sin(a)*41;
+  return '<button class="player-seat ' + (!player.alive ? "is-dead" : player.camp === "loups" ? "is-wolf" : "") + '" data-player="' + player.id + '" style="--x:' + x + '%;--y:' + y + '%"><span class="seat-avatar">' + (!player.alive ? "†" : player.camp === "loups" ? "♟" : "♙") + '</span><span class="seat-name">' + esc(player.name) + '</span><span class="seat-role">' + esc(player.roleName) + '</span>' + (player.votes ? '<span class="seat-votes">' + (player.votes + (player.crowVotes||0)) + ' voix</span>' : "") + '</button>';
+}
+function controls() {
+  if (game.phase === "setup") return '<button class="gold-button full-width" id="begin-night">Commencer la première nuit →</button>';
+  if (game.phase === "night") {
+    const action = currentNightAction(game);
+    if (!action) return '<div class="action-card"><b>La nuit est terminée</b><p>Toutes les actions prévues ont été traitées.</p><button class="gold-button full-width" id="resolve-night">Réveiller le village →</button></div>';
+    const r = role(action.roleId), actors = action.actorIds.map((id) => game.players.find((p)=>p.id===id)?.name).filter(Boolean);
+    const interactive = ["sorciere","voyante","cupidon","renard","voleur","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur"].includes(action.roleId);
+    return '<div class="action-card"><span class="section-kicker">PROCHAIN RÔLE</span><h2>' + esc(r?.name || action.roleId) + '</h2><p>' + esc(actors.join(", ")) + '</p>' +
+      (interactive ? '<button class="gold-button full-width" id="interact">Présenter le téléphone →</button>' : '<p>Pas d’interaction disponible pour ce rôle dans cette version.</p><button class="soft-button full-width" id="skip">Passer ce rôle</button>') + '</div>';
+  }
+  if (game.phase === "day") {
+    const total = game.players.reduce((n,p)=>n+(p.votes||0),0);
+    return '<div class="action-card"><div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>Active le mode vote, puis touche le joueur qui reçoit chaque voix.</p><button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : "Activer le mode vote") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote">Terminer le vote →</button></div>';
+  }
+  if (game.phase === "day-end") {
+    if (game.tiePlayerIds?.length) return '<div class="action-card"><h2>Égalité !</h2><p>Choisis le joueur éliminé après le départage.</p>' + game.tiePlayerIds.map((id)=>'<button class="soft-button full-width" data-tie="' + id + '">' + esc(game.players.find((p)=>p.id===id).name) + '</button>').join("") + '</div>';
+    return '<div class="action-card"><h2>La journée est terminée</h2><button class="gold-button full-width" id="begin-night">Commencer la nuit suivante →</button></div>';
+  }
+  if (game.phase === "finished") return '<div class="action-card winner-card"><h2>' + (game.winner==="village"?"Victoire du village":"Victoire des loups") + '</h2><p>La partie est terminée. Touchez les cartes pour revoir les rôles.</p><button class="gold-button full-width" id="new-game">Rejouer →</button></div>';
+  return "";
+}
+function bindGame() {
+  $("#begin-night")?.addEventListener("click",()=>{game=startNight(game);renderGame();});
+  $("#skip")?.addEventListener("click",()=>{game=advanceNight(game);renderGame();});
+  $("#resolve-night")?.addEventListener("click",()=>{game=resolveNight(game);voteMode=false;renderGame();});
+  $("#interact")?.addEventListener("click",openInteraction);
+  $("#vote-mode")?.addEventListener("click",()=>{voteMode=!voteMode;renderGame();});
+  $("#undo")?.addEventListener("click",()=>{const p=game.players.filter(x=>x.votes>0).sort((a,b)=>b.votes-a.votes)[0];if(p)game=undoVote(game,p.id);renderGame();});
+  $("#clear")?.addEventListener("click",()=>{game=clearVotes(game);renderGame();});
+  $("#resolve-vote")?.addEventListener("click",()=>{game=resolveVote(game);voteMode=false;renderGame();});
+  $("#restart")?.addEventListener("click",restart);
+  $("#new-game")?.addEventListener("click",restart);
+  $("#history")?.addEventListener("click",()=>modal("Journal de la partie",game.history.map(x=>"• "+x.text).join("\n")));
+  root.querySelectorAll("[data-tie]").forEach((b)=>b.addEventListener("click",()=>{game=resolveTie(game,b.dataset.tie);renderGame();}));
+  root.querySelectorAll("[data-player]").forEach((b)=>b.addEventListener("click",()=>{
+    const p=game.players.find(x=>x.id===b.dataset.player);
+    if(voteMode && game.phase==="day" && p.alive){game=addVote(game,p.id);renderGame();}else showPlayer(p);
+  }));
+}
+function openInteraction() {
+  const action=currentNightAction(game), actorId=action.actorIds[0], context=buildInteractionContext(game,action);
+  if(action.roleId==="sorciere"){
+    const actor=game.players.find(p=>p.id===actorId);
+    actor.potions=actor.potions||{save:true,kill:true};
+    context.canSave=Boolean(game.night.wolfVictimId && actor.potions.save);
+    context.canKill=actor.potions.kill;
+    context.victimName=game.players.find(p=>p.id===game.night.wolfVictimId)?.name||null;
+  }
+  interactionHandle=mountRoleInteraction(root,{roleId:action.roleId,context,
+    onComplete:(result)=>{try{game=applyRoleAction(game,result,actorId);game=advanceNight(game);interactionHandle=null;renderGame();}catch(e){interactionHandle=null;renderGame();alert(e.message);}},
+    onCancel:()=>{interactionHandle=null;renderGame();}
+  });
+}
+function showPlayer(p) {
+  modal(p.name,'<div class="role-reveal"><span class="role-seal">' + (p.camp==="loups"?"♟":"♙") + '</span><small>' + esc(p.camp.toUpperCase()) + '</small><h3>' + esc(p.roleName) + '</h3><p>' + esc(role(p.roleId)?.summary||"") + '</p><b>' + (p.alive?"Encore en jeu":"Éliminé") + '</b></div>',true);
+}
+function modal(title,body,html=false) {
+  const host=$("#modal");
+  host.innerHTML='<div class="modal-backdrop"><section class="info-modal"><button class="modal-close">×</button><span class="section-kicker">TSNT GAMES</span><h2>'+esc(title)+'</h2><div class="modal-content">'+(html?body:"<p>"+esc(body)+"</p>")+'</div><button class="soft-button full-width close-modal">Fermer</button></section></div>';
+  host.querySelectorAll(".modal-close,.close-modal,.modal-backdrop").forEach((b)=>b.addEventListener("click",(e)=>{if(e.target===b)host.replaceChildren();}));
+}
+function restart(){if(confirm("Abandonner la partie et revenir à la préparation ?")){game=null;voteMode=false;setup();}}
+setup();
