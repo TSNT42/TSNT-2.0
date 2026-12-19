@@ -243,12 +243,13 @@ export const ROLE_INTERACTIONS = Object.freeze({
       id: "target",
       title: "Choisir une seconde victime",
       description: "Cette attaque est indépendante de celle du groupe.",
-      options: context => playerChoices(context.players, { excludeIds: context.wolfPlayerIds ?? [] }).map(player =>
-        choice(player.id, player.name, "Cible de l'attaque supplémentaire.")
-      ),
+      options: context => [
+        ...playerChoices(context.players, { excludeIds: context.wolfPlayerIds ?? [] }).map(player => choice(player.id, player.name, "Cible de l'attaque supplémentaire.")),
+        choice("pass", "NE PAS ATTAQUER", "Conserver votre pouvoir cette nuit."),
+      ],
     }],
     complete: answers => Boolean(answers.target),
-    result: answers => ({ roleId: "grand-mechant-loup", action: "extra-attack", targetId: answers.target }),
+    result: answers => ({ roleId: "grand-mechant-loup", action: answers.target === "pass" ? "pass" : "extra-attack", targetId: answers.target === "pass" ? null : answers.target }),
   },
 
   "loup-garou-blanc": {
@@ -257,8 +258,8 @@ export const ROLE_INTERACTIONS = Object.freeze({
     steps: [{
       id: "target",
       title: "Choisir une cible",
-      description: "Choisissez une personne encore en vie qui n'appartient pas au camp des loups.",
-      options: context => playerChoices(context.players, { excludeIds: context.wolfPlayerIds ?? [] }).map(player =>
+      description: "Choisissez un autre membre du camp des loups.",
+      options: context => playerChoices(context.players).filter(player => (context.wolfPlayerIds ?? []).includes(player.id) && player.id !== context.actorId).map(player =>
         choice(player.id, player.name, "Cible de votre action individuelle.")
       ),
     }],
