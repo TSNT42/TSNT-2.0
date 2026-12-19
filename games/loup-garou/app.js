@@ -1,3 +1,4 @@
+import "./interaction.css";
 import { ROLE_CATALOG } from "./roles.js";
 import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie } from "./engine.js";
 import { mountRoleInteraction } from "./interaction-ui.js";
