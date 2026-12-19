@@ -66,7 +66,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
 - [x] Table circulaire, cartes joueurs, consultation du rôle et narration contextuelle.
 - [x] Branchement initial des interactions privées sur le moteur (Sorcière, Voyante, Cupidon, Renard, Corbeau, Salvateur, Loups-Garous).
-- [x] Premiers pouvoirs avancés branchés : infection du Père des Loups, attaque conditionnelle du Grand Méchant Loup, attaque individuelle du Loup-Garou Blanc, résistance initiale de l’Ancien, révélation de l’Idiot du Village et victoire du Joueur de Flûte.
+- [x] Premiers pouvoirs avancés branchés : infection du Père des Loups, attaque conditionnelle du Grand Méchant Loup, attaque individuelle du Loup-Garou Blanc, résistance initiale de l’Ancien, perte des pouvoirs villageois si l’Ancien est éliminé par le village, révélation de l’Idiot du Village et victoire du Joueur de Flûte.
 - [x] Réaction du Chasseur après élimination, y compris si sa mort est provoquée par le chagrin d’un amoureux ; les tirs peuvent déclencher une nouvelle réaction en chaîne.
 - [ ] Autres réactions à la mort : Colosse, Chevalier à l’Épée Rouillée, Bouc Émissaire et variantes.
 - [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
@@ -104,3 +104,6 @@ Le maître du jeu choisit la durée pendant la préparation de la partie. La val
 ## Réaction du Chasseur
 
 Lorsqu'un Chasseur est éliminé, le moteur met sa réaction en attente et suspend la suite de la partie. Le maître du jeu choisit avec lui une cible encore vivante sur le téléphone. Si cette cible est liée à un amoureux qui possède lui aussi une réaction, celle-ci est ajoutée à la file et résolue à son tour. La vérification de victoire et la reprise de la journée n'ont lieu qu'après la dernière réaction.
+
+
+- Si l'Ancien est éliminé par le village, le moteur désactive les actions nocturnes des rôles du camp villageois pour les nuits suivantes. Cette règle ne se déclenche pas lorsque l'Ancien est éliminé par les loups.
