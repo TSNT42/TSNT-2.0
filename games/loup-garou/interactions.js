@@ -143,17 +143,30 @@ export const ROLE_INTERACTIONS = Object.freeze({
 
   voleur: {
     title: "Le Voleur",
-    intro: "Choisissez votre nouvelle identité parmi les cartes disponibles.",
+    intro: "Regardez discrètement les deux cartes au centre, puis choisissez votre nouvelle identité.",
     steps: [{
       id: "role",
       title: "Quelle carte choisissez-vous ?",
-      description: "Votre rôle sera remplacé par celui de la carte choisie.",
-      options: (context) => (context.availableRoles ?? []).map((role) =>
-        choice(role.id, role.name, role.summary ?? "Choisir cette identité.")
-      ),
+      description: (context) => context.hiddenCardsAreWolves ? "Les deux cartes sont des Loups-Garous : vous devez en prendre une." : "Vous pouvez prendre une carte ou conserver votre identité.",
+      options: (context) => [
+        ...(context.hiddenCardsAreWolves ? [] : [choice("keep", "GARDER MA CARTE", "Rester Voleur.")]),
+        ...(context.availableRoles ?? []).map((item) => choice(String(item.index), item.name, item.summary || "Échanger votre carte contre celle-ci.")),
+      ],
     }],
-    complete: (answers) => Boolean(answers.role),
-    result: (answers) => ({ roleId: "voleur", action: "exchange-role", newRoleId: answers.role }),
+    complete: (answers) => answers.role !== undefined,
+    result: (answers) => ({ roleId: "voleur", action: "exchange-role", reserveIndex: answers.role === "keep" ? null : Number(answers.role), keep: answers.role === "keep" }),
+  },
+  "enfant-sauvage": {
+    title: "L'Enfant Sauvage",
+    intro: "Choisissez secrètement un joueur qui sera votre modèle pour toute la partie.",
+    steps: [{
+      id: "model",
+      title: "Qui sera votre modèle ?",
+      description: "Si cette personne est éliminée, vous rejoindrez le camp des Loups-Garous.",
+      options: (context) => playerChoices(context.players, { excludeIds: [context.actorId] }).map((player) => choice(player.id, player.name, "Choisir cette personne comme modèle.")),
+    }],
+    complete: (answers) => Boolean(answers.model),
+    result: (answers) => ({ roleId: "enfant-sauvage", action: "choose-model", targetId: answers.model }),
   },
 
   "chasseur": {
