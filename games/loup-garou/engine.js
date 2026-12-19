@@ -36,33 +36,33 @@ export function createGame(names, composition) {
     if (!definition || !Number.isInteger(item.count) || item.count < 0) continue;
     for (let i = 0; i < item.count; i += 1) cards.push(definition);
   }
-  if (cards.length !== cleanNames.length) {
-    throw new Error("La composition doit contenir exactement " + cleanNames.length + " cartes pour " + cleanNames.length + " joueurs.");
+  const hasThief = cards.some((card) => card.id === "voleur");
+  const expectedCards = cleanNames.length + (hasThief ? 2 : 0);
+  if (cards.length !== expectedCards) {
+    throw new Error(hasThief
+      ? "Avec le Voleur, ajoute exactement deux cartes supplémentaires à la composition (joueurs + 2)."
+      : "La composition doit contenir exactement " + cleanNames.length + " cartes pour " + cleanNames.length + " joueurs.");
   }
   if (!cards.some((card) => card.camp === "loups")) throw new Error("La composition doit contenir au moins un Loup-Garou.");
-  const hasThief = cards.some((card) => card.id === "voleur");
-  const reservePool = cards.filter((card) => card.id !== "voleur");
-  const hiddenCards = hasThief ? Array.from({ length: 2 }, () => {
-    const selected = reservePool[Math.floor(Math.random() * reservePool.length)];
-    return { roleId: selected.id, roleName: selected.name, camp: selected.camp };
-  }) : [];
   for (let i = cards.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [cards[i], cards[j]] = [cards[j], cards[i]];
   }
+  const dealtCards = cards.slice(0, cleanNames.length);
+  const hiddenCards = hasThief ? cards.slice(cleanNames.length).map((card) => ({ roleId: card.id, roleName: card.name, camp: card.camp })) : [];
   const players = cleanNames.map((name, index) => ({
     id: "p" + (index + 1),
     name,
-    roleId: cards[index].id,
-    roleName: cards[index].name,
-    camp: cards[index].camp,
+    roleId: dealtCards[index].id,
+    roleName: dealtCards[index].name,
+    camp: dealtCards[index].camp,
     alive: true,
     seat: index,
     votes: 0,
     charmed: false,
     infected: false,
     protected: false,
-    ancientLives: cards[index].id === "ancien" ? 1 : 0,
+    ancientLives: dealtCards[index].id === "ancien" ? 1 : 0,
     revealed: false,
     canVote: true,
   }));
@@ -114,13 +114,15 @@ export function startNight(source) {
   const roleIds = living(game).filter((player) => (!game.villagePowersDisabled || player.camp !== "village") && (player.roleId !== "renard" || !player.foxPowerLost)).map((player) => player.roleId);
   const ordered = getNightOrder([...new Set(roleIds)])
     .filter((entry) => !entry.firstNightOnly || game.day === 1)
-    .filter((entry) => entry.id !== "montreur-ours");
+    .filter((entry) => entry.id !== "montreur-ours" && entry.id !== "petite-fille");
   const queue = [];
   const seen = new Set();
+  const littleGirl = living(game).find((player) => player.roleId === "petite-fille");
   for (const entry of ordered) {
     if (entry.id === "loup-garou" || entry.id === "grand-mechant-loup") {
       if (!seen.has("loup-garou")) {
         queue.push({ roleId: "loup-garou", actorIds: living(game).filter(isWolf).map((player) => player.id) });
+        if (littleGirl && !game.villagePowersDisabled) queue.push({ roleId: "petite-fille-detection", actorIds: [littleGirl.id] });
         seen.add("loup-garou");
       }
     } else if (entry.id === "loup-garou-blanc") {
@@ -169,6 +171,7 @@ export function buildInteractionContext(game, action) {
     maxTargets: 2,
     availableRoles: (game.hiddenCards || []).map((card, index) => ({ id: card.roleId, name: card.roleName, camp: card.camp, index, summary: role(card.roleId)?.summary || "" })),
     modelId: actor?.modelId || null,
+    hiddenCardsAreWolves: (game.hiddenCards || []).length === 2 && game.hiddenCards.every((card) => card.camp === "loups"),
     isWerewolf: isWolf,
   };
 }
@@ -258,9 +261,14 @@ export function applyRoleAction(source, result, actorId) {
     }
   } else if (result.roleId === "enfant-sauvage" && action === "choose-model") {
     const target = byId(game, result.targetId);
-    if (!target?.alive || target.id === actor.id) throw new Error("L'Enfant Sauvage doit choisir un autre joueur vivant comme modèle.");
+    if (!target?.alive || target.id === actor.id || target.camp !== "village") throw new Error("L'Enfant Sauvage doit choisir un autre joueur vivant du village comme modèle.");
     actor.modelId = target.id;
     game.history.push({ type: "wild-child-model", day: game.day, text: "L'Enfant Sauvage a choisi son modèle en secret." });
+  } else if (result.roleId === "petite-fille-detection" && ["spotted", "safe"].includes(action)) {
+    if (actor.roleId !== "petite-fille" || !game.night.wolfVictimId) throw new Error("La phase d'espionnage n'est pas disponible.");
+    game.night.littleGirlId = actor.id;
+    game.night.littleGirlCaught = action === "spotted";
+    game.history.push({ type: "little-girl-detection", day: game.day, text: action === "spotted" ? "La Petite Fille a été repérée pendant le réveil des loups." : "La Petite Fille n'a pas été repérée." });
   }
   game.night.actions.push({ actorId, result: clone(result) });
   return game;
@@ -378,7 +386,10 @@ export function resolveNight(source) {
   const deaths = [...(game.pendingNightDeaths || [])];
   game.pendingNightDeaths = [];
   const wolf = byId(game, game.night.wolfVictimId);
-  if (game.night.infectedVictimId && wolf?.alive && !game.night.saved && !wolf.protected) {
+  const littleGirl = byId(game, game.night.littleGirlId);
+  if (game.night.littleGirlCaught && littleGirl?.alive) {
+    deaths.push(...eliminate(game, littleGirl.id, "petite-fille-reperee"));
+  } else if (game.night.infectedVictimId && wolf?.alive && !game.night.saved && !wolf.protected) {
     wolf.infected = true; wolf.camp = "loups"; wolf.roleName = "Loup-Garou infecté";
     game.history.push({ type: "infection", day: game.day, text: "Une victime a rejoint secrètement le camp des Loups-Garous." });
   } else if (wolf && wolf.alive && !game.night.saved && !wolf.protected) {
