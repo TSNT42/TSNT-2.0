@@ -27,11 +27,13 @@ Ce dossier contient exclusivement le module Loup-Garou. Il est conçu pour pouvo
 
 ## Architecture prévue
 
-- `index.js` : point d'entrée du module.
-- `engine.js` : règles pures et transitions d'état, sans dépendance à l'interface.
+- `index.html` : entrée autonome du prototype.
+- `app.js` : préparation, table circulaire, narration contextuelle et conduite de partie.
+- `engine.js` : moteur local et transitions d'état.
 - `roles.js` : catalogue des rôles et métadonnées.
-- `ui.js` : affichage et interactions.
-- `styles.css` : styles strictement limités au module.
+- `interactions.js` et `interaction-ui.js` : écrans privés remis au joueur concerné.
+- `game.css` et `interaction.css` : styles strictement limités au module.
+- `engine.test.js` : tests du moteur avec Node.js (`npm test`).
 - `data/` : scénarios et compositions proposées.
 - `tests/` : tests des règles et des cas limites.
 - `supabase/` : migration SQL et script de désinstallation dédiés au jeu.
@@ -58,11 +60,19 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [ ] Moteur de règles et tests.
-- [ ] Interface de préparation.
+- [x] Première version du moteur local et tests de base écrits (exécution à confirmer).
+- [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
-- [ ] Table circulaire du maître du jeu, cartes joueurs et narration dynamique.
-- [ ] Branchement des interactions sur le moteur de règles et tests automatisés.
+- [x] Table circulaire, cartes joueurs, consultation du rôle et narration contextuelle.
+- [x] Branchement initial des interactions privées sur le moteur (Sorcière, Voyante, Cupidon, Renard, Corbeau, Salvateur, Loups-Garous).
+- [ ] Compléter les rôles avancés et les réactions à la mort (Chasseur, Infect Père des Loups, Grand Méchant Loup, etc.).
 - [ ] Synchronisation Supabase et règles RLS.
-- [ ] Intégration dans le menu TSNT-2.0.
+- [ ] Intégration dans le menu TSNT-2.0 après validation du prototype.
 - [ ] Tests multi-joueurs et validation avant fusion.
+
+
+## Prototype jouable local — état actuel
+
+Le prototype est autonome et ne nécessite pas Supabase. Il permet de saisir les joueurs, d'ajuster une composition, de distribuer les rôles, de conduire les premières nuits, d'afficher les interactions privées, de révéler le jour, de comptabiliser les votes et de gérer un départage. Le narrateur consulte les cartes en touchant les joueurs autour de la table.
+
+Les règles non encore implémentées sont volontairement signalées dans l'interface et ne doivent pas être considérées comme prises en charge. Le prototype ne doit pas être fusionné dans main ni ajouté au menu de production avant les tests fonctionnels et la validation de l'association.
