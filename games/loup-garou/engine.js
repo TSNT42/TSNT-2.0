@@ -40,6 +40,12 @@ export function createGame(names, composition) {
     throw new Error("La composition doit contenir exactement " + cleanNames.length + " cartes pour " + cleanNames.length + " joueurs.");
   }
   if (!cards.some((card) => card.camp === "loups")) throw new Error("La composition doit contenir au moins un Loup-Garou.");
+  const hasThief = cards.some((card) => card.id === "voleur");
+  const reservePool = cards.filter((card) => card.id !== "voleur");
+  const hiddenCards = hasThief ? Array.from({ length: 2 }, () => {
+    const selected = reservePool[Math.floor(Math.random() * reservePool.length)];
+    return { roleId: selected.id, roleName: selected.name, camp: selected.camp };
+  }) : [];
   for (let i = cards.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [cards[i], cards[j]] = [cards[j], cards[i]];
@@ -63,6 +69,7 @@ export function createGame(names, composition) {
   return {
     id: "local-" + Date.now(),
     players,
+    hiddenCards,
     phase: "setup",
     day: 0,
     nightQueue: [],
@@ -160,7 +167,8 @@ export function buildInteractionContext(game, action) {
     alreadyCharmedIds: game.players.filter((player) => player.charmed).map((player) => player.id),
     forbiddenTargetIds: actor?.roleId === "salvateur" && game.lastProtectedId ? [game.lastProtectedId] : [],
     maxTargets: 2,
-    availableRoles: [],
+    availableRoles: (game.hiddenCards || []).map((card, index) => ({ id: card.roleId, name: card.roleName, camp: card.camp, index, summary: role(card.roleId)?.summary || "" })),
+    modelId: actor?.modelId || null,
     isWerewolf: isWolf,
   };
 }
@@ -235,9 +243,19 @@ export function applyRoleAction(source, result, actorId) {
   } else if (result.roleId === "joueur-de-flute" && action === "charm") {
     (result.targetIds || []).forEach((id) => { const target = byId(game, id); if (target?.alive) target.charmed = true; });
   } else if (result.roleId === "voleur" && action === "exchange-role") {
-    const nextRole = role(result.newRoleId);
-    if (!nextRole) throw new Error("Carte de rôle inconnue.");
+    const reserveIndex = Number(result.reserveIndex);
+    const reserveCard = game.hiddenCards?.[reserveIndex];
+    const nextRole = reserveCard && role(reserveCard.roleId);
+    const bothWolves = game.hiddenCards?.length === 2 && game.hiddenCards.every((card) => card.camp === "loups");
+    if (!nextRole || (bothWolves && nextRole.camp !== "loups")) throw new Error("Le Voleur doit choisir une carte disponible ; deux cartes Loups imposent d'en prendre une.");
+    game.hiddenCards[reserveIndex] = { roleId: actor.roleId, roleName: actor.roleName, camp: actor.camp };
     actor.roleId = nextRole.id; actor.roleName = nextRole.name; actor.camp = nextRole.camp;
+    game.history.push({ type: "thief-exchange", day: game.day, text: actor.name + " a échangé sa carte contre une carte du centre." });
+  } else if (result.roleId === "enfant-sauvage" && action === "choose-model") {
+    const target = byId(game, result.targetId);
+    if (!target?.alive || target.id === actor.id) throw new Error("L'Enfant Sauvage doit choisir un autre joueur vivant comme modèle.");
+    actor.modelId = target.id;
+    game.history.push({ type: "wild-child-model", day: game.day, text: "L'Enfant Sauvage a choisi son modèle en secret." });
   }
   game.night.actions.push({ actorId, result: clone(result) });
   return game;
@@ -249,6 +267,13 @@ function eliminate(game, playerId, cause) {
   player.alive = false;
   player.deathCause = cause;
   const deaths = [player];
+  for (const child of game.players.filter((candidate) => candidate.alive && candidate.roleId === "enfant-sauvage" && candidate.modelId === player.id)) {
+    child.roleId = "loup-garou";
+    child.roleName = "Loup-Garou (Enfant Sauvage transformé)";
+    child.camp = "loups";
+    child.modelId = null;
+    game.history.push({ type: "wild-child-transformed", day: game.day, text: child.name + " rejoint les Loups-Garous après la disparition de son modèle." });
+  }
   if (player.roleId === "ange" && cause === "village" && game.day === 1) {
     game.winner = "ange";
     game.phase = "finished";
