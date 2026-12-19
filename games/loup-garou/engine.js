@@ -70,6 +70,7 @@ export function createGame(names, composition) {
     night: { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, saved: false, actions: [] },
     lovers: [],
     pendingReactions: [],
+    villagePowersDisabled: false,
     voteMode: false,
     voteTargetId: null,
     history: [],
@@ -88,7 +89,7 @@ export function startNight(source) {
   game.players.forEach((player) => { player.votes = 0; player.crowVotes = 0; player.protected = false; });
   game.night = { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, saved: false, actions: [] };
 
-  const roleIds = living(game).filter((player) => player.roleId !== "renard" || !player.foxPowerLost).map((player) => player.roleId);
+  const roleIds = living(game).filter((player) => (!game.villagePowersDisabled || player.camp !== "village") && (player.roleId !== "renard" || !player.foxPowerLost)).map((player) => player.roleId);
   const ordered = getNightOrder([...new Set(roleIds)])
     .filter((entry) => !entry.firstNightOnly || game.day === 1)
     .filter((entry) => entry.id !== "montreur-ours");
@@ -227,7 +228,11 @@ function eliminate(game, playerId, cause) {
   player.alive = false;
   player.deathCause = cause;
   const deaths = [player];
-  if (player.roleId === "chasseur" && !player.hunterShot) {
+  if (player.roleId === "ancien" && cause === "village") {
+    game.villagePowersDisabled = true;
+    game.history.push({ type: "ancient-eliminated", day: game.day, text: "L’Ancien a été éliminé par le village : les pouvoirs spéciaux du camp villageois sont désormais perdus." });
+  }
+  if (player.roleId === "chasseur" && !game.villagePowersDisabled && !player.hunterShot) {
     player.hunterShot = true;
     game.pendingReactions = game.pendingReactions || [];
     game.pendingReactions.push({ type: "hunter-shot", playerId: player.id });
