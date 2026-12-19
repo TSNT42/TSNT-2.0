@@ -268,3 +268,38 @@ test("le Bouc Émissaire peut aussi désigner les joueurs privés de vote le len
   result = castVote(result, allowed.id, target.id);
   assert.equal(result.players.find(player => player.id === target.id).votes, 1);
 });
+
+
+test("le Chevalier à l'Épée Rouillée contamine le premier loup à sa gauche, qui meurt la nuit suivante", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 2 },
+    { roleId: "chevalier-epee-rouillee", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ]);
+  const ordered = [...game.players].sort((a, b) => a.seat - b.seat);
+  for (const player of ordered) {
+    player.roleId = "simple-villageois";
+    player.roleName = "Simple Villageois";
+    player.camp = "village";
+  }
+  const knight = ordered[3];
+  const nearestWolfOnLeft = ordered[2];
+  const fartherWolfOnLeft = ordered[0];
+  Object.assign(knight, { roleId: "chevalier-epee-rouillee", roleName: "Chevalier à l’Épée Rouillée", camp: "village" });
+  for (const wolf of [nearestWolfOnLeft, fartherWolfOnLeft]) {
+    Object.assign(wolf, { roleId: "loup-garou", roleName: "Loup-Garou", camp: "loups" });
+  }
+  game.phase = "night";
+  game.night.wolfVictimId = knight.id;
+  game.night.wolfActorIds = [nearestWolfOnLeft.id, fartherWolfOnLeft.id];
+  let result = resolveNight(game);
+  assert.equal(result.players.find(player => player.id === knight.id).alive, false);
+  assert.equal(result.rustedWolfId, nearestWolfOnLeft.id);
+  assert.equal(result.players.find(player => player.id === nearestWolfOnLeft.id).alive, true);
+  result = startNight(result);
+  assert.equal(result.players.find(player => player.id === nearestWolfOnLeft.id).alive, false);
+  assert.equal(result.players.find(player => player.id === fartherWolfOnLeft.id).alive, true);
+  assert.ok(result.pendingNightDeaths.some(player => player.id === nearestWolfOnLeft.id));
+  result = resolveNight(result);
+  assert.ok(result.history.some(entry => entry.type === "night-result" && entry.deaths.includes(nearestWolfOnLeft.id)));
+});
