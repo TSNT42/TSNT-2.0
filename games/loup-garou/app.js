@@ -31,7 +31,7 @@ const narration = () => {
   if (game.phase === "death-reaction") {
     const reaction = currentDeathReaction(game);
     const hunter = game.players.find((p) => p.id === reaction?.playerId);
-    return reaction?.type === "servante-choice" ? "La Servante Dévouée peut prendre secrètement le rôle de la personne éliminée, avant la révélation de sa carte." : reaction?.type === "scapegoat-choice" ? "Le Bouc Émissaire doit choisir qui pourra voter ou non lors de la prochaine journée." : reaction?.type === "captain-succession" ? "Le Capitaine a été éliminé : il doit transmettre son titre." : (hunter?.name || "Le Chasseur") + " vient d’être éliminé et peut encore choisir une cible pour son dernier tir.";
+    return reaction?.type === "colossus-choice" ? "Le Colosse, éliminé par les Loups-Garous, choisit lequel de ses attaquants il entraîne avec lui." : reaction?.type === "servante-choice" ? "La Servante Dévouée peut prendre secrètement le rôle de la personne éliminée, avant la révélation de sa carte." : reaction?.type === "scapegoat-choice" ? "Le Bouc Émissaire doit choisir qui pourra voter ou non lors de la prochaine journée." : reaction?.type === "captain-succession" ? "Le Capitaine a été éliminé : il doit transmettre son titre." : (hunter?.name || "Le Chasseur") + " vient d’être éliminé et peut encore choisir une cible pour son dernier tir.";
   }
   if (game.phase === "night") {
     const action = currentNightAction(game);
@@ -155,7 +155,7 @@ function speakNarration() {
 function seat(player,index) {
   const a = -Math.PI/2 + index * Math.PI*2/game.players.length;
   const x = 50 + Math.cos(a)*43, y = 50 + Math.sin(a)*41;
-  return '<button class="player-seat ' + (!player.alive ? "is-dead" : player.camp === "loups" ? "is-wolf" : "") + '" data-player="' + player.id + '" style="--x:' + x + '%;--y:' + y + '%"><span class="seat-avatar">' + (!player.alive ? "†" : player.camp === "loups" ? "♟" : "♙") + '</span><span class="seat-name">' + esc(player.name) + '</span><span class="seat-role">' + esc(player.roleName) + '</span>' + (player.publiclyKnown ? '<span class="seat-votes">Identité connue</span>' : "") + (player.sectarianGroup ? '<span class="seat-votes">Groupe ' + player.sectarianGroup + '</span>' : "") + (player.votes ? '<span class="seat-votes">' + (player.votes + (player.crowVotes||0)) + ' voix</span>' : "") + '</button>';
+  return '<button class="player-seat ' + (!player.alive ? "is-dead" : player.camp === "loups" ? "is-wolf" : "") + '" data-player="' + player.id + '" style="--x:' + x + '%;--y:' + y + '%"><span class="seat-avatar">' + (!player.alive ? "†" : player.camp === "loups" ? "♟" : "♙") + '</span><span class="seat-name">' + esc(player.name) + '</span><span class="seat-role">' + esc(player.roleName) + '</span>' + (player.publiclyKnown ? '<span class="seat-votes">Identité connue</span>' : "") + (player.sectarianGroup ? '<span class="seat-votes">Groupe ' + player.sectarianGroup + '</span>' : "") + (player.silenced ? '<span class="seat-votes">Silencieux</span>' : "") + (player.votes ? '<span class="seat-votes">' + (player.votes + (player.crowVotes||0)) + ' voix</span>' : "") + '</button>';
 }
 function isAllowedVoter(player) {
   if(player.canVote===false)return false;
@@ -170,7 +170,7 @@ function controls() {
     const action = currentNightAction(game);
     if (!action) return '<div class="action-card"><b>La nuit est terminée</b><p>Toutes les actions prévues ont été traitées.</p><button class="gold-button full-width" id="resolve-night">Réveiller le village →</button></div>';
     const r = role(action.roleId), actors = action.actorIds.map((id) => game.players.find((p)=>p.id===id)?.name).filter(Boolean);
-    const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage","petite-fille-detection","chien-loup","deux-soeurs","trois-freres","juge-begue","comedien"].includes(action.roleId);
+    const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage","petite-fille-detection","chien-loup","deux-soeurs","trois-freres","juge-begue","comedien","singe-savant","puissante-mere-des-loups"].includes(action.roleId);
     return '<div class="action-card"><span class="section-kicker">PROCHAIN RÔLE</span><h2>' + esc(r?.name || action.roleId) + '</h2><p>' + esc(actors.join(", ")) + '</p>' +
       (interactive ? '<button class="gold-button full-width" id="interact">Présenter le téléphone →</button>' : '<p>Pas d’interaction disponible pour ce rôle dans cette version.</p><button class="soft-button full-width" id="skip">Passer ce rôle</button>') + '</div>';
   }
@@ -186,6 +186,11 @@ function controls() {
     const reaction = currentDeathReaction(game);
     const hunter = game.players.find((p) => p.id === reaction?.playerId);
     const targets = living().filter((p) => p.id !== reaction?.playerId);
+    if (reaction?.type === "colossus-choice") {
+      const colossus = game.players.find((p) => p.id === reaction.playerId);
+      const attackers = (reaction.wolfIds || []).map((id) => game.players.find((p) => p.id === id)).filter((p) => p?.alive);
+      return '<div class="action-card hunter-reaction-card"><span class="section-kicker">DERNIÈRE RIPOSTE</span><h2>Le Colosse</h2><p>' + esc(colossus?.name || "Le Colosse") + ' a été éliminé par les Loups-Garous. Il choisit un de ses attaquants à entraîner avec lui.</p>' + attackers.map((p) => '<button class="soft-button full-width" data-colossus-target="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div>';
+    }
     if (reaction?.type === "servante-choice") {
       const victim = game.players.find((p) => p.id === reaction.victimId);
       return '<div class="action-card hunter-reaction-card"><span class="section-kicker">AVANT LA RÉVÉLATION</span><h2>La Servante Dévouée</h2><p>' + esc(victim?.name || "La personne éliminée") + ' vient d’être éliminé(e) par le village. La Servante peut prendre son rôle sans connaître son identité.</p><div class="vote-actions"><button class="soft-button" id="servante-decline">Garder mon rôle</button><button class="gold-button" id="servante-take">Prendre son rôle</button></div></div>';
@@ -200,7 +205,7 @@ function controls() {
     if (game.tiePlayerIds?.length) return '<div class="action-card"><h2>Égalité !</h2><p>Choisis le joueur éliminé après le départage.</p>' + game.tiePlayerIds.map((id)=>'<button class="soft-button full-width" data-tie="' + id + '">' + esc(game.players.find((p)=>p.id===id).name) + '</button>').join("") + '</div>';
     return '<div class="action-card"><h2>La journée est terminée</h2><button class="gold-button full-width" id="begin-night">Commencer la nuit suivante →</button></div>';
   }
-  if (game.phase === "finished") return '<div class="action-card winner-card"><h2>' + (game.winner==="ange"?"Victoire de l’Ange":game.winner==="amoureux"?"Victoire des amoureux":game.winner==="village"?"Victoire du village":game.winner==="joueur-de-flute"?"Victoire du Joueur de Flûte":game.winner==="loup-garou-blanc"?"Victoire du Loup-Garou Blanc":"Victoire des loups") + '</h2><p>La partie est terminée. Touchez les cartes pour revoir les rôles.</p><button class="gold-button full-width" id="new-game">Rejouer →</button></div>';
+  if (game.phase === "finished") return '<div class="action-card winner-card"><h2>' + (game.winner==="ange"?"Victoire de l’Ange":game.winner==="amoureux"?"Victoire des amoureux":game.winner==="abominable-sectaire"?"Victoire de l’Abominable Sectaire":game.winner==="village"?"Victoire du village":game.winner==="joueur-de-flute"?"Victoire du Joueur de Flûte":game.winner==="loup-garou-blanc"?"Victoire du Loup-Garou Blanc":"Victoire des loups") + '</h2><p>La partie est terminée. Touchez les cartes pour revoir les rôles.</p><button class="gold-button full-width" id="new-game">Rejouer →</button></div>';
   return "";
 }
 function bindGame() {
@@ -222,6 +227,7 @@ function bindGame() {
   $("#servante-take")?.addEventListener("click",()=>{game=resolveServanteChoice(game,true);renderGame();});
   $("#servante-decline")?.addEventListener("click",()=>{game=resolveServanteChoice(game,false);renderGame();});
   root.querySelectorAll("[data-captain-successor]").forEach((b)=>b.addEventListener("click",()=>{game=resolveCaptainSuccession(game,b.dataset.captainSuccessor);if(game.phase==="day")startExchangeTimer();renderGame();}));
+  root.querySelectorAll("[data-colossus-target]").forEach((b)=>b.addEventListener("click",()=>{game=resolveDeathReaction(game,b.dataset.colossusTarget);if(game.phase==="day")startExchangeTimer();renderGame();}));
   root.querySelectorAll("[data-hunter-target]").forEach((b)=>b.addEventListener("click",()=>{const wasAfterNight=game.afterDeathPhase==="day";game=resolveDeathReaction(game,b.dataset.hunterTarget);if(wasAfterNight && game.phase==="day")startExchangeTimer();renderGame();}));
   root.querySelectorAll("[data-scapegoat-player]").forEach((b)=>b.addEventListener("click",()=>{const id=b.dataset.scapegoatPlayer;selectedScapegoatIds=selectedScapegoatIds.includes(id)?selectedScapegoatIds.filter(x=>x!==id):[...selectedScapegoatIds,id];renderGame();}));
   $("#scapegoat-allow")?.addEventListener("click",()=>{game=resolveScapegoatChoice(game,"allow",selectedScapegoatIds);selectedScapegoatIds=[];renderGame();});
