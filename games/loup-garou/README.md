@@ -68,7 +68,8 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Branchement initial des interactions privées sur le moteur (Sorcière, Voyante, Cupidon, Renard, Corbeau, Salvateur, Loups-Garous).
 - [x] Premiers pouvoirs avancés branchés : infection du Père des Loups, attaque conditionnelle du Grand Méchant Loup, attaque individuelle du Loup-Garou Blanc, résistance initiale de l’Ancien, perte des pouvoirs villageois (y compris les indices passifs) si l’Ancien est éliminé par le village, révélation de l’Idiot du Village et victoire du Joueur de Flûte.
 - [x] Réaction du Chasseur après élimination, y compris si sa mort est provoquée par le chagrin d’un amoureux ; les tirs peuvent déclencher une nouvelle réaction en chaîne.
-- [ ] Autres réactions à la mort : Colosse, Chevalier à l’Épée Rouillée, Bouc Émissaire et variantes.
+- [x] Bouc Émissaire : remplace les joueurs ex æquo lors d’une égalité et choisit qui pourra voter ou non le lendemain.
+- [ ] Autres réactions à la mort : Colosse, Chevalier à l’Épée Rouillée et variantes.
 - [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
 - [ ] Synchronisation Supabase et règles RLS.
 - [ ] Intégration dans le menu TSNT-2.0 après validation du prototype.
@@ -110,3 +111,10 @@ Lorsqu'un Chasseur est éliminé, le moteur met sa réaction en attente et suspe
 
 
 La dernière évolution du moteur ajoute la résolution interactive du dernier tir du Chasseur et la conséquence de l'élimination de l'Ancien par le village. Le workflow vérifie les tests du moteur et la syntaxe des principaux fichiers JavaScript.
+
+
+## Bouc Émissaire
+
+En cas d'égalité au vote du village, si le Bouc Émissaire est vivant, il est éliminé à la place des joueurs ex æquo. Sa dernière prérogative est ensuite présentée sur le téléphone : il sélectionne les joueurs qui seront les seuls autorisés à voter le lendemain, ou ceux qui en seront privés. La restriction ne s'applique qu'à la prochaine journée puis est automatiquement levée. Sans Bouc Émissaire vivant, le départage manuel existant reste disponible.
+
+Cette mécanique suit la règle de l'extension Nouvelle Lune. La composition et les variantes retenues restent configurables par le maître du jeu.
