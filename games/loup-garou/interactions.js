@@ -156,6 +156,45 @@ export const ROLE_INTERACTIONS = Object.freeze({
     complete: (answers) => answers.role !== undefined,
     result: (answers) => ({ roleId: "voleur", action: "exchange-role", reserveIndex: answers.role === "keep" ? null : Number(answers.role), keep: answers.role === "keep" }),
   },
+  "chien-loup": {
+    title: "Le Chien-Loup",
+    intro: "Votre premier choix détermine définitivement votre camp pour toute la partie.",
+    steps: [{
+      id: "camp",
+      title: "Quel chemin choisissez-vous ?",
+      description: "Ce choix est secret et ne pourra plus être modifié.",
+      options: () => [
+        choice("village", "RESTER VILLAGEOIS", "Aider le village à démasquer les loups."),
+        choice("loups", "REJOINDRE LES LOUPS", "Participer aux attaques nocturnes du groupe.", { tone: "danger" }),
+      ],
+    }],
+    complete: (answers) => Boolean(answers.camp),
+    result: (answers) => ({ roleId: "chien-loup", action: "choose-camp", camp: answers.camp }),
+  },
+  "deux-soeurs": {
+    title: "Les Deux Sœurs",
+    intro: "Les deux joueuses se reconnaissent au début de la partie.",
+    steps: [{
+      id: "confirm",
+      title: "Voici les personnes de votre groupe",
+      description: (context) => (context.relatedPlayers || []).map(player => player.name).join(" · "),
+      options: () => [choice("seen", "NOUS NOUS RECONNAISSONS", "Confirmer que le groupe a pris connaissance des identités.")],
+    }],
+    complete: (answers) => Boolean(answers.confirm),
+    result: () => ({ roleId: "deux-soeurs", action: "recognize-siblings" }),
+  },
+  "trois-freres": {
+    title: "Les Trois Frères",
+    intro: "Les trois joueurs se reconnaissent au début de la partie.",
+    steps: [{
+      id: "confirm",
+      title: "Voici les personnes de votre groupe",
+      description: (context) => (context.relatedPlayers || []).map(player => player.name).join(" · "),
+      options: () => [choice("seen", "NOUS NOUS RECONNAISSONS", "Confirmer que le groupe a pris connaissance des identités.")],
+    }],
+    complete: (answers) => Boolean(answers.confirm),
+    result: () => ({ roleId: "trois-freres", action: "recognize-siblings" }),
+  },
   "petite-fille-detection": {
     title: "La Petite Fille",
     intro: "Les Loups-Garous viennent de se concerter. Le maître du jeu indique si la Petite Fille a été repérée.",
