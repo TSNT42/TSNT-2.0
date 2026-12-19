@@ -128,10 +128,10 @@
   position: absolute; right: 17px; top: 50%; transform: translateY(-50%);
   color: #d8b77c; font-size: 21px;
 }
-.lg-choice-good { border-color: rgba(89, 175, 125, .42); }
-.lg-choice-good.is-selected { border-color: #79d39c; background: linear-gradient(145deg, #244b39, #1d352b); }
-.lg-choice-danger { border-color: rgba(202, 91, 91, .42); }
-.lg-choice-danger.is-selected { border-color: #e17b7b; background: linear-gradient(145deg, #5b292e, #351e24); }
+.lg-choice.choice-good { border-color: rgba(89, 175, 125, .42); }
+.lg-choice.choice-good.is-selected { border-color: #79d39c; background: linear-gradient(145deg, #244b39, #1d352b); }
+.lg-choice.choice-danger { border-color: rgba(202, 91, 91, .42); }
+.lg-choice.choice-danger.is-selected { border-color: #e17b7b; background: linear-gradient(145deg, #5b292e, #351e24); }
 .lg-private-hint { margin: 13px 0 0; color: #85877c; font-size: 11px; }
 .lg-private-footer { padding-top: 15px; border-top: 1px solid rgba(218, 183, 119, .14); }
 .lg-primary-button, .lg-secondary-button {
