@@ -13,20 +13,17 @@
  * @property {boolean} [alive=true]
  */
 
-/** Retourne les joueurs encore en jeu, dans l'ordre autour de la table. */
 export function getLivingPlayers(players = []) {
   return players.filter((player) => player && player.alive !== false);
 }
 
 /**
- * Renvoie les deux voisins encore en jeu d'un joueur, en tenant compte
- * du caractère circulaire de la table et en sautant les joueurs éliminés.
- * Renvoie null si le joueur n'est pas en jeu ou s'il reste moins de 3 joueurs.
+ * Renvoie les deux voisins encore en jeu d'un joueur.
+ * La table est circulaire et les joueurs éliminés sont ignorés.
  */
 export function getLivingNeighbors(players = [], playerId) {
   const living = getLivingPlayers(players);
   const index = living.findIndex((player) => player.id === playerId);
-
   if (index < 0 || living.length < 3) return null;
 
   return {
@@ -36,33 +33,37 @@ export function getLivingNeighbors(players = [], playerId) {
 }
 
 /**
- * Montreur d'Ours : vérifie si au moins un voisin vivant est un Loup-Garou.
- * isWerewolf est fourni par le moteur de partie afin que ce module reste
- * indépendant du format des cartes et des rôles.
+ * Montreur d'Ours : vérifie les deux voisins vivants.
+ * isWerewolf et isInfected sont fournis par le moteur de partie.
+ * Un Montreur d'Ours infecté fait grogner l'ours tant qu'il est en jeu.
  */
-export function checkBearGrowl(players = [], bearId, isWerewolf = () => false) {
+export function checkBearGrowl(
+  players = [],
+  bearId,
+  isWerewolf = () => false,
+  isInfected = () => false
+) {
+  const bear = getLivingPlayers(players).find((player) => player.id === bearId);
   const neighbors = getLivingNeighbors(players, bearId);
-  if (!neighbors) {
+  if (!bear || !neighbors) {
     return { canCheck: false, growl: false, neighbors: [] };
   }
 
   const adjacent = [neighbors.left, neighbors.right];
   return {
     canCheck: true,
-    growl: adjacent.some((player) => isWerewolf(player)),
+    growl: isInfected(bear) || adjacent.some((player) => isWerewolf(player)),
     neighbors: adjacent,
   };
 }
 
 /**
- * Renard : renvoie le groupe de trois joueurs vivants consécutifs dont
- * le joueur choisi est au centre. Les éliminés ne comptent pas.
- * La liste est circulaire : le dernier et le premier sont voisins.
+ * Renard : groupe de trois joueurs vivants consécutifs, le joueur choisi
+ * étant au centre. Les joueurs éliminés ne comptent pas.
  */
 export function getFoxGroup(players = [], centerPlayerId) {
   const living = getLivingPlayers(players);
   const index = living.findIndex((player) => player.id === centerPlayerId);
-
   if (index < 0 || living.length < 3) return null;
 
   return [
@@ -72,7 +73,6 @@ export function getFoxGroup(players = [], centerPlayerId) {
   ];
 }
 
-/** Indique si le groupe sélectionné par le Renard contient un Loup-Garou. */
 export function checkFoxGroup(group = [], isWerewolf = () => false) {
   if (!Array.isArray(group) || group.length !== 3) {
     return { canCheck: false, containsWerewolf: false };
@@ -84,18 +84,13 @@ export function checkFoxGroup(group = [], isWerewolf = () => false) {
   };
 }
 
-/**
- * Déplace un joueur à une nouvelle position dans l'ordre circulaire.
- * Les identifiants doivent être uniques. Les joueurs éliminés gardent
- * également leur place relative dans la disposition.
- */
+/** Déplace un joueur dans l'ordre autour de la table sans muter la liste. */
 export function movePlayer(players = [], playerId, targetIndex) {
   const currentIndex = players.findIndex((player) => player.id === playerId);
   if (currentIndex < 0 || !Number.isInteger(targetIndex)) return [...players];
 
   const next = [...players];
   const [player] = next.splice(currentIndex, 1);
-  const safeIndex = Math.max(0, Math.min(targetIndex, next.length));
-  next.splice(safeIndex, 0, player);
+  next.splice(Math.max(0, Math.min(targetIndex, next.length)), 0, player);
   return next;
 }
