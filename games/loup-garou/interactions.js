@@ -219,6 +219,53 @@ export const ROLE_INTERACTIONS = Object.freeze({
     result: (answers) => ({ roleId: "loup-garou", action: "wolf-attack", targetId: answers.victim }),
   },
 
+
+  "infect-pere-des-loups": {
+    title: "L'Infect Père des Loups",
+    intro: "La victime de l'attaque peut être transformée en alliée.",
+    steps: [{
+      id: "infect",
+      title: "Utiliser l'infection ?",
+      description: context => context.victimName ? "La victime est " + context.victimName + "." : "Aucune victime à infecter.",
+      options: context => [
+        choice("infect", "INFECTER", "La victime rejoint le camp des loups.", { tone: "danger", disabled: !context.canInfect }),
+        choice("pass", "NE PAS INFECTER", "Laisser l'attaque suivre son cours."),
+      ],
+    }],
+    complete: answers => Boolean(answers.infect),
+    result: answers => ({ roleId: "infect-pere-des-loups", action: answers.infect === "infect" ? "infect" : "pass" }),
+  },
+
+  "grand-mechant-loup": {
+    title: "Le Grand Méchant Loup",
+    intro: "Vous pouvez effectuer une attaque supplémentaire si votre pouvoir est encore disponible.",
+    steps: [{
+      id: "target",
+      title: "Choisir une seconde victime",
+      description: "Cette attaque est indépendante de celle du groupe.",
+      options: context => playerChoices(context.players, { excludeIds: context.wolfPlayerIds ?? [] }).map(player =>
+        choice(player.id, player.name, "Cible de l'attaque supplémentaire.")
+      ),
+    }],
+    complete: answers => Boolean(answers.target),
+    result: answers => ({ roleId: "grand-mechant-loup", action: "extra-attack", targetId: answers.target }),
+  },
+
+  "loup-garou-blanc": {
+    title: "Le Loup-Garou Blanc",
+    intro: "Vous poursuivez votre objectif individuel.",
+    steps: [{
+      id: "target",
+      title: "Choisir une cible",
+      description: "Choisissez une personne encore en vie qui n'appartient pas au camp des loups.",
+      options: context => playerChoices(context.players, { excludeIds: context.wolfPlayerIds ?? [] }).map(player =>
+        choice(player.id, player.name, "Cible de votre action individuelle.")
+      ),
+    }],
+    complete: answers => Boolean(answers.target),
+    result: answers => ({ roleId: "loup-garou-blanc", action: "white-wolf-attack", targetId: answers.target }),
+  },
+
   salvateur: {
     title: "Le Salvateur",
     intro: "Choisissez la personne que vous souhaitez protéger cette nuit.",
