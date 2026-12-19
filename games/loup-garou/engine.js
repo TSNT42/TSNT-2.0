@@ -8,7 +8,7 @@ import { getFoxGroup, checkFoxGroup, checkBearGrowl } from "./seating.js";
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const byId = (game, id) => game.players.find((player) => player.id === id);
 const living = (game) => game.players.filter((player) => player.alive);
-const isWolf = (player) => player && (player.camp === "loups" || player.roleId === "loup-garou");
+const isWolf = (player) => player && (player.camp === "loups" || player.roleId === "loup-garou" || player.roleId === "loup-garou-blanc");
 const role = (id) => ROLE_CATALOG.find((item) => item.id === id);
 
 export function suggestComposition(playerCount) {
