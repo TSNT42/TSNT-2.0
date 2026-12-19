@@ -249,6 +249,10 @@ function eliminate(game, playerId, cause) {
   player.alive = false;
   player.deathCause = cause;
   const deaths = [player];
+  if (player.roleId === "ange" && cause === "village" && game.day === 1) {
+    game.winner = "ange";
+    game.phase = "finished";
+  }
   if (player.roleId === "ancien" && cause === "village") {
     game.villagePowersDisabled = true;
     game.history.push({ type: "ancient-eliminated", day: game.day, text: "L’Ancien a été éliminé par le village : les pouvoirs spéciaux du camp villageois sont désormais perdus." });
@@ -329,6 +333,7 @@ export function resolveDeathReaction(source, targetId) {
 }
 
 function continueAfterElimination(game, nextPhase) {
+  if (game.winner) return checkVictory(game);
   if (game.pendingReactions?.length) {
     game.afterDeathPhase = nextPhase;
     game.phase = "death-reaction";
@@ -502,6 +507,13 @@ export function resolveTie(source, chosenId) {
 
 export function checkVictory(source) {
   const game = clone(source);
+  if (game.winner) {
+    game.phase = "finished";
+    if (!game.history.some(entry => entry.type === "game-over")) {
+      game.history.push({ type: "game-over", winner: game.winner, text: game.winner === "ange" ? "L’Ange remporte la partie : le village l’a éliminé dès le premier jour !" : "La partie est terminée." });
+    }
+    return game;
+  }
   const alive = living(game);
   const wolves = alive.filter(isWolf).length;
   const village = alive.filter((player) => player.camp === "village").length;
@@ -514,7 +526,7 @@ export function checkVictory(source) {
   else if (wolves >= village + solo.length) game.winner = "loups";
   if (game.winner) {
     game.phase = "finished";
-    game.history.push({ type: "game-over", winner: game.winner, text: game.winner === "village" ? "Le village a remporté la partie !" : game.winner === "joueur-de-flute" ? "Le Joueur de Flûte a charmé tout le village !" : game.winner === "loup-garou-blanc" ? "Le Loup-Garou Blanc remporte la partie !" : "Les Loups-Garous ont pris le contrôle du village !" });
+    game.history.push({ type: "game-over", winner: game.winner, text: game.winner === "ange" ? "L’Ange a obtenu son élimination au premier jour !" : game.winner === "village" ? "Le village a remporté la partie !" : game.winner === "joueur-de-flute" ? "Le Joueur de Flûte a charmé tout le village !" : game.winner === "loup-garou-blanc" ? "Le Loup-Garou Blanc remporte la partie !" : "Les Loups-Garous ont pris le contrôle du village !" });
   }
   return game;
 }
