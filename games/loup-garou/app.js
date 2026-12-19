@@ -1,5 +1,5 @@
 import { ROLE_CATALOG } from "./roles.js";
-import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice } from "./engine.js";
+import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice, castVote } from "./engine.js";
 import { mountRoleInteraction } from "./interaction-ui.js";
 
 const root = document.querySelector("#werewolf-app");
@@ -15,6 +15,7 @@ let exchangeTimerInterval = null;
 let exchangeEndsAt = null;
 let exchangeUnlocked = true;
 let selectedScapegoatIds = [];
+let selectedVoterId = null;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const role = (id) => ROLE_CATALOG.find((r) => r.id === id);
@@ -130,6 +131,13 @@ function seat(player,index) {
   const x = 50 + Math.cos(a)*43, y = 50 + Math.sin(a)*41;
   return '<button class="player-seat ' + (!player.alive ? "is-dead" : player.camp === "loups" ? "is-wolf" : "") + '" data-player="' + player.id + '" style="--x:' + x + '%;--y:' + y + '%"><span class="seat-avatar">' + (!player.alive ? "†" : player.camp === "loups" ? "♟" : "♙") + '</span><span class="seat-name">' + esc(player.name) + '</span><span class="seat-role">' + esc(player.roleName) + '</span>' + (player.votes ? '<span class="seat-votes">' + (player.votes + (player.crowVotes||0)) + ' voix</span>' : "") + '</button>';
 }
+function isAllowedVoter(player) {
+  if(player.canVote===false)return false;
+  const restriction=game.scapegoatRestriction;
+  if(!restriction||restriction.day!==game.day)return true;
+  const selected=restriction.playerIds.includes(player.id);
+  return restriction.mode==="allow"?selected:!selected;
+}
 function controls() {
   if (game.phase === "setup") return '<button class="gold-button full-width" id="begin-night">Commencer la première nuit →</button>';
   if (game.phase === "night") {
@@ -142,7 +150,9 @@ function controls() {
   }
   if (game.phase === "day") {
     const total = game.players.reduce((n,p)=>n+(p.votes||0),0);
-    return '<div class="action-card"><div class="exchange-clock-card"><span>TEMPS D’ÉCHANGE</span><strong id="exchange-clock">' + formatExchangeTime(exchangeRemaining()) + '</strong><small id="exchange-status">' + (exchangeUnlocked ? "Le village peut voter" : "Le village discute…") + '</small></div><div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>Le village discute avant de passer au vote. Tu peux écourter le temps si tout le monde est prêt.</p><button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote" ' + (voteMode ? '' : 'disabled') + '>Terminer le vote →</button></div>';
+    const restricted = game.scapegoatRestriction?.day === game.day;
+    const voterHint = restricted ? (selectedVoterId ? "Votant sélectionné : " + (game.players.find(p=>p.id===selectedVoterId)?.name || "") + ". Touche maintenant la personne visée." : "Touche d’abord un joueur autorisé à voter, puis la personne qu’il désigne.") : "Le village discute avant de passer au vote. Tu peux écourter le temps si tout le monde est prêt.";
+    return '<div class="action-card"><div class="exchange-clock-card"><span>TEMPS D’ÉCHANGE</span><strong id="exchange-clock">' + formatExchangeTime(exchangeRemaining()) + '</strong><small id="exchange-status">' + (exchangeUnlocked ? "Le village peut voter" : "Le village discute…") + '</small></div><div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>' + voterHint + '</p>' + (restricted ? '<p class="selection-count">Restriction du Bouc Émissaire active : ' + (game.scapegoatRestriction.mode === "allow" ? "seuls les joueurs désignés peuvent voter." : "les joueurs désignés ne peuvent pas voter.") + '</p>' : '') + '<button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote" ' + (voteMode ? '' : 'disabled') + '>Terminer le vote →</button></div>';
   }
   if (game.phase === "death-reaction") {
     const reaction = currentDeathReaction(game);
@@ -165,7 +175,7 @@ function bindGame() {
   $("#skip")?.addEventListener("click",()=>{game=advanceNight(game);renderGame();});
   $("#resolve-night")?.addEventListener("click",()=>{game=resolveNight(game);voteMode=false;if(game.phase==="day")startExchangeTimer();renderGame();});
   $("#interact")?.addEventListener("click",openInteraction);
-  $("#vote-mode")?.addEventListener("click",()=>{if(!exchangeUnlocked){exchangeUnlocked=true;stopExchangeTimer();}voteMode=!voteMode;renderGame();});
+  $("#vote-mode")?.addEventListener("click",()=>{if(!exchangeUnlocked){exchangeUnlocked=true;stopExchangeTimer();}voteMode=!voteMode;selectedVoterId=null;renderGame();});
   $("#undo")?.addEventListener("click",()=>{const p=game.players.filter(x=>x.votes>0).sort((a,b)=>b.votes-a.votes)[0];if(p)game=undoVote(game,p.id);renderGame();});
   $("#clear")?.addEventListener("click",()=>{game=clearVotes(game);renderGame();});
   $("#resolve-vote")?.addEventListener("click",()=>{stopExchangeTimer();game=resolveVote(game);voteMode=false;renderGame();});
@@ -180,7 +190,17 @@ function bindGame() {
   $("#scapegoat-forbid")?.addEventListener("click",()=>{game=resolveScapegoatChoice(game,"forbid",selectedScapegoatIds);selectedScapegoatIds=[];renderGame();});
   root.querySelectorAll("[data-player]").forEach((b)=>b.addEventListener("click",()=>{
     const p=game.players.find(x=>x.id===b.dataset.player);
-    if(voteMode && game.phase==="day" && p.alive){game=addVote(game,p.id);renderGame();}else showPlayer(p);
+    if(voteMode && game.phase==="day" && p.alive){
+      if(game.scapegoatRestriction?.day===game.day){
+        if(!selectedVoterId){
+          if(!isAllowedVoter(p)){alert("Ce joueur n’est pas autorisé à voter aujourd’hui.");return;}
+          if((game.voteRecords||[]).some(record=>record.voterId===p.id)){alert("Ce joueur a déjà voté aujourd’hui.");return;}
+          selectedVoterId=p.id;renderGame();
+        }else{
+          try{game=castVote(game,selectedVoterId,p.id);selectedVoterId=null;renderGame();}catch(e){alert(e.message);}
+        }
+      }else{game=addVote(game,p.id);renderGame();}
+    }else showPlayer(p);
   }));
 }
 function openInteraction() {
