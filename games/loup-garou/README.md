@@ -62,6 +62,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [ ] Catalogue des rôles vérifié et structuré.
 - [x] Moteur local étendu ; 11 tests automatisés réussis sur GitHub Actions (0 échec).
 - [x] Interface de préparation et table circulaire du maître du jeu.
+- [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
 - [x] Table circulaire, cartes joueurs, consultation du rôle et narration contextuelle.
 - [x] Branchement initial des interactions privées sur le moteur (Sorcière, Voyante, Cupidon, Renard, Corbeau, Salvateur, Loups-Garous).
@@ -92,3 +93,8 @@ Le moteur gère maintenant, en plus des pouvoirs précédents :
 - Le Joueur de Flûte remporte la partie lorsque tous les autres joueurs encore vivants sont charmés.
 
 Ces règles constituent une implémentation de travail. Les rôles à variantes, les réactions en chaîne et les conditions de victoire de tous les solitaires ne sont pas encore considérés comme finalisés. Une validation avec les règles exactes retenues par TSNT reste nécessaire.
+
+
+## Temps d'échange avant le vote
+
+Le maître du jeu choisit la durée pendant la préparation de la partie. La valeur initiale est d'une minute. Les choix proposés vont de 30 secondes à 10 minutes, avec une option sans minuterie. Le compte à rebours démarre à chaque réveil du village après la résolution de la nuit. À la fin du temps, le maître du jeu peut activer le mode vote ; il peut également écourter la discussion si le village est prêt. Le vote ne peut être clôturé qu'après activation du mode vote.
