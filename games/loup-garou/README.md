@@ -97,4 +97,4 @@ Ces règles constituent une implémentation de travail. Les rôles à variantes,
 
 ## Temps d'échange avant le vote
 
-Le maître du jeu choisit la durée pendant la préparation de la partie. La valeur initiale est d'une minute. Les choix proposés vont de 30 secondes à 10 minutes, avec une option sans minuterie. Le compte à rebours démarre à chaque réveil du village après la résolution de la nuit. À la fin du temps, le maître du jeu peut activer le mode vote ; il peut également écourter la discussion si le village est prêt. Le vote ne peut être clôturé qu'après activation du mode vote.
+Le maître du jeu choisit la durée pendant la préparation de la partie. La valeur initiale est d'une minute. Les choix proposés vont de 30 secondes à 10 minutes, avec une option sans minuterie. Le compte à rebours démarre à chaque réveil du village après la résolution de la nuit. À la fin du temps, le maître du jeu peut activer le mode vote ; il peut également écourter la discussion si le village est prêt. Le vote ne peut être clôturé qu'après activation du mode vote. Le workflow vérifie également la syntaxe des principaux fichiers JavaScript avec `node --check`.
