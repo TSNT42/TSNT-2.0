@@ -1,0 +1,188 @@
+/* Styles isolés du module Loup-Garou. */
+.lg-interaction-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: auto;
+  color: #f7f2e8;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(116, 77, 42, .24), transparent 48%),
+    radial-gradient(ellipse at 50% 100%, rgba(43, 76, 64, .22), transparent 45%),
+    #111713;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.lg-private-screen {
+  box-sizing: border-box;
+  min-height: 100%;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: clamp(16px, 3vw, 34px) clamp(18px, 5vw, 64px);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+}
+.lg-private-screen::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 1px solid rgba(218, 183, 119, .18);
+  border-radius: 22px;
+  pointer-events: none;
+  z-index: -1;
+}
+.lg-private-top, .lg-private-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.lg-night-indicator, .lg-step-count {
+  color: #c8b994;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+.lg-night-indicator { display: inline-flex; align-items: center; gap: 9px; }
+.lg-night-indicator i {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #d7ad68; box-shadow: 0 0 12px #d7ad68;
+}
+.lg-private-content {
+  width: 100%;
+  max-width: 820px;
+  margin: auto;
+  padding: 18px 0 26px;
+  text-align: center;
+  animation: lg-appear .35s ease both;
+}
+.lg-role-emblem {
+  width: 64px; height: 64px;
+  margin: 0 auto 13px;
+  display: grid; place-items: center;
+  border: 1px solid rgba(218, 183, 119, .48);
+  border-radius: 50%;
+  color: #e7c68e;
+  background: rgba(218, 183, 119, .08);
+  font-family: Georgia, serif;
+  font-size: 34px;
+  box-shadow: 0 0 34px rgba(218, 183, 119, .1), inset 0 0 22px rgba(218, 183, 119, .06);
+}
+.lg-private-eyebrow {
+  margin: 0 0 9px;
+  color: #d8b77c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+.lg-private-content h1, .lg-private-finished h1 {
+  margin: 0;
+  color: #fff8e9;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(27px, 4vw, 43px);
+  font-weight: 500;
+  line-height: 1.08;
+}
+.lg-private-description {
+  max-width: 580px;
+  margin: 10px auto 22px;
+  color: #bcb9ad;
+  font-size: clamp(13px, 1.5vw, 16px);
+  line-height: 1.5;
+}
+.lg-choice-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+.lg-choice {
+  position: relative;
+  min-height: 76px;
+  padding: 15px 48px 15px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid rgba(210, 194, 160, .2);
+  border-radius: 14px;
+  color: #f7f2e8;
+  background: linear-gradient(145deg, rgba(53, 59, 49, .96), rgba(32, 38, 32, .96));
+  text-align: left;
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
+}
+.lg-choice:active { transform: scale(.985); }
+.lg-choice:hover { border-color: rgba(218, 183, 119, .62); }
+.lg-choice.is-selected {
+  border-color: #d8b77c;
+  background: linear-gradient(145deg, rgba(90, 75, 48, .9), rgba(48, 47, 34, .98));
+  box-shadow: 0 0 0 2px rgba(216, 183, 124, .12), 0 8px 26px rgba(0,0,0,.18);
+}
+.lg-choice:disabled { opacity: .35; cursor: not-allowed; }
+.lg-choice-label { font-family: Georgia, serif; font-size: 18px; font-weight: 700; }
+.lg-choice-description { color: #bcb9ad; font-size: 12px; line-height: 1.35; }
+.lg-choice-check {
+  position: absolute; right: 17px; top: 50%; transform: translateY(-50%);
+  color: #d8b77c; font-size: 21px;
+}
+.lg-choice-good { border-color: rgba(89, 175, 125, .42); }
+.lg-choice-good.is-selected { border-color: #79d39c; background: linear-gradient(145deg, #244b39, #1d352b); }
+.lg-choice-danger { border-color: rgba(202, 91, 91, .42); }
+.lg-choice-danger.is-selected { border-color: #e17b7b; background: linear-gradient(145deg, #5b292e, #351e24); }
+.lg-private-hint { margin: 13px 0 0; color: #85877c; font-size: 11px; }
+.lg-private-footer { padding-top: 15px; border-top: 1px solid rgba(218, 183, 119, .14); }
+.lg-primary-button, .lg-secondary-button {
+  min-height: 48px; padding: 0 22px; border-radius: 12px;
+  font-size: 13px; font-weight: 800; cursor: pointer;
+  transition: transform .16s ease, filter .16s ease;
+}
+.lg-primary-button {
+  border: 1px solid #d5b477; color: #201b12;
+  background: linear-gradient(135deg, #e5c991, #bd9658);
+  box-shadow: 0 7px 22px rgba(189, 150, 88, .18);
+}
+.lg-secondary-button {
+  border: 1px solid rgba(218, 183, 119, .25);
+  color: #c9c4b8; background: rgba(255,255,255,.035);
+}
+.lg-primary-button:hover, .lg-secondary-button:hover { filter: brightness(1.08); }
+.lg-primary-button:active, .lg-secondary-button:active { transform: scale(.98); }
+.lg-inline-error { margin: 12px 0 0; color: #ffaaa5; font-size: 13px; }
+.lg-private-finished { align-items: center; justify-content: center; text-align: center; gap: 12px; }
+.lg-finished-seal {
+  width: 76px; height: 76px; margin-bottom: 8px;
+  display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid rgba(125, 202, 150, .55);
+  color: #9cdeb0; background: rgba(71, 133, 91, .14);
+  font-size: 35px; animation: lg-seal-in .45s cubic-bezier(.2,.8,.2,1) both;
+}
+.lg-finished-seal.is-muted { color: #d8b77c; border-color: rgba(218,183,119,.4); background: rgba(218,183,119,.08); }
+.lg-private-finished .lg-primary-button { margin-top: 10px; }
+@keyframes lg-appear { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes lg-seal-in { from { opacity: 0; transform: scale(.7) rotate(-12deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+
+@media (orientation: portrait) {
+  .lg-private-screen { min-height: 100svh; }
+  .lg-private-screen::after {
+    content: "Pour une meilleure expérience, tournez le téléphone à l’horizontale.";
+    position: fixed; right: 12px; bottom: 12px; left: 12px;
+    padding: 9px 12px; border: 1px solid rgba(218,183,119,.2);
+    border-radius: 10px; color: #bcb9ad; background: rgba(17,23,19,.94);
+    text-align: center; font-size: 11px; pointer-events: none;
+  }
+}
+@media (max-width: 620px) {
+  .lg-choice-list { grid-template-columns: 1fr; gap: 8px; }
+  .lg-choice { min-height: 62px; padding-top: 10px; padding-bottom: 10px; }
+  .lg-private-screen { padding: 18px 20px; }
+  .lg-private-screen::before { inset: 7px; border-radius: 16px; }
+  .lg-primary-button, .lg-secondary-button { min-height: 44px; padding: 0 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-interaction-root *, .lg-interaction-root *::before, .lg-interaction-root *::after {
+    animation-duration: .01ms !important; transition-duration: .01ms !important;
+  }
+}
