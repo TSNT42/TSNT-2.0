@@ -1,5 +1,5 @@
 import { ROLE_CATALOG } from "./roles.js";
-import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice, castVote, electCaptain, resolveCaptainSuccession } from "./engine.js";
+import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice, castVote, electCaptain, resolveCaptainSuccession, requestJudgeSecondVote } from "./engine.js";
 import { mountRoleInteraction } from "./interaction-ui.js";
 
 const root = document.querySelector("#werewolf-app");
@@ -37,9 +37,10 @@ const narration = () => {
       (actorNames.length ? " : " + actorNames.join(", ") + ", à vous de jouer." : ".") +
       " Présente le téléphone au joueur concerné.";
   }
+  if (game.phase === "second-vote") return "Le Juge Bègue a demandé un second vote. Aucun débat supplémentaire : le village vote immédiatement.";
   return game.history.length ? game.history[game.history.length - 1].text : "Le village attend les instructions du maître du jeu.";
 };
-const phaseName = () => game.phase === "setup" ? "PRÉPARATION" : game.phase === "night" ? "LA NUIT" : game.phase === "death-reaction" ? "DERNIÈRE ACTION" : game.phase === "captain-election" ? "ÉLECTION DU CAPITAINE" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : "LE JOUR";
+const phaseName = () => game.phase === "setup" ? "PRÉPARATION" : game.phase === "night" ? "LA NUIT" : game.phase === "death-reaction" ? "DERNIÈRE ACTION" : game.phase === "captain-election" ? "ÉLECTION DU CAPITAINE" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : game.phase === "second-vote" ? "SECOND VOTE" : "LE JOUR";
 
 function setup() {
   root.innerHTML = [
@@ -148,16 +149,18 @@ function controls() {
     const action = currentNightAction(game);
     if (!action) return '<div class="action-card"><b>La nuit est terminée</b><p>Toutes les actions prévues ont été traitées.</p><button class="gold-button full-width" id="resolve-night">Réveiller le village →</button></div>';
     const r = role(action.roleId), actors = action.actorIds.map((id) => game.players.find((p)=>p.id===id)?.name).filter(Boolean);
-    const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage","petite-fille-detection","chien-loup","deux-soeurs","trois-freres"].includes(action.roleId);
+    const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage","petite-fille-detection","chien-loup","deux-soeurs","trois-freres","juge-begue"].includes(action.roleId);
     return '<div class="action-card"><span class="section-kicker">PROCHAIN RÔLE</span><h2>' + esc(r?.name || action.roleId) + '</h2><p>' + esc(actors.join(", ")) + '</p>' +
       (interactive ? '<button class="gold-button full-width" id="interact">Présenter le téléphone →</button>' : '<p>Pas d’interaction disponible pour ce rôle dans cette version.</p><button class="soft-button full-width" id="skip">Passer ce rôle</button>') + '</div>';
   }
   if (game.phase === "captain-election") return '<div class="action-card"><span class="section-kicker">PREMIER JOUR</span><h2>Élection du Capitaine</h2><p>Après le vote public du village, désigne ici la personne élue. Sa voix comptera double et elle départagera les égalités.</p>' + living().map(p => '<button class="soft-button full-width" data-elect-captain="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div>';
-  if (game.phase === "day") {
+  if (game.phase === "day" || game.phase === "second-vote") {
+    const secondRound = game.phase === "second-vote";
     const total = game.players.reduce((n,p)=>n+(p.votes||0),0);
     const restricted = game.scapegoatRestriction?.day === game.day || Boolean(game.captainId && game.players.find(p=>p.id===game.captainId)?.alive);
-    const voterHint = restricted ? (selectedVoterId ? "Votant sélectionné : " + (game.players.find(p=>p.id===selectedVoterId)?.name || "") + ". Touche maintenant la personne visée." : "Touche d’abord le votant, puis la personne qu’il désigne. Le vote du Capitaine compte double.") : "Le village discute avant de passer au vote. Tu peux écourter le temps si tout le monde est prêt.";
-    return '<div class="action-card"><div class="exchange-clock-card"><span>TEMPS D’ÉCHANGE</span><strong id="exchange-clock">' + formatExchangeTime(exchangeRemaining()) + '</strong><small id="exchange-status">' + (exchangeUnlocked ? "Le village peut voter" : "Le village discute…") + '</small></div><div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>' + voterHint + '</p>' + (game.scapegoatRestriction?.day === game.day ? '<p class="selection-count">Restriction du Bouc Émissaire active : ' + (game.scapegoatRestriction.mode === "allow" ? "seuls les joueurs désignés peuvent voter." : "les joueurs désignés ne peuvent pas voter.") + '</p>' : game.captainId ? '<p class="selection-count">Le Capitaine dispose d’une voix double.</p>' : '') + '<button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote" ' + (voteMode ? '' : 'disabled') + '>Terminer le vote →</button></div>';
+    const voterHint = secondRound ? "Second vote immédiat : aucun débat supplémentaire. Votez parmi les joueurs encore en vie." : restricted ? (selectedVoterId ? "Votant sélectionné : " + (game.players.find(p=>p.id===selectedVoterId)?.name || "") + ". Touche maintenant la personne visée." : "Touche d’abord le votant, puis la personne qu’il désigne. Le vote du Capitaine compte double.") : "Le village discute avant de passer au vote. Tu peux écourter le temps si tout le monde est prêt.";
+    const judgeAvailable = !secondRound && living().some(p => p.roleId === "juge-begue" && p.judgeSignalReady && !p.judgePowerUsed);
+    return '<div class="action-card">' + (secondRound ? '<div class="selection-count">Le Juge Bègue a demandé un second vote. Pas de nouveau débat.</div>' : '<div class="exchange-clock-card"><span>TEMPS D’ÉCHANGE</span><strong id="exchange-clock">' + formatExchangeTime(exchangeRemaining()) + '</strong><small id="exchange-status">' + (exchangeUnlocked ? "Le village peut voter" : "Le village discute…") + '</small></div>') + '<div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>' + voterHint + '</p>' + (game.scapegoatRestriction?.day === game.day ? '<p class="selection-count">Restriction du Bouc Émissaire active : ' + (game.scapegoatRestriction.mode === "allow" ? "seuls les joueurs désignés peuvent voter." : "les joueurs désignés ne peuvent pas voter.") + '</p>' : game.captainId ? '<p class="selection-count">Le Capitaine dispose d’une voix double.</p>' : '') + (judgeAvailable ? '<button class="soft-button full-width" id="judge-signal" ' + (game.judgeSecondVoteRequested ? "disabled" : "") + '>' + (game.judgeSecondVoteRequested ? "✓ Signal du Juge Bègue reçu" : "Enregistrer le signal du Juge Bègue") + '</button>' : '') + '<button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : secondRound ? "Activer le second vote" : exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote" ' + (voteMode ? '' : 'disabled') + '>' + (secondRound ? "Terminer le second vote →" : "Terminer le vote →") + '</button></div>';
   }
   if (game.phase === "death-reaction") {
     const reaction = currentDeathReaction(game);
@@ -184,7 +187,8 @@ function bindGame() {
   $("#vote-mode")?.addEventListener("click",()=>{if(!exchangeUnlocked){exchangeUnlocked=true;stopExchangeTimer();}voteMode=!voteMode;selectedVoterId=null;renderGame();});
   $("#undo")?.addEventListener("click",()=>{const p=game.players.filter(x=>x.votes>0).sort((a,b)=>b.votes-a.votes)[0];if(p)game=undoVote(game,p.id);renderGame();});
   $("#clear")?.addEventListener("click",()=>{game=clearVotes(game);renderGame();});
-  $("#resolve-vote")?.addEventListener("click",()=>{stopExchangeTimer();game=resolveVote(game);voteMode=false;renderGame();});
+  $("#resolve-vote")?.addEventListener("click",()=>{stopExchangeTimer();game=resolveVote(game);voteMode=false;selectedVoterId=null;if(game.phase==="second-vote")exchangeUnlocked=true;renderGame();});
+  $("#judge-signal")?.addEventListener("click",()=>{try{game=requestJudgeSecondVote(game);renderGame();}catch(e){alert(e.message);}});
   $("#voice-toggle")?.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;lastSpoken="";if(!voiceEnabled&&("speechSynthesis" in window))window.speechSynthesis.cancel();renderGame();});
   $("#restart")?.addEventListener("click",restart);
   $("#new-game")?.addEventListener("click",restart);
@@ -198,7 +202,7 @@ function bindGame() {
   $("#scapegoat-forbid")?.addEventListener("click",()=>{game=resolveScapegoatChoice(game,"forbid",selectedScapegoatIds);selectedScapegoatIds=[];renderGame();});
   root.querySelectorAll("[data-player]").forEach((b)=>b.addEventListener("click",()=>{
     const p=game.players.find(x=>x.id===b.dataset.player);
-    if(voteMode && game.phase==="day" && p.alive){
+    if(voteMode && ["day","second-vote"].includes(game.phase) && p.alive){
       if(game.scapegoatRestriction?.day===game.day || Boolean(game.captainId && game.players.find(x=>x.id===game.captainId)?.alive)){
         if(!selectedVoterId){
           if(!isAllowedVoter(p)){alert("Ce joueur n’est pas autorisé à voter aujourd’hui.");return;}
