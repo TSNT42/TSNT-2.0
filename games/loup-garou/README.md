@@ -86,6 +86,12 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [ ] Tests multi-joueurs et validation avant fusion.
 
 
+## Sauvegarde et reprise locale
+
+Depuis le lot de sauvegarde, l'application enregistre automatiquement l'état de la partie dans le stockage local du navigateur après les transitions de jeu et pendant le compte à rebours. Au retour sur l'écran de préparation, le maître du jeu peut reprendre la dernière partie sauvegardée. La reprise restaure les joueurs, les rôles, les phases, les votes, les interactions déjà résolues, les options du Capitaine et le temps d'échange restant.
+
+La sauvegarde est strictement locale à l'appareil et au navigateur utilisés : elle n'est ni chiffrée, ni synchronisée, ni envoyée à Supabase. Il faut donc protéger l'accès au téléphone partagé. Le bouton « Nouvelle partie » efface la sauvegarde après confirmation. Les sauvegardes d'une version de schéma inconnue ou corrompues sont ignorées.
+
 ## Prototype jouable local — état actuel
 
 Le prototype est autonome et ne nécessite pas Supabase. Il permet de saisir les joueurs, d'ajuster une composition (avec deux cartes supplémentaires pour le Voleur), de distribuer les rôles, de conduire les nuits, d'afficher les interactions privées, de gérer l'espionnage de la Petite Fille, d'élire le Capitaine, de transmettre son titre, de révéler le jour, de comptabiliser les votes et de gérer un départage. Le narrateur consulte les cartes en touchant les joueurs autour de la table.
