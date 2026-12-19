@@ -1,5 +1,5 @@
 import { ROLE_CATALOG } from "./roles.js";
-import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie } from "./engine.js";
+import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction } from "./engine.js";
 import { mountRoleInteraction } from "./interaction-ui.js";
 
 const root = document.querySelector("#werewolf-app");
@@ -20,6 +20,11 @@ const role = (id) => ROLE_CATALOG.find((r) => r.id === id);
 const totalCards = () => composition.reduce((n, r) => n + r.count, 0);
 const living = () => game.players.filter((p) => p.alive);
 const narration = () => {
+  if (game.phase === "death-reaction") {
+    const reaction = currentDeathReaction(game);
+    const hunter = game.players.find((p) => p.id === reaction?.playerId);
+    return (hunter?.name || "Le Chasseur") + " vient d’être éliminé et peut encore choisir une cible pour son dernier tir.";
+  }
   if (game.phase === "night") {
     const action = currentNightAction(game);
     if (!action) return "Tous les rôles ont agi. Le village peut se réveiller.";
@@ -30,7 +35,7 @@ const narration = () => {
   }
   return game.history.length ? game.history[game.history.length - 1].text : "Le village attend les instructions du maître du jeu.";
 };
-const phaseName = () => game.phase === "setup" ? "PRÉPARATION" : game.phase === "night" ? "LA NUIT" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : "LE JOUR";
+const phaseName = () => game.phase === "setup" ? "PRÉPARATION" : game.phase === "night" ? "LA NUIT" : game.phase === "death-reaction" ? "DERNIÈRE ACTION" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : "LE JOUR";
 
 function setup() {
   root.innerHTML = [
@@ -138,6 +143,12 @@ function controls() {
     const total = game.players.reduce((n,p)=>n+(p.votes||0),0);
     return '<div class="action-card"><div class="exchange-clock-card"><span>TEMPS D’ÉCHANGE</span><strong id="exchange-clock">' + formatExchangeTime(exchangeRemaining()) + '</strong><small id="exchange-status">' + (exchangeUnlocked ? "Le village peut voter" : "Le village discute…") + '</small></div><div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>Le village discute avant de passer au vote. Tu peux écourter le temps si tout le monde est prêt.</p><button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote" ' + (voteMode ? '' : 'disabled') + '>Terminer le vote →</button></div>';
   }
+  if (game.phase === "death-reaction") {
+    const reaction = currentDeathReaction(game);
+    const hunter = game.players.find((p) => p.id === reaction?.playerId);
+    const targets = living().filter((p) => p.id !== reaction?.playerId);
+    return '<div class="action-card hunter-reaction-card"><span class="section-kicker">RÉACTION APRÈS ÉLIMINATION</span><h2>Dernier tir du Chasseur</h2><p>' + esc(hunter?.name || "Le Chasseur") + ' a été éliminé. Il peut entraîner un autre joueur avec lui.</p><div class="hunter-targets">' + targets.map((p) => '<button class="soft-button full-width" data-hunter-target="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div></div>';
+  }
   if (game.phase === "day-end") {
     if (game.tiePlayerIds?.length) return '<div class="action-card"><h2>Égalité !</h2><p>Choisis le joueur éliminé après le départage.</p>' + game.tiePlayerIds.map((id)=>'<button class="soft-button full-width" data-tie="' + id + '">' + esc(game.players.find((p)=>p.id===id).name) + '</button>').join("") + '</div>';
     return '<div class="action-card"><h2>La journée est terminée</h2><button class="gold-button full-width" id="begin-night">Commencer la nuit suivante →</button></div>';
@@ -159,6 +170,7 @@ function bindGame() {
   $("#new-game")?.addEventListener("click",restart);
   $("#history")?.addEventListener("click",()=>modal("Journal de la partie",game.history.map(x=>"• "+x.text).join("\n")));
   root.querySelectorAll("[data-tie]").forEach((b)=>b.addEventListener("click",()=>{game=resolveTie(game,b.dataset.tie);renderGame();}));
+  root.querySelectorAll("[data-hunter-target]").forEach((b)=>b.addEventListener("click",()=>{const wasAfterNight=game.afterDeathPhase==="day";game=resolveDeathReaction(game,b.dataset.hunterTarget);if(wasAfterNight && game.phase==="day")startExchangeTimer();renderGame();}));
   root.querySelectorAll("[data-player]").forEach((b)=>b.addEventListener("click",()=>{
     const p=game.players.find(x=>x.id===b.dataset.player);
     if(voteMode && game.phase==="day" && p.alive){game=addVote(game,p.id);renderGame();}else showPlayer(p);
