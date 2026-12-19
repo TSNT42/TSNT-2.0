@@ -51,7 +51,11 @@ export function createGame(names, composition, options = {}) {
   if (hasThief) {
     const thiefIndex = cards.findIndex((card) => card.id === "voleur");
     if (thiefIndex >= cleanNames.length) {
-      [cards[cleanNames.length - 1], cards[thiefIndex]] = [cards[thiefIndex], cards[cleanNames.length - 1]];
+      // Garantit que le Voleur et au moins un Loup-Garou sont distribués :
+      // les cartes de réserve ne doivent pas retirer le dernier loup de la table.
+      const wolfIndex = cards.slice(0, cleanNames.length).findIndex((card) => card.camp === "loups");
+      if (wolfIndex < 0) throw new Error("Un Loup-Garou doit être distribué à un joueur.");
+      [cards[wolfIndex], cards[thiefIndex]] = [cards[thiefIndex], cards[wolfIndex]];
     }
   }
   const dealtCards = cards.slice(0, cleanNames.length);
@@ -610,9 +614,9 @@ export function resolveVote(source) {
 export function requestJudgeSecondVote(source) {
   const game = clone(source);
   if (game.phase !== "day") throw new Error("Le signal ne peut être pris en compte que pendant le premier vote du jour.");
+  if (game.judgeSecondVoteRequested) throw new Error("Le second vote a déjà été demandé.");
   const judge = living(game).find((player) => player.roleId === "juge-begue" && player.judgeSignalReady && !player.judgePowerUsed);
   if (!judge) throw new Error("Aucun Juge Bègue vivant et disponible.");
-  if (game.judgeSecondVoteRequested) throw new Error("Le second vote a déjà été demandé.");
   judge.judgePowerUsed = true;
   game.judgeSecondVoteRequested = true;
   game.history.push({ type: "judge-signal", day: game.day, text: "Le maître du jeu a reçu le signal du Juge Bègue." });
