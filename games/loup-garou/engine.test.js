@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   suggestComposition, createGame, startNight, currentNightAction,
-  applyRoleAction, resolveNight, resolveVote, checkVictory, resolveDeathReaction, currentDeathReaction, resolveScapegoatChoice, addVote,
+  applyRoleAction, resolveNight, resolveVote, checkVictory, resolveDeathReaction, currentDeathReaction, resolveScapegoatChoice, addVote, castVote,
 } from "./engine.js";
 
 const names = ["Ana","Baptiste","Chloé","Dylan","Emma","Farid","Gaël","Hugo"];
@@ -240,9 +240,11 @@ test("en cas d'égalité, le Bouc Émissaire est éliminé et choisit les votant
   result = startNight(result);
   result.phase = "day";
   const forbidden = result.players.find(player => player.alive && player.id !== eligible.id);
-  assert.throws(() => addVote(result, forbidden.id), /ne peut pas voter/);
-  result = addVote(result, eligible.id);
-  assert.equal(result.players.find(player => player.id === eligible.id).votes, 1);
+  assert.throws(() => castVote(result, forbidden.id, eligible.id), /pas autorisé à voter/);
+  assert.throws(() => addVote(result, eligible.id), /identifier chaque votant/);
+  const target = result.players.find(player => player.alive && player.id !== eligible.id);
+  result = castVote(result, eligible.id, target.id);
+  assert.equal(result.players.find(player => player.id === target.id).votes, 1);
 });
 
 test("le Bouc Émissaire peut aussi désigner les joueurs privés de vote le lendemain", () => {
@@ -260,8 +262,9 @@ test("le Bouc Émissaire peut aussi désigner les joueurs privés de vote le len
   result = resolveScapegoatChoice(result, "forbid", [excluded.id]);
   result = startNight(result);
   result.phase = "day";
-  assert.throws(() => addVote(result, excluded.id), /ne peut pas voter/);
+  assert.throws(() => castVote(result, excluded.id, excluded.id), /pas autorisé à voter/);
   const allowed = result.players.find(player => player.alive && player.id !== excluded.id && player.roleId !== "loup-garou");
-  result = addVote(result, allowed.id);
-  assert.equal(result.players.find(player => player.id === allowed.id).votes, 1);
+  const target = result.players.find(player => player.alive && player.id !== allowed.id);
+  result = castVote(result, allowed.id, target.id);
+  assert.equal(result.players.find(player => player.id === target.id).votes, 1);
 });
