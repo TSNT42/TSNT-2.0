@@ -67,7 +67,16 @@ export const ROLE_INTERACTIONS = Object.freeze({
       }).map((player) => choice(player.id, player.name, "Découvrir secrètement son rôle.")),
     }],
     complete: (answers) => Boolean(answers.target),
-    result: (answers) => ({ roleId: "voyante", action: "reveal-role", targetId: answers.target }),
+    result: (answers, context) => {
+      const target = (context.players ?? []).find((player) => player.id === answers.target);
+      const roleName = target?.roleName ?? target?.role_name ?? target?.role?.name ?? "Rôle non renseigné";
+      return {
+        roleId: "voyante", action: "reveal-role", targetId: answers.target,
+        privateMessage: target
+          ? `Votre vision révèle : ${roleName}.`
+          : "Le rôle de cette personne n'est pas disponible dans les données de la partie.",
+      };
+    },
   },
 
   cupidon: {
@@ -100,7 +109,30 @@ export const ROLE_INTERACTIONS = Object.freeze({
       ),
     }],
     complete: (answers) => Boolean(answers.center),
-    result: (answers) => ({ roleId: "renard", action: "sniff-group", centerPlayerId: answers.center }),
+    result: (answers, context) => {
+      const living = (context.players ?? []).filter((player) => player.alive !== false);
+      const index = living.findIndex((player) => player.id === answers.center);
+      if (index < 0 || living.length < 3) {
+        return { roleId: "renard", action: "sniff-group", centerPlayerId: answers.center, privateMessage: "Impossible de déterminer les trois voisins vivants." };
+      }
+      const group = [
+        living[(index - 1 + living.length) % living.length],
+        living[index],
+        living[(index + 1) % living.length],
+      ];
+      const isWolf = context.isWerewolf ?? ((player) =>
+        player.camp === "loups" || player.roleId === "loup-garou" || player.role?.camp === "loups"
+      );
+      const containsWerewolf = group.some(isWolf);
+      return {
+        roleId: "renard", action: "sniff-group", centerPlayerId: answers.center,
+        groupPlayerIds: group.map((player) => player.id),
+        containsWerewolf,
+        privateMessage: containsWerewolf
+          ? "Votre flair détecte une présence suspecte dans ce groupe."
+          : "Votre flair ne détecte aucun Loup-Garou dans ce groupe.",
+      };
+    },
   },
 
   voleur: {
@@ -279,7 +311,7 @@ export function createInteractionSession({ roleId, context = {}, onComplete = ()
   const finish = () => {
     if (!definition.complete(answers)) throw new Error("L'interaction n'est pas complète.");
     completed = true;
-    const result = definition.result(answers);
+    const result = definition.result(answers, context);
     onComplete(result);
     return { ...result, done: true };
   };
