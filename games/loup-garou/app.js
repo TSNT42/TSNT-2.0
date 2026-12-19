@@ -276,15 +276,20 @@ function stopExchangeTimer() {
   exchangeTimerInterval = null;
   exchangeEndsAt = null;
 }
-function startExchangeTimer() {
+function startExchangeTimer(remainingSeconds = exchangeDurationSeconds) {
   stopExchangeTimer();
-  exchangeUnlocked = exchangeDurationSeconds <= 0;
-  if (exchangeUnlocked) return;
-  exchangeEndsAt = Date.now() + exchangeDurationSeconds * 1000;
+  exchangeUnlocked = remainingSeconds <= 0;
+  if (exchangeUnlocked) { persistGame(); updateExchangeDisplay(); return; }
+  exchangeEndsAt = Date.now() + remainingSeconds * 1000;
+  let persistenceTick = 0;
   exchangeTimerInterval = setInterval(() => {
     if (exchangeRemaining() <= 0) {
       exchangeUnlocked = true;
       stopExchangeTimer();
+      persistGame();
+    } else if (++persistenceTick >= 4) {
+      persistenceTick = 0;
+      persistGame();
     }
     updateExchangeDisplay();
   }, 250);
