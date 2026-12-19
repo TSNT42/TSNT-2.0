@@ -69,6 +69,7 @@ export function createGame(names, composition) {
     nightIndex: 0,
     night: { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, saved: false, actions: [] },
     lovers: [],
+    pendingReactions: [],
     voteMode: false,
     voteTargetId: null,
     history: [],
@@ -226,16 +227,56 @@ function eliminate(game, playerId, cause) {
   player.alive = false;
   player.deathCause = cause;
   const deaths = [player];
+  if (player.roleId === "chasseur" && !player.hunterShot) {
+    player.hunterShot = true;
+    game.pendingReactions = game.pendingReactions || [];
+    game.pendingReactions.push({ type: "hunter-shot", playerId: player.id });
+  }
   if (game.lovers.includes(player.id)) {
     const loverId = game.lovers.find((id) => id !== player.id);
     const lover = byId(game, loverId);
-    if (lover?.alive) {
-      lover.alive = false;
-      lover.deathCause = "chagrin";
-      deaths.push(lover);
-    }
+    if (lover?.alive) deaths.push(...eliminate(game, lover.id, "chagrin"));
   }
   return deaths;
+}
+
+export function currentDeathReaction(game) {
+  return game.phase === "death-reaction" ? (game.pendingReactions?.[0] || null) : null;
+}
+
+export function resolveDeathReaction(source, targetId) {
+  const game = clone(source);
+  if (game.phase !== "death-reaction") throw new Error("Aucune réaction après une élimination n'est en attente.");
+  const reaction = currentDeathReaction(game);
+  if (!reaction || reaction.type !== "hunter-shot") throw new Error("Réaction inconnue.");
+  const hunter = byId(game, reaction.playerId);
+  const target = byId(game, targetId);
+  if (!hunter || hunter.alive || !target?.alive || target.id === hunter.id) throw new Error("Choisis un joueur encore en vie.");
+  game.pendingReactions.shift();
+  const deaths = eliminate(game, target.id, "chasseur");
+  game.lastDeaths = [...new Set([...(game.lastDeaths || []), ...deaths.map((player) => player.id)])];
+  game.history.push({
+    type: "hunter-shot",
+    day: game.day,
+    text: hunter.name + " déclenche son dernier tir : " + deaths.map((player) => player.name).join(" et ") + " est éliminé" + (deaths.length > 1 ? "s" : "") + ".",
+  });
+  if (game.pendingReactions.length) {
+    game.phase = "death-reaction";
+    return game;
+  }
+  game.phase = game.afterDeathPhase || "day-end";
+  delete game.afterDeathPhase;
+  return checkVictory(game);
+}
+
+function continueAfterElimination(game, nextPhase) {
+  if (game.pendingReactions?.length) {
+    game.afterDeathPhase = nextPhase;
+    game.phase = "death-reaction";
+    return game;
+  }
+  game.phase = nextPhase;
+  return checkVictory(game);
 }
 
 export function resolveNight(source) {
@@ -276,7 +317,7 @@ export function resolveNight(source) {
     const last = game.history[game.history.length - 1];
     last.text += " Le Montreur d’Ours grogne : un danger rôde parmi ses voisins.";
   }
-  return checkVictory(game);
+  return continueAfterElimination(game, "day");
 }
 
 export function addVote(source, targetId) {
@@ -330,8 +371,7 @@ export function resolveVote(source) {
   const deaths = eliminate(game, victim.id, "village");
   game.lastDeaths = deaths.map((player) => player.id);
   game.history.push({ type: "vote-result", day: game.day, text: victim.name + " est éliminé par le village." });
-  game.phase = "day-end";
-  return checkVictory(game);
+  return continueAfterElimination(game, "day-end");
 }
 
 export function resolveTie(source, chosenId) {
@@ -341,8 +381,7 @@ export function resolveTie(source, chosenId) {
   game.lastDeaths = deaths.map((player) => player.id);
   game.tiePlayerIds = [];
   game.history.push({ type: "vote-result", day: game.day, text: byId(game, chosenId).name + " est éliminé après le départage." });
-  game.phase = "day-end";
-  return checkVictory(game);
+  return continueAfterElimination(game, "day-end");
 }
 
 export function checkVictory(source) {
