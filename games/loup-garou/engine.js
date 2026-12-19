@@ -139,7 +139,7 @@ export function startNight(source) {
     }
   }
 
-  const roleIds = living(game).filter((player) => (!game.villagePowersDisabled || player.camp !== "village") && (player.roleId !== "renard" || !player.foxPowerLost)).map((player) => player.roleId);
+  const roleIds = living(game).filter((player) => (!game.villagePowersDisabled || player.camp !== "village") && (player.roleId !== "renard" || !player.foxPowerLost) && (player.roleId !== "singe-savant" || !player.singeUsed)).map((player) => player.roleId);
   const ordered = getNightOrder([...new Set(roleIds)])
     .filter((entry) => !entry.firstNightOnly || game.day === 1 || (entry.id !== "voleur" && living(game).some((player) => player.roleId === entry.id && player.roleResetPending)))
     .filter((entry) => entry.id !== "montreur-ours" && entry.id !== "petite-fille");
