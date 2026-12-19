@@ -145,14 +145,23 @@ export function applyRoleAction(source, result, actorId) {
     game.night.wolfVictimId = result.targetId;
   } else if (result.roleId === "sorciere") {
     actor.potions = actor.potions || { save: true, kill: true };
-    if (action === "save") {
+    if (action === "brew") {
+      if (result.save) {
+        if (!game.night.wolfVictimId || !actor.potions.save) throw new Error("La potion de vie n'est pas disponible.");
+        game.night.saved = true;
+        actor.potions.save = false;
+      }
+      if (result.targetId) {
+        if (!actor.potions.kill || !byId(game, result.targetId)?.alive) throw new Error("La potion de mort n'est pas disponible ou la cible est invalide.");
+        game.night.poisonVictimId = result.targetId;
+        actor.potions.kill = false;
+      }
+    } else if (action === "save") {
       if (!game.night.wolfVictimId || !actor.potions.save) throw new Error("La potion de vie n'est pas disponible.");
-      game.night.saved = true;
-      actor.potions.save = false;
+      game.night.saved = true; actor.potions.save = false;
     } else if (action === "kill") {
       if (!actor.potions.kill || !byId(game, result.targetId)?.alive) throw new Error("La potion de mort n'est pas disponible ou la cible est invalide.");
-      game.night.poisonVictimId = result.targetId;
-      actor.potions.kill = false;
+      game.night.poisonVictimId = result.targetId; actor.potions.kill = false;
     }
   } else if (result.roleId === "salvateur" && action === "protect") {
     const target = byId(game, result.targetId);
@@ -271,6 +280,7 @@ export function resolveVote(source) {
   if (winners.length > 1) {
     game.history.push({ type: "vote-tie", day: game.day, text: "Égalité ! Le village doit départager les joueurs concernés." });
     game.tiePlayerIds = winners.map((entry) => entry.player.id);
+    game.phase = "day-end";
     return game;
   }
   const victim = winners[0].player;
