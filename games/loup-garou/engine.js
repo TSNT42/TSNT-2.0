@@ -48,6 +48,12 @@ export function createGame(names, composition, options = {}) {
     const j = Math.floor(Math.random() * (i + 1));
     [cards[i], cards[j]] = [cards[j], cards[i]];
   }
+  if (hasThief) {
+    const thiefIndex = cards.findIndex((card) => card.id === "voleur");
+    if (thiefIndex >= cleanNames.length) {
+      [cards[cleanNames.length - 1], cards[thiefIndex]] = [cards[thiefIndex], cards[cleanNames.length - 1]];
+    }
+  }
   const dealtCards = cards.slice(0, cleanNames.length);
   const hiddenCards = hasThief ? cards.slice(cleanNames.length).map((card) => ({ roleId: card.id, roleName: card.name, camp: card.camp })) : [];
   const players = cleanNames.map((name, index) => ({
