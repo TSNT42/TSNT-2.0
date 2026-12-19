@@ -197,3 +197,23 @@ test("la mort d'un amoureux Chasseur déclenche son tir et peut terminer la cha�
   assert.equal(result.players.find(player => player.id === wolf.id).alive, false);
   assert.equal(result.winner, "village");
 });
+
+
+test("l'élimination de l'Ancien par le village désactive les pouvoirs villageois", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "ancien", count: 1 },
+    { roleId: "voyante", count: 1 },
+    { roleId: "salvateur", count: 1 },
+    { roleId: "simple-villageois", count: 4 },
+  ]);
+  const ancient = game.players.find(player => player.roleId === "ancien");
+  game.phase = "day";
+  ancient.votes = 5;
+  const afterVote = resolveVote(game);
+  assert.equal(afterVote.villagePowersDisabled, true);
+  const nextNight = startNight(afterVote);
+  assert.equal(nextNight.nightQueue.some(action => action.roleId === "voyante"), false);
+  assert.equal(nextNight.nightQueue.some(action => action.roleId === "salvateur"), false);
+  assert.equal(nextNight.nightQueue.some(action => action.roleId === "loup-garou"), true);
+});
