@@ -243,6 +243,7 @@ Deno.serve(async req => {
           mode: currentRoom.mode, playStyle: currentRoom.play_style, settings: currentRoom.settings,
           polygon: currentRoom.polygon, startsAt: currentRoom.starts_at, nextHintAt: currentRoom.next_hint_at,
           hintNumber: currentRoom.hint_number, expiresAt: currentRoom.expires_at, finishedReason: currentRoom.finished_reason,
+          pausedAt: currentRoom.paused_at, pausedTotalMs: currentRoom.paused_total_ms,
         },
         me: actor === "player" ? publicPlayer(player) : null,
         players: visible, events,
