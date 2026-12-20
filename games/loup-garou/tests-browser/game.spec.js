@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test("préparer une partie et réaliser une interaction privée", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/games/loup-garou/");
   await expect(page.getByRole("heading", { name: "Le Loup-Garou" })).toBeVisible();
   await expect(page.locator("#player-count")).toHaveText("8");
   await expect(page.locator("#exchange-duration")).toHaveValue("60");
@@ -25,7 +25,7 @@ test("préparer une partie et réaliser une interaction privée", async ({ page 
 });
 
 test("refuser une composition avec des prénoms en double", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/games/loup-garou/");
   await page.locator("#names").fill("Alex\nAlex\nCamille\nLéo\nManon\nSarah\nTom\nZoé");
   await page.locator("#start").click();
   await expect(page.locator("#status")).toContainText("Chaque joueur doit avoir un prénom différent");
@@ -34,7 +34,7 @@ test("refuser une composition avec des prénoms en double", async ({ page }) => 
 
 
 test("sauvegarder puis reprendre une partie après actualisation", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/games/loup-garou/");
   await page.locator("#start").click();
   const saved = await page.evaluate(() => localStorage.getItem("tsnt-games-loup-garou-session"));
   expect(saved).toBeTruthy();
@@ -43,4 +43,11 @@ test("sauvegarder puis reprendre une partie après actualisation", async ({ page
   await page.locator("#resume-game").click();
   await expect(page.locator(".phase-chip")).toHaveText("PRÉPARATION");
   await expect(page.locator("#begin-night")).toBeVisible();
+});
+
+
+test("la navigation TSNT-2.0 expose le lancement de TSNT Games", async ({ page }) => {
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.locator('button[data-page="games"]')).toHaveText("TSNT Games");
+  await expect(page.locator("#page-games a[href='./games/loup-garou/']")).toContainText("Ouvrir le Loup-Garou");
 });
