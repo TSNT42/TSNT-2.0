@@ -60,7 +60,7 @@ export function buildQuestions(categories, count, extras = []) {
     const type=types[i % types.length];
     const answer=String(q.correctAnswer||"");
     const mysteryHints=type==="mystery"?[
-      "La réponse comporte "+answer.replace(/\\s/g,"").length+" caractère(s).",
+      "La réponse comporte "+answer.replaceAll(" ","").length+" caractère(s).",
       "La réponse commence par la lettre « "+answer.charAt(0).toLocaleUpperCase("fr")+" ».",
       "Le thème de cette énigme est : "+q.category+"."
     ]:[];
