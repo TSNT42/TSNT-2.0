@@ -716,7 +716,16 @@ export function resolveNight(source) {
     }
   }
   const extraWolf = byId(game, game.night.extraWolfVictimId);
-  if (extraWolf?.alive && !extraWolf.protected) deaths.push(...eliminate(game, extraWolf.id, "grand-mechant-loup"));
+  if (extraWolf?.alive && !extraWolf.protected) {
+    deaths.push(...eliminate(game, extraWolf.id, "grand-mechant-loup"));
+    if (extraWolf.roleId === "colosse") {
+      const attackers = (game.night.wolfActorIds || []).filter((id) => byId(game, id)?.alive);
+      if (attackers.length) {
+        game.pendingReactions = game.pendingReactions || [];
+        game.pendingReactions.unshift({ type: "colossus-choice", playerId: extraWolf.id, wolfIds: attackers });
+      }
+    }
+  }
   const whiteWolf = byId(game, game.night.whiteWolfVictimId);
   if (whiteWolf?.alive && !whiteWolf.protected) deaths.push(...eliminate(game, whiteWolf.id, "loup-garou-blanc"));
   const poison = byId(game, game.night.poisonVictimId);
