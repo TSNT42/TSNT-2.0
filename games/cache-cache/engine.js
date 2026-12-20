@@ -5,8 +5,17 @@ export function makeId(prefix = "p") {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function shuffle(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
 export function assignPlayers(players, { mode = "classic", playStyle = "individual", hunterCount = 1, teamCount = 2, initialInfected = 1 } = {}) {
-  const shuffled = [...players].sort(() => Math.random() - 0.5);
+  const shuffled = shuffle(players);
   if (!shuffled.length) return [];
   if (playStyle === "teams") {
     const count = Math.max(2, Math.min(Number(teamCount) || 2, shuffled.length));
