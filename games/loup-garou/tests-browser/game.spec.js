@@ -39,8 +39,13 @@ test("installer les joueurs, distribuer les rôles en privé puis commencer une 
   await expect(page.locator(".table-legend")).toContainText("Narrateur uniquement");
   if (await page.locator("#start-seer").count()) {
     await page.locator("#start-seer").click();
-    const target = page.locator(".player-seat").filter({ hasNotText: "Alex" }).first();
-    await target.click();
+    const seerActorId = await page.evaluate(() => {
+      const saved = JSON.parse(localStorage.getItem("tsnt-games-loup-garou-session"));
+      const action = saved?.game?.nightQueue?.[saved.game.nightIndex];
+      return action?.actorIds?.[0] || null;
+    });
+    const target = page.locator(".player-seat").filter({ has: page.locator(":not(:text-is(\"\") )") });
+    await page.locator('.player-seat:not([data-player="' + seerActorId + '"])').first().click();
     await expect(page.locator(".info-modal")).toBeVisible();
     await expect(page.locator(".seer-private-note")).toContainText("uniquement à la Voyante");
     await page.locator(".close-modal").click();
