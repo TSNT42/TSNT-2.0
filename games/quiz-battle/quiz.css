@@ -9,3 +9,29 @@
 
 /* Single-device team buzzers and answer selection */
 .local-buzzer-zone{width:100%;margin:12px 0 18px}.local-instruction{text-align:center;font-weight:900;color:#34435b;font-size:15px;margin:12px 0}.local-buzzers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.local-buzzer{min-height:145px;border:0;border-radius:20px;padding:17px 10px;background:var(--team);color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;box-shadow:0 7px 0 color-mix(in srgb,var(--team) 70%,#000),0 12px 22px #1e293b20;transition:transform .12s,opacity .12s}.local-buzzer:active:not(:disabled){transform:translateY(5px);box-shadow:0 2px 0 color-mix(in srgb,var(--team) 70%,#000)}.local-buzzer:disabled{opacity:.35;filter:grayscale(.45)}.local-buzzer span{font-size:35px}.local-buzzer strong{font:700 clamp(17px,3vw,24px) Fredoka}.local-buzzer small{font-size:9px;font-weight:900;letter-spacing:.08em}.local-answer-zone{margin:18px 0}.local-answer-zone h3{text-align:center;font:700 19px Fredoka;color:#34435b}.local-answer-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.local-answer{min-height:72px;font-size:15px}.local-judge{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0}.local-judge button{margin:0}@media(max-width:520px){.local-buzzers{gap:9px}.local-buzzer{min-height:125px;padding:12px 6px}.local-buzzer span{font-size:29px}.local-buzzer small{font-size:8px}.local-answer-grid{grid-template-columns:1fr}.local-judge{grid-template-columns:1fr}}
+
+
+/* Duel face-a-face sur un seul téléphone */
+#game-panel.single-device-game{width:100%;margin:0}
+.single-device-game .scoreboard,.single-device-game .control-card,.single-device-game .room-top{display:none!important}
+.single-device-game .game-layout{display:block;margin:0}
+.single-device-game .question-card{padding:0;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;overflow:visible}
+.single-device-game .question-meta,.single-device-game .timer-wrap,.single-device-game #question-text,.single-device-game #hints{display:none!important}
+.single-device-game #answer-options{margin:0}
+.single-device-game #answer-feedback{position:relative;z-index:5;text-align:center;margin:5px auto;padding:8px 12px;font-weight:900;color:#26344c}
+.duel-board{display:grid;grid-template-rows:1fr 1fr;gap:8px;min-height:calc(100dvh - 74px);padding:8px;box-sizing:border-box}
+.duel-side{--team:#2878e5;display:flex;flex-direction:column;justify-content:center;gap:clamp(5px,1.3vh,12px);padding:clamp(9px,2vh,20px);border-radius:20px;background:color-mix(in srgb,var(--team) 9%,white);border:3px solid var(--team);min-height:0;overflow:hidden}
+.duel-top{transform:rotate(180deg)}
+.duel-team-head{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--team);font:700 clamp(17px,3vw,25px) Fredoka}
+.duel-team-head span{font:900 clamp(13px,2.4vw,19px) system-ui;color:#334155}
+.duel-timer{align-self:center;display:grid;place-items:center;width:clamp(42px,7vh,66px);height:clamp(42px,7vh,66px);border-radius:50%;background:var(--team);color:white;font:900 clamp(20px,4vh,30px) Fredoka;box-shadow:0 3px 0 color-mix(in srgb,var(--team) 65%,#000)}
+.duel-timer.danger{background:#e33445;animation:pulse .5s infinite}
+.duel-question{text-align:center;font:700 clamp(16px,2.6vh,24px) Fredoka;color:#25344b;line-height:1.15}
+.duel-answers{display:grid;grid-template-columns:1fr 1fr;gap:7px;min-height:0}
+.duel-answer{display:flex;align-items:center;gap:7px;justify-content:flex-start;text-align:left;min-height:clamp(38px,7vh,62px);padding:7px 9px;border:2px solid #e4e9f1;border-radius:12px;background:white;color:#26344c;font-size:clamp(11px,1.9vh,15px);font-weight:850;line-height:1.1;overflow:hidden}
+.duel-answer b{flex:0 0 23px;width:23px;height:23px;border-radius:7px;display:grid;place-items:center;background:var(--team);color:white;font-size:12px}
+.duel-answer:active:not(:disabled){transform:scale(.97)}
+.duel-answer:disabled{opacity:.42}
+.duel-status{text-align:center;margin:0;color:var(--team);font-size:12px;font-weight:900}
+@media(min-width:700px){.duel-board{max-width:760px;margin:0 auto;min-height:calc(100dvh - 90px)}}
+@media(max-height:650px){.duel-board{min-height:calc(100dvh - 68px);gap:5px;padding:5px}.duel-side{gap:4px;padding:7px}.duel-answer{min-height:34px}.duel-team-head{font-size:15px}.duel-question{font-size:15px}}
