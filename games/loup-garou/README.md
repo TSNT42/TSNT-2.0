@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 63 tests automatisés (58 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
+- [x] Moteur local étendu ; 66 tests automatisés (61 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -194,3 +194,8 @@ Le Pyromane peut désigner une maison une seule fois. Dans cette version numéri
 ## Gitane (sans philtre)
 
 La Gitane peut confier une carte Spiritisme physique à un joueur vivant désigné comme Spirite. Le module suit les cinq utilisations disponibles et mémorise le premier joueur éliminé, qui répond à la question par oui ou non. Les cartes Spiritisme officielles de l'extension Nouvelle Lune restent nécessaires : leur texte n'est pas reproduit dans l'application.
+
+
+## Garde Champêtre
+
+Le Garde Champêtre est traité comme une fonction publique, et non comme une carte personnage. Le maître du jeu peut activer cette fonction à la préparation ; après l'élection, le Capitaine nomme un joueur vivant différent de lui. Le titulaire peut annoncer une carte Événement à partir du jour suivant, être révoqué par le Capitaine, ou être remplacé après son élimination. L'application conserve l'annonce dans le journal, mais l'effet de la carte reste appliqué manuellement à partir du paquet physique Nouvelle Lune.
