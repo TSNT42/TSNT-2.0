@@ -48,6 +48,12 @@ async function api(action, body = {}, session = state.session) {
   return result;
 }
 function saveSession(session) {
+  const newRoom = state.session?.roomId !== session.roomId;
+  if (newRoom && state.liveMap) {
+    if (state.livePolygon) { state.liveMap.removeLayer(state.livePolygon); state.livePolygon = null; }
+    for (const marker of state.liveMarkers.values()) state.liveMap.removeLayer(marker);
+    state.liveMarkers.clear();
+  }
   state.session = session;
   sessionStorage.setItem("tsnt-cache-session", JSON.stringify(session));
   $("#setup-panel").classList.add("hidden");
@@ -77,6 +83,11 @@ function saveSession(session) {
 function clearSession() {
   if (state.locationWatch !== null) navigator.geolocation?.clearWatch(state.locationWatch);
   if (state.locationTimer) clearInterval(state.locationTimer);
+  if (state.liveMap) {
+    if (state.livePolygon) { state.liveMap.removeLayer(state.livePolygon); state.livePolygon = null; }
+    for (const marker of state.liveMarkers.values()) state.liveMap.removeLayer(marker);
+    state.liveMarkers.clear();
+  }
   if (state.pollTimer) clearInterval(state.pollTimer);
   if (state.clockTimer) clearInterval(state.clockTimer);
   sessionStorage.removeItem("tsnt-cache-session");
