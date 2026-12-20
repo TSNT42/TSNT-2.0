@@ -758,6 +758,7 @@ test("les jetons du Comédien non utilisés restent disponibles les nuits suivan
     { roleId: "simple-villageois", count: 6 },
   ], { captainEnabled: false, comedianRoleIds: ["voyante", "renard", "corbeau"] });
   const actor = game.players.find(player => player.roleId === "comedien");
+  game.comedianUsedRoleIds = ["voyante", "corbeau"];
   actor.comedianUsedRoleIds = ["voyante", "corbeau"];
   game.day = 1;
   const night = startNight(game);
