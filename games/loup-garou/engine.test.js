@@ -1304,7 +1304,7 @@ test("la Servante qui prend le rôle du Chevalier hérite de son pouvoir au lieu
   game = resolveVote(game);
   game = resolveServanteChoice(game, true);
   assert.equal(game.players.find(player => player.id === servant.id).roleId, "chevalier-epee-rouillee");
-  assert.equal(game.rustedWolfId, undefined);
+  assert.equal(game.rustedWolfId, null);
 });
 
 test("la Servante qui refuse le rôle du Chevalier déclenche son épée rouillée", () => {
