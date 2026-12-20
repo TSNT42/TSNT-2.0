@@ -21,6 +21,9 @@ export function createSessionSnapshot(state, now = Date.now()) {
     gardeChampetreEnabled: Boolean(state.gardeChampetreEnabled),
     comedianRoleIds: Array.isArray(state.comedianRoleIds) ? state.comedianRoleIds.slice() : ["voyante", "renard", "corbeau"],
     sectarianGroups: state.sectarianGroups && typeof state.sectarianGroups === "object" ? { ...state.sectarianGroups } : {},
+    distributionInProgress: Boolean(state.distributionInProgress),
+    distributionIndex: Math.max(0, Number(state.distributionIndex) || 0),
+    distributionRevealed: Boolean(state.distributionRevealed),
   };
 }
 
