@@ -54,3 +54,7 @@
 .cache-history-row strong{font-size:12px;color:var(--cache-green)}
 .cache-history-row small{font-size:11px;color:var(--cache-muted)}
 .cache-history-row time{flex:none;font-size:10px;color:var(--cache-muted);font-variant-numeric:tabular-nums}
+
+.cache-contaminated{animation:cache-infection .75s ease-out 1}
+@keyframes cache-infection{0%{transform:scale(.94);filter:brightness(.7)}45%{transform:scale(1.035);filter:brightness(1.45);box-shadow:0 0 0 8px #d8f36a66}100%{transform:scale(1);filter:brightness(1);box-shadow:none}}
+@media(prefers-reduced-motion:reduce){.cache-contaminated{animation:none}}
