@@ -271,7 +271,7 @@ function controls() {
     if (!action) return '<div class="action-card"><b>La nuit est terminée</b><p>Toutes les actions prévues ont été traitées.</p><button class="gold-button full-width" id="resolve-night">Réveiller le village →</button></div>';
     const r = role(action.roleId), actors = action.actorIds.map((id) => game.players.find((p)=>p.id===id)?.name).filter(Boolean);
     const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage","petite-fille-detection","chien-loup","deux-soeurs","trois-freres","juge-begue","comedien","singe-savant","puissante-mere-des-loups","pyromane","gitane"].includes(action.roleId);
-    if (action.roleId === "voyante") return '<div class="action-card narrator-role-card"><span class="section-kicker">ACTION DE LA VOYANTE</span><h2>La Voyante se réveille</h2><p>Lis la consigne à voix haute. La Voyante désigne un joueur du doigt, puis touche sa place sur le plateau pour afficher sa carte en grand.</p><button class="gold-button full-width" id="start-seer">👁️ Attendre la désignation</button></div>';
+    if (action.roleId === "voyante") return nightTargetMode === "seer" ? '<div class="action-card narrator-role-card"><span class="section-kicker">LA VOYANTE CHOISIT</span><h2>Touche le joueur désigné</h2><p>La carte s’affichera en grand. Montre-la uniquement à la Voyante.</p><button class="soft-button full-width" id="cancel-seer">Annuler</button></div>' : '<div class="action-card narrator-role-card"><span class="section-kicker">ACTION DE LA VOYANTE</span><h2>La Voyante se réveille</h2><p>Lis la consigne à voix haute. La Voyante désigne un joueur du doigt, puis touche sa place sur le plateau pour afficher sa carte en grand.</p><button class="gold-button full-width" id="start-seer">👁️ Attendre la désignation</button></div>';
     if (action.roleId === "sorciere") return sorceressPanel();
     return '<div class="action-card"><span class="section-kicker">PROCHAIN RÔLE</span><h2>' + esc(r?.name || action.roleId) + '</h2><p>' + esc(actors.join(", ")) + '</p>' +
       (interactive ? '<button class="gold-button full-width" id="interact">Ouvrir les choix du narrateur →</button>' : '<p>Pas d’interaction disponible pour ce rôle dans cette version.</p><button class="soft-button full-width" id="skip">Passer ce rôle</button>') + '</div>';
@@ -321,8 +321,8 @@ function sorceressPanel() {
   const actor = game.players.find((p) => p.id === action?.actorIds?.[0]);
   if (!actor) return "";
   actor.potions = actor.potions || { save: true, kill: true };
-  const canSave = Boolean(game.night.wolfVictimId && actor.potions.save && !game.night.saved);
-  const canKill = Boolean(actor.potions.kill);
+  const canSave = Boolean(game.night.wolfVictimId && actor.potions.save && !game.night.saved && !sorceressPending?.save);
+  const canKill = Boolean(actor.potions.kill && !sorceressPending?.targetId);
   if (!sorceressPending) {
     return '<div class="action-card narrator-role-card"><span class="section-kicker">ACTION DE LA SORCIÈRE</span><h2>La Sorcière se réveille</h2><p>Demande-lui : « Veux-tu utiliser une potion ? »</p><div class="sorceress-yes-no"><button class="gold-button full-width" id="witch-yes"><span>👍</span> OUI, UTILISER UNE POTION</button><button class="soft-button full-width" id="witch-no"><span>👎</span> NON, NE RIEN FAIRE</button></div></div>';
   }
@@ -358,6 +358,7 @@ function finishSorceressTurn() {
 }
 function bindGame() {
   $("#start-seer")?.addEventListener("click", () => { nightTargetMode = "seer"; renderGame(); });
+  $("#cancel-seer")?.addEventListener("click", () => { nightTargetMode = null; renderGame(); });
   $("#witch-yes")?.addEventListener("click", () => { const a=currentNightAction(game); const p=game.players.find(x=>x.id===a?.actorIds?.[0]); if(p){p.potions=p.potions||{save:true,kill:true};sorceressPending={save:false,targetId:null,stage:"choose"};renderGame();} });
   $("#witch-no")?.addEventListener("click", () => { sorceressPending=null; nightTargetMode=null; game=advanceNight(game); renderGame(); });
   $("#witch-save")?.addEventListener("click", () => { sorceressPending.save=true; sorceressPending.stage="after"; renderGame(); });
