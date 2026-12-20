@@ -2,7 +2,7 @@ import { QUESTION_BANK, CATEGORIES, buildQuestions } from "./questions.js";
 const API = "https://btitquxwtprlpngzclnx.supabase.co/functions/v1/quiz-battle-api";
 const KEY = "sb_publishable_xLCKTso6eMPaMRrHlnAoRQ_29t_3CyG";
 const $ = s => document.querySelector(s);
-const state = { session:null, snapshot:null, poll:null, clock:null, sound:true, audio:null, publicMode:false, publicCode:null, submitted:false, autoRevealFor:null, localQuestions:[], localIndex:0 };
+const state = { session:null, snapshot:null, poll:null, clock:null, sound:true, audio:null, publicMode:false, publicCode:null, submitted:false, autoRevealFor:null, localQuestions:[], localIndex:0, localBuzzTeamId:null, localAttemptedTeams:[] };
 const colors = ["#ef4444","#2878e5","#16a36a","#9256d8","#f59e0b","#ec4899"];
 let customQuestions=[];
 try{customQuestions=JSON.parse(localStorage.getItem("tsnt-quiz-custom-questions")||"[]");if(!Array.isArray(customQuestions))customQuestions=[];}catch{customQuestions=[];}
@@ -118,12 +118,29 @@ function renderGame(s){
  $("#answer-feedback").textContent="";
  const teamId=s.me?.teamId;
  const answered=(s.answers||[]).some(a=>a.teamId===teamId);
- if(q.type==="buzzer"){
-  $("#answer-options").innerHTML="";
-  if(host&&state.session.localMode&&!s.room.buzzerTeamId&&!s.room.revealed){
-   $("#answer-options").innerHTML='<p class="form-note">Quelle équipe a buzzé en premier ? L’animateur sélectionne son équipe :</p>'+s.teams.map(t=>'<button class="answer-btn" data-local-buzz="'+t.id+'" style="border-color:'+t.color+'"><span>🔔</span>'+escapeHtml(t.name)+' a buzzé</button>').join("");
-   $("#answer-options").querySelectorAll("[data-local-buzz]").forEach(btn=>btn.addEventListener("click",()=>{s.room.buzzerTeamId=btn.dataset.localBuzz;renderRoom();}));
+ if(state.session.localMode){
+  const selectedTeam=s.teams.find(t=>t.id===state.localBuzzTeamId);
+  const availableTeams=s.teams.filter(t=>!state.localAttemptedTeams.includes(t.id));
+  const teamButtons=s.teams.map(t=>'<button class="local-buzzer" data-local-team="'+t.id+'" style="--team:'+t.color+'" '+(state.localBuzzTeamId||state.localAttemptedTeams.includes(t.id)||s.room.revealed||s.room.status!=="running"?'disabled':'')+'><span>🔔</span><strong>'+escapeHtml(t.name)+'</strong><small>APPUYER POUR BUZZER</small></button>').join("");
+  $("#buzzer-controls").classList.add("hidden");
+  if(q.type==="buzzer"){
+   $("#answer-options").innerHTML='<div class="local-buzzer-zone"><p class="local-instruction">'+(selectedTeam?'🔔 '+escapeHtml(selectedTeam.name)+' a buzzé ! L’animateur valide la réponse.': 'Qui a buzzé en premier ?')+'</p><div class="local-buzzers">'+teamButtons+'</div></div>';
+   if(selectedTeam&&!s.room.revealed)$("#answer-options").innerHTML+='<div class="local-judge"><button class="primary-btn green-btn full" id="local-buzz-correct">Bonne réponse · +'+(q.points||10)+' pts</button><button class="secondary-btn full" id="local-buzz-wrong">Mauvaise réponse</button></div>';
+  }else{
+   const opts=q.options||[];
+   $("#answer-options").innerHTML='<div class="local-buzzer-zone"><p class="local-instruction">'+(selectedTeam?'Équipe sélectionnée : '+escapeHtml(selectedTeam.name)+'. Choisissez sa réponse.':'Touchez le buzzer de l’équipe qui répond.')+'</p><div class="local-buzzers">'+teamButtons+'</div></div>'+(selectedTeam?'<div class="local-answer-zone"><h3>Quelle est votre réponse ?</h3><div class="local-answer-grid">'+opts.map((o,i)=>'<button class="answer-btn local-answer" data-local-answer="'+escapeHtml(o)+'"><span>'+String.fromCharCode(65+i)+'</span>'+escapeHtml(o)+'</button>').join("")+'</div></div>':'');
   }
+  $("#answer-options").querySelectorAll("[data-local-team]").forEach(btn=>btn.addEventListener("click",()=>{state.localBuzzTeamId=btn.dataset.localTeam;renderGame(s);}));
+  $("#answer-options").querySelectorAll("[data-local-answer]").forEach(btn=>btn.addEventListener("click",()=>{
+   const correct=btn.dataset.localAnswer===q.correctAnswer;
+   if(correct){const t=s.teams.find(x=>x.id===state.localBuzzTeamId);if(t)t.score+=Number(q.points)||10;s.room.revealed=true;s.room.questionDeadline=null;$("#answer-feedback").textContent='✅ Bonne réponse pour '+(t?.name||"l’équipe")+' ! +'+(q.points||10)+' points.';playTone(880,.2);}
+   else{const team=s.teams.find(x=>x.id===state.localBuzzTeamId);state.localAttemptedTeams.push(state.localBuzzTeamId);state.localBuzzTeamId=null;$("#answer-feedback").textContent='❌ Mauvaise réponse pour '+(team?.name||"l’équipe")+' ! Une autre équipe peut tenter sa chance.';playTone(220,.2);}
+   renderRoom();
+  }));
+  $("#answer-options").querySelector("#local-buzz-correct")?.addEventListener("click",()=>action("resolve_buzzer",{correct:true,points:q.points||10}));
+  $("#answer-options").querySelector("#local-buzz-wrong")?.addEventListener("click",()=>action("resolve_buzzer",{correct:false,penalty:0}));
+ }else if(q.type==="buzzer"){
+  $("#answer-options").innerHTML="";
   if(host){
    const team=s.teams.find(t=>t.id===s.room.buzzerTeamId);
    $("#buzzer-controls").classList.toggle("hidden",!team||s.room.revealed);
@@ -179,16 +196,17 @@ function renderFinished(s){
 async function action(name,body={}){
  if(state.session?.localMode){
   const s=state.snapshot,r=s.room;
-  if(name==="start"){state.localIndex=0;r.status="running";r.revealed=false;r.hintsShown=0;s.question={...state.localQuestions[0],position:0};r.questionDeadline=new Date(Date.now()+Number(r.secondsPerQuestion)*1000).toISOString();}
+  if(name==="start"){state.localIndex=0;state.localBuzzTeamId=null;state.localAttemptedTeams=[];r.status="running";r.revealed=false;r.hintsShown=0;s.question={...state.localQuestions[0],position:0};r.questionDeadline=new Date(Date.now()+Number(r.secondsPerQuestion)*1000).toISOString();}
   else if(name==="reveal"){r.revealed=true;r.questionDeadline=null;}
   else if(name==="reveal_hint"){r.hintsShown=Math.min((s.question?.hints||[]).length,(r.hintsShown||0)+1);}
   else if(name==="pause"){r.pausedRemainingMs=Math.max(0,new Date(r.questionDeadline).getTime()-Date.now());r.status="paused";r.questionDeadline=null;}
   else if(name==="resume"){r.status="running";r.questionDeadline=new Date(Date.now()+Number(r.pausedRemainingMs||0)).toISOString();}
   else if(name==="next"){
+   state.localBuzzTeamId=null;state.localAttemptedTeams=[];
    if(state.localIndex>=state.localQuestions.length-1){r.status="finished";r.revealed=true;r.questionDeadline=null;}
    else{state.localIndex++;s.question={...state.localQuestions[state.localIndex],position:state.localIndex};r.revealed=false;r.hintsShown=0;r.buzzerTeamId=null;r.questionDeadline=new Date(Date.now()+Number(r.secondsPerQuestion)*1000).toISOString();}
   }else if(name==="score_adjust"){const t=s.teams.find(x=>x.id===body.teamId);if(t)t.score+=Number(body.points)||0;}
-  else if(name==="resolve_buzzer"){const t=s.teams.find(x=>x.id===r.buzzerTeamId);if(body.correct){if(t)t.score+=Number(body.points)||10;r.revealed=true;r.questionDeadline=null;}else{r.buzzerTeamId=null;}}
+  else if(name==="resolve_buzzer"){const t=s.teams.find(x=>x.id===state.localBuzzTeamId);if(body.correct){if(t)t.score+=Number(body.points)||10;r.revealed=true;r.questionDeadline=null;}else{if(state.localBuzzTeamId)state.localAttemptedTeams.push(state.localBuzzTeamId);state.localBuzzTeamId=null;}}
   renderRoom();return;
  }
  try{await api(name,{roomId:state.session.roomId,...body});await poll();}catch(e){toast(e.message);}
