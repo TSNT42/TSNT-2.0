@@ -1147,3 +1147,33 @@ test("après ses trois pouvoirs, le Comédien devient Simple Villageois et ne se
   const nextNight = startNight(game);
   assert.equal(nextNight.nightQueue.some(action => action.roleId === "comedien"), false);
 });
+
+
+test("le Grand Méchant Loup conserve sa seconde attaque si un villageois infecté est encore vivant", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "grand-mechant-loup", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const leader = game.players.find(player => player.roleId === "grand-mechant-loup");
+  const infected = game.players.find(player => player.roleId === "simple-villageois");
+  infected.infected = true;
+  infected.camp = "loups";
+  const target = game.players.find(player => player.id !== leader.id && player.id !== infected.id && player.alive);
+  const result = applyRoleAction(game, { roleId: "grand-mechant-loup", action: "extra-attack", targetId: target.id }, leader.id);
+  assert.equal(result.night.extraWolfVictimId, target.id);
+});
+
+test("le Grand Méchant Loup perd sa seconde attaque dès qu'un loup ou un Chien-Loup est éliminé", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "grand-mechant-loup", count: 1 },
+    { roleId: "chien-loup", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const leader = game.players.find(player => player.roleId === "grand-mechant-loup");
+  const dog = game.players.find(player => player.roleId === "chien-loup");
+  const target = game.players.find(player => player.id !== leader.id && player.id !== dog.id && player.alive);
+  dog.alive = false;
+  assert.throws(() => applyRoleAction(game, { roleId: "grand-mechant-loup", action: "extra-attack", targetId: target.id }, leader.id), /déjà été éliminé/);
+});
