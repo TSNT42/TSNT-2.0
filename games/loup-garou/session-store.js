@@ -18,6 +18,9 @@ export function createSessionSnapshot(state, now = Date.now()) {
     exchangeUnlocked: state.exchangeUnlocked !== false,
     exchangeRemainingSeconds: Math.max(0, Number(state.exchangeRemainingSeconds) || 0),
     captainEnabled: state.captainEnabled !== false,
+    gardeChampetreEnabled: Boolean(state.gardeChampetreEnabled),
+    comedianRoleIds: Array.isArray(state.comedianRoleIds) ? state.comedianRoleIds.slice() : ["voyante", "renard", "corbeau"],
+    sectarianGroups: state.sectarianGroups && typeof state.sectarianGroups === "object" ? { ...state.sectarianGroups } : {},
   };
 }
 
