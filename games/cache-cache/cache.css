@@ -61,3 +61,6 @@
 
 .cache-volume{display:grid;align-content:center;gap:5px;flex:1 1 155px;min-width:130px;padding:8px 12px;border:1px solid var(--cache-line);border-radius:10px;color:var(--cache-muted);font-size:11px}
 .cache-volume input{width:100%;accent-color:var(--cache-green)}
+
+.cache-player-tooltip{border:0!important;border-radius:8px!important;background:#173b32!important;color:#fff!important;font-size:11px!important;font-weight:800!important;box-shadow:0 2px 8px #0003!important}
+.cache-player-tooltip:before{border-top-color:#173b32!important}
