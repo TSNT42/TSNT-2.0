@@ -32,14 +32,13 @@ function saveCustomQuestions(){
  localStorage.setItem("tsnt-quiz-custom-questions",JSON.stringify(customQuestions));
  categoryUI();renderCustomQuestions();
 }
-function addCustomQuestion(e){
- e.preventDefault();
+function addCustomQuestion(){
  const options=["a","b","c","d"].map(k=>$("#custom-"+k).value.trim());
  const correct=options[Number($("#custom-correct").value)];
  const prompt=$("#custom-prompt").value.trim();
  if(!prompt||options.some(x=>!x)||!correct){toast("Complète la question et ses quatre réponses.");return;}
  customQuestions.push({category:$("#custom-category").value.trim()||"Personnalisé",difficulty:$("#custom-difficulty").value,prompt,options,correctAnswer:correct,explanation:$("#custom-explanation").value.trim()});
- saveCustomQuestions();e.target.reset();$("#custom-category").value="Personnalisé";toast("Question ajoutée à ta banque personnelle !");
+ saveCustomQuestions();["custom-prompt","custom-a","custom-b","custom-c","custom-d","custom-explanation"].forEach(id=>$("#"+id).value="");$("#custom-category").value="Personnalisé";toast("Question ajoutée à ta banque personnelle !");
 }
 function exportCustomQuestions(){
  const blob=new Blob([JSON.stringify(customQuestions,null,2)],{type:"application/json"});
@@ -201,7 +200,7 @@ function initPublic(code){
  pollPublic();state.poll=setInterval(pollPublic,2200);
 }
 $("#create-form").addEventListener("submit",createGame);
-$("#custom-question-form").addEventListener("submit",addCustomQuestion);
+$("#custom-add").addEventListener("click",addCustomQuestion);
 $("#custom-export").addEventListener("click",exportCustomQuestions);
 $("#custom-import").addEventListener("change",e=>{if(e.target.files?.[0])importCustomQuestions(e.target.files[0]);e.target.value="";});
 $("#join-form").addEventListener("submit",joinGame);
