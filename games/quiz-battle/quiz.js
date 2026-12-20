@@ -119,27 +119,86 @@ function renderGame(s){
  const teamId=s.me?.teamId;
  const answered=(s.answers||[]).some(a=>a.teamId===teamId);
  if(state.session.localMode){
-  const selectedTeam=s.teams.find(t=>t.id===state.localBuzzTeamId);
-  const availableTeams=s.teams.filter(t=>!state.localAttemptedTeams.includes(t.id));
-  const teamButtons=s.teams.map(t=>'<button class="local-buzzer" data-local-team="'+t.id+'" style="--team:'+t.color+'" '+(state.localBuzzTeamId||state.localAttemptedTeams.includes(t.id)||s.room.revealed||s.room.status!=="running"?'disabled':'')+'><span>🔔</span><strong>'+escapeHtml(t.name)+'</strong><small>APPUYER POUR BUZZER</small></button>').join("");
-  $("#buzzer-controls").classList.add("hidden");
-  if(q.type==="buzzer"){
-   $("#answer-options").innerHTML='<div class="local-buzzer-zone"><p class="local-instruction">'+(selectedTeam?'🔔 '+escapeHtml(selectedTeam.name)+' a buzzé ! L’animateur valide la réponse.': 'Qui a buzzé en premier ?')+'</p><div class="local-buzzers">'+teamButtons+'</div></div>';
-   if(selectedTeam&&!s.room.revealed)$("#answer-options").innerHTML+='<div class="local-judge"><button class="primary-btn green-btn full" id="local-buzz-correct">Bonne réponse · +'+(q.points||10)+' pts</button><button class="secondary-btn full" id="local-buzz-wrong">Mauvaise réponse</button></div>';
-  }else{
-   const opts=q.options||[];
-   $("#answer-options").innerHTML='<div class="local-buzzer-zone"><p class="local-instruction">'+(selectedTeam?'🔔 '+escapeHtml(selectedTeam.name)+' a buzzé ! Choisissez sa réponse.':'Les réponses sont affichées : buzzez d’abord pour pouvoir en sélectionner une.')+'</p><div class="local-buzzers">'+teamButtons+'</div></div><div class="local-answer-zone"><h3>Les réponses possibles</h3><div class="local-answer-grid">'+opts.map((o,i)=>'<button class="answer-btn local-answer" data-local-answer="'+escapeHtml(o)+'" '+(!selectedTeam||s.room.revealed?'disabled':'')+'><span>'+String.fromCharCode(65+i)+'</span>'+escapeHtml(o)+'</button>').join("")+'</div></div>';
-  }
-  $("#answer-options").querySelectorAll("[data-local-team]").forEach(btn=>btn.addEventListener("click",()=>{state.localBuzzTeamId=btn.dataset.localTeam;renderGame(s);}));
-  $("#answer-options").querySelectorAll("[data-local-answer]").forEach(btn=>btn.addEventListener("click",()=>{
-   const correct=btn.dataset.localAnswer===q.correctAnswer;
-   if(correct){const t=s.teams.find(x=>x.id===state.localBuzzTeamId);if(t)t.score+=Number(q.points)||10;s.room.revealed=true;s.room.questionDeadline=null;$("#answer-feedback").textContent='✅ Bonne réponse pour '+(t?.name||"l’équipe")+' ! +'+(q.points||10)+' points.';playTone(880,.2);}
-   else{const team=s.teams.find(x=>x.id===state.localBuzzTeamId);state.localAttemptedTeams.push(state.localBuzzTeamId);state.localBuzzTeamId=null;$("#answer-feedback").textContent='❌ Mauvaise réponse pour '+(team?.name||"l’équipe")+' ! Une autre équipe peut tenter sa chance.';playTone(220,.2);}
+  const teams=s.teams.slice(0,2);
+  $("#game-panel").classList.add("single-device-game");
+  $("#scoreboard").classList.add("hidden");
+  $("#host-controls").classList.add("hidden");
+  $("#player-controls").classList.add("hidden");
+  $("#round-type").textContent=typeLabels[q.type]||"QUESTION";
+  $("#question-category").textContent=q.category.toUpperCase();
+  $("#question-progress").textContent=(q.position+1)+" / "+s.questionCount;
+  $("#question-text").textContent=q.prompt;
+  $("#hints").innerHTML="";
+  const opts=q.options||[];
+  const attempted=state.localAttemptedTeams||[];
+  const duelCards=teams.map((team,index)=>{
+   const done=attempted.includes(team.id);
+   const disabled=done||s.room.revealed||s.room.status!=="running";
+   return '<section class="duel-side '+(index===0?'duel-top':'duel-bottom')+'" style="--team:'+team.color+'">'+
+    '<div class="duel-team-head"><strong>'+escapeHtml(team.name)+'</strong><span>'+team.score+' pts</span></div>'+
+    '<div class="duel-timer" data-duel-timer>--</div>'+
+    '<div class="duel-question">'+escapeHtml(q.prompt)+'</div>'+
+    '<div class="duel-answers">'+opts.map((o,i)=>'<button class="duel-answer" data-duel-team="'+team.id+'" data-duel-answer="'+escapeHtml(o)+'" '+(disabled?'disabled':'')+'><b>'+String.fromCharCode(65+i)+'</b><span>'+escapeHtml(o)+'</span></button>').join("")+'</div>'+
+    (done&&!s.room.revealed?'<p class="duel-status">Réponse déjà tentée</p>':'')+
+   '</section>';
+  }).join("");
+  $("#answer-options").innerHTML='<div class="duel-board">'+duelCards+'</div>';
+  $("#answer-options").querySelectorAll("[data-duel-answer]").forEach(btn=>btn.addEventListener("click",()=>{
+   const teamId=btn.dataset.duelTeam,team=teams.find(t=>t.id===teamId);
+   if(!team||s.room.revealed||attempted.includes(teamId))return;
+   if(btn.dataset.duelAnswer===q.correctAnswer){
+    team.score+=Number(q.points)||10;s.room.revealed=true;s.room.questionDeadline=null;
+    $("#answer-feedback").textContent="🏆 "+team.name+" gagne "+(Number(q.points)||10)+" points !";
+    playTone(880,.2);
+   }else{
+    state.localAttemptedTeams.push(teamId);
+    $("#answer-feedback").textContent="Pas tout à fait pour "+team.name+" ! L’autre équipe peut tenter sa chance.";
+    if(teams.every(t=>state.localAttemptedTeams.includes(t.id))){s.room.revealed=true;s.room.questionDeadline=null;$("#answer-feedback").textContent="Aucune équipe n’a trouvé ! Réponse : "+q.correctAnswer;}
+    playTone(220,.2);
+   }
    renderRoom();
   }));
-  $("#answer-options").querySelector("#local-buzz-correct")?.addEventListener("click",()=>action("resolve_buzzer",{correct:true,points:q.points||10}));
-  $("#answer-options").querySelector("#local-buzz-wrong")?.addEventListener("click",()=>action("resolve_buzzer",{correct:false,penalty:0}));
- }else if(q.type==="buzzer"){
+  if(s.room.revealed&&q.correctAnswer)$("#answer-feedback").textContent+=(q.explanation?" — "+q.explanation:"");
+ }else{
+  $("#game-panel").classList.remove("single-device-game");
+  $("#scoreboard").classList.remove("hidden");
+  $("#host-controls").classList.toggle("hidden",!host);
+  $("#player-controls").classList.toggle("hidden",host);
+  if(q.type==="buzzer"){
+   $("#answer-options").innerHTML="";
+   if(host){
+    const team=s.teams.find(t=>t.id===s.room.buzzerTeamId);
+    $("#buzzer-controls").classList.toggle("hidden",!team||s.room.revealed);
+    $("#buzzer-team").textContent=team?"🔔 "+team.name+" a buzzé en premier !":"En attente du buzzer…";
+   }else{
+    const claimed=Boolean(s.room.buzzerTeamId)||s.room.revealed||s.room.status!=="running";
+    $("#answer-options").innerHTML='<button id="player-buzz" class="player-buzzer" '+(claimed?'disabled':'')+'>'+(claimed?"BUZZER BLOQUÉ":"🔔 BUZZER !")+'</button>';
+    $("#player-buzz")?.addEventListener("click",async()=>{try{await api("buzz",{roomId:s.room.id});playTone(880,.2);await poll();}catch(e){toast(e.message);}});
+   }
+  }else{
+   $("#buzzer-controls").classList.add("hidden");
+   if(q.options?.length){
+    $("#answer-options").innerHTML=q.options.map((o,i)=>'<button class="answer-btn" data-answer="'+escapeHtml(o)+'" '+(answered||s.room.revealed||s.room.status!=="running"?'disabled':'')+'><span>'+String.fromCharCode(65+i)+'</span>'+escapeHtml(o)+'</button>').join("");
+    $("#answer-options").querySelectorAll("[data-answer]").forEach(btn=>btn.addEventListener("click",async()=>{try{await api("answer",{roomId:s.room.id,answer:btn.dataset.answer});btn.classList.add("selected");$("#answer-feedback").textContent="Réponse envoyée à l'animateur !";playTone(560,.1);await poll();}catch(e){toast(e.message);}}));
+   }else $("#answer-options").innerHTML='<p class="form-note">Répondez oralement, l’animateur validera votre réponse.</p>';
+   if(answered&&!s.room.revealed)$("#answer-feedback").textContent="✓ Votre équipe a répondu. Patientez jusqu'à la révélation.";
+  }
+  if(s.room.revealed&&q.correctAnswer){
+   $("#answer-feedback").textContent="Bonne réponse : "+q.correctAnswer+(q.explanation?" — "+q.explanation:"");
+   $("#answer-options").querySelectorAll("[data-answer]").forEach(btn=>{btn.disabled=true;if(btn.dataset.answer===q.correctAnswer)btn.classList.add("correct");});
+  }
+  if(host){
+   $("#host-status").textContent=s.room.status==="paused"?"⏸ Partie en pause":s.room.revealed?"Réponse révélée. Prêt pour la suite ?":"Question en cours · surveille le chronomètre.";
+   $("#reveal-hint").classList.toggle("hidden",q.type!=="mystery"||s.room.revealed||(q.hints||[]).length===0);
+   $("#reveal-answer").classList.toggle("hidden",q.type==="buzzer"||s.room.revealed);
+   $("#pause-game").classList.toggle("hidden",s.room.revealed);
+   $("#pause-game").textContent=s.room.status==="paused"?"▶ Reprendre":"⏸ Mettre en pause";
+   $("#next-question").classList.toggle("hidden",!s.room.revealed);
+   $("#score-team").innerHTML=s.teams.map(t=>'<option value="'+t.id+'">'+escapeHtml(t.name)+'</option>').join("");
+  }else{
+   const team=s.teams.find(t=>t.id===teamId);$("#player-team").textContent=team?"Tu joues avec "+team.name:"Ton équipe";
+  }
+ }}else if(q.type==="buzzer"){
   $("#answer-options").innerHTML="";
   if(host){
    const team=s.teams.find(t=>t.id===s.room.buzzerTeamId);
@@ -180,7 +239,7 @@ function renderTimer(){
  let seconds=0;
  if(s.room.status==="paused")seconds=Math.ceil(Number(s.room.pausedRemainingMs||0)/1000);
  else if(s.room.questionDeadline)seconds=Math.max(0,Math.ceil((new Date(s.room.questionDeadline).getTime()-Date.now())/1000));
- $("#timer").textContent=seconds;$("#timer").classList.toggle("danger",seconds<=5);
+ $("#timer").textContent=seconds;$("#timer").classList.toggle("danger",seconds<=5);document.querySelectorAll("[data-duel-timer]").forEach(el=>{el.textContent=seconds;el.classList.toggle("danger",seconds<=5);});
  const q=s.question;
  if(seconds===0&&state.session?.role==="organizer"&&s.room.status==="running"&&!s.room.revealed&&q&&state.autoRevealFor!==q.id&&!(q.type==="buzzer"&&s.room.buzzerTeamId)){state.autoRevealFor=q.id;action("reveal");}
 }
