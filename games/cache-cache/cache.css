@@ -36,3 +36,10 @@
   .cache-room-actions .cache-button{width:100%;min-width:0;padding:10px 8px}
   #live-map{height:48vh;min-height:280px}
 }
+
+.cache-manual-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(120px,1fr) minmax(120px,1fr);align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--cache-line)}
+.cache-manual-row select,.cache-team-names input{width:100%;min-width:0;min-height:38px;border:1px solid #dce5dd;border-radius:8px;background:#fff;padding:6px 9px;color:var(--cache-green);font:inherit;font-size:12px}
+.cache-team-names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0 16px}
+.cache-team-names>strong{grid-column:1/-1}
+.cache-team-names label{display:grid;gap:4px;font-size:11px;color:var(--cache-muted)}
+@media(max-width:640px){.cache-manual-row{grid-template-columns:1fr 1fr}.cache-manual-row>span{grid-column:1/-1}.cache-team-names{grid-template-columns:1fr}}
