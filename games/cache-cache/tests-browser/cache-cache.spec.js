@@ -22,10 +22,12 @@ test("partie multi-téléphones : création, GPS, rôles et lancement", async ({
   await hostPage.goto("/");
   await hostPage.locator("#draw-zone").click();
   const map = await hostPage.locator("#cache-map").boundingBox();
-  await hostPage.mouse.click(map.x + 120, map.y + 110);
-  await hostPage.mouse.click(map.x + 300, map.y + 110);
-  await hostPage.mouse.click(map.x + 300, map.y + 280);
-  await hostPage.mouse.click(map.x + 120, map.y + 280);
+  const centerX = map.x + map.width / 2;
+  const centerY = map.y + map.height / 2;
+  await hostPage.mouse.click(centerX - 120, centerY - 100);
+  await hostPage.mouse.click(centerX + 120, centerY - 100);
+  await hostPage.mouse.click(centerX + 120, centerY + 100);
+  await hostPage.mouse.click(centerX - 120, centerY + 100);
   await hostPage.locator("#draw-zone").click();
   await hostPage.locator("#create-room").click();
   await expect(hostPage.locator("#room-panel")).toBeVisible();
