@@ -52,30 +52,40 @@ export const QUESTION_BANK = [
 ];
 export const CATEGORIES = [...new Set(QUESTION_BANK.map(q => q.category))].sort((a,b)=>a.localeCompare(b,"fr"));
 export function buildQuestions(categories, count, extras = [], difficulty = "all") {
-  const pool = [...QUESTION_BANK, ...extras].filter(q => (!categories.length || categories.includes(q.category)) && (difficulty === "all" || q.difficulty === difficulty));
-  const shuffled = [...pool].sort(() => Math.random() - .5);
+  const valid = [...QUESTION_BANK, ...extras].filter(q => {
+    if (!q || typeof q.prompt !== "string" || !q.prompt.trim()) return false;
+    const opts = Array.isArray(q.options) ? q.options.map(x => String(x ?? "").trim()).filter(Boolean) : [];
+    const answer = String(q.correctAnswer ?? "").trim();
+    return opts.length >= 2 && answer && opts.includes(answer) &&
+      (!categories.length || categories.includes(q.category)) &&
+      (difficulty === "all" || q.difficulty === difficulty);
+  });
+  const shuffled = [...valid].sort(() => Math.random() - .5);
   const picked = Array.from({length:Math.min(count,shuffled.length)},(_,i)=>({...shuffled[i]}));
-  const types = ["classic","true_false","buzzer","mystery","classic","final"];
+  // Chaque manche reste un quiz à choix : aucune manche ne peut arriver sans réponses.
+  const types = ["classic","true_false","mystery","classic","final"];
   return picked.map((q,i)=>{
+    const originalAnswer=String(q.correctAnswer).trim();
+    const cleanOptions=q.options.map(x=>String(x).trim()).filter(Boolean);
+    let prompt=q.prompt, options=[...cleanOptions], answer=originalAnswer;
+    let explanation=q.explanation||"";
     const type=types[i % types.length];
-    let answer=String(q.correctAnswer||"");
-    let prompt=q.prompt, options=q.options||[], explanation=q.explanation||"";
     if(type==="true_false"){
-      const candidate=Math.random()<.5?answer:(q.options||[]).filter(option=>option!==answer)[Math.floor(Math.random()*Math.max(1,(q.options||[]).length-1))]||answer;
-      const isTrue=candidate===answer;
+      const candidate=Math.random()<.5?originalAnswer:(cleanOptions.filter(option=>option!==originalAnswer)[Math.floor(Math.random()*Math.max(1,cleanOptions.length-1))]||originalAnswer);
+      const isTrue=candidate===originalAnswer;
       prompt="Vrai ou faux : « "+candidate+" » est la bonne réponse à la question : "+q.prompt;
       options=["Vrai","Faux"];answer=isTrue?"Vrai":"Faux";
-      explanation="La réponse attendue à la question était : "+q.correctAnswer+".";
+      explanation="La réponse attendue à la question était : "+originalAnswer+".";
     }
     const mysteryHints=type==="mystery"?[
-      "La réponse comporte "+answer.replaceAll(" ","").length+" caractère(s).",
-      "La réponse commence par la lettre « "+answer.charAt(0).toLocaleUpperCase("fr")+" ».",
+      "La réponse comporte "+originalAnswer.replaceAll(" ","").length+" caractère(s).",
+      "La réponse commence par la lettre « "+originalAnswer.charAt(0).toLocaleUpperCase("fr")+" ».",
       "Le thème de cette énigme est : "+q.category+"."
     ]:[];
-    return {
-      ...q,type,prompt,options,correctAnswer:answer,explanation,
-      hints:mysteryHints,
-      points:type==="final"||type==="mystery"?30:10,
-    };
+    // Défense finale : on ne livre jamais une question dont la bonne réponse est absente des choix.
+    if(options.length<2 || !options.includes(answer)) {
+      options=[...cleanOptions];answer=originalAnswer;
+    }
+    return {...q,type,prompt,options,correctAnswer:answer,explanation,hints:mysteryHints,points:type==="final"||type==="mystery"?30:10};
   });
 }
