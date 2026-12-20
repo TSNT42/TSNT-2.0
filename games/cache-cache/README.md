@@ -37,7 +37,8 @@ Les navigateurs mobiles peuvent suspendre le GPS, les minuteries et l'audio lors
 - [x] Affichage privé du rôle du joueur.
 - [x] Envoi GPS et visibilité des positions limitée aux chasseurs et à l'organisateur.
 - [x] Compte à rebours synchronisé et signal sonore au changement d'indice (application active).
-- [x] Tolérance de sortie de zone côté serveur et contamination.
+- [x] Tolérance de sortie de zone côté serveur, alertes organisateur et contamination.
+- [x] Historique horodaté des joueurs trouvés, contaminés et incidents de zone.
 - [x] Historique de trouvé/contaminé et suppression des positions à la fin.
 - [x] Tests unitaires et tests d’intégration automatisés.
 - [ ] Tests navigateur multi-appareils à valider dans la CI.
