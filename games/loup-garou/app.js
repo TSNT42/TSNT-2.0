@@ -24,6 +24,8 @@ let exchangeEndsAt = null;
 let exchangeUnlocked = true;
 let selectedScapegoatIds = [];
 let selectedVoterId = null;
+let nightTargetMode = null;
+let sorceressPending = null;
 let comedianRoleIds = ["voyante", "renard", "corbeau"];
 let sectarianGroups = {};
 const COMEDIAN_ROLE_OPTIONS = ["voyante", "renard", "corbeau", "salvateur"];
@@ -43,10 +45,12 @@ const narration = () => {
   if (game.phase === "night") {
     const action = currentNightAction(game);
     if (!action) return "Tous les rôles ont agi. Le village peut se réveiller.";
+    if (action.roleId === "voyante") return "La Voyante se réveille. Elle me montre du doigt le joueur dont elle veut découvrir le rôle. Narrateur : touchez le joueur désigné sur la table.";
+    if (action.roleId === "sorciere") return "La Sorcière se réveille. Veut-elle utiliser une potion ? Pouce en l’air pour oui, pouce en bas pour non.";
     const actorNames = action.actorIds.map((id) => game.players.find((p) => p.id === id)?.name).filter(Boolean);
     return (role(action.roleId)?.name || action.roleId) + " se réveille" +
-      (actorNames.length ? " : " + actorNames.join(", ") + ", à vous de jouer." : ".") +
-      " Présente le téléphone au joueur concerné.";
+      (actorNames.length ? " : " + actorNames.join(", ") + "." : ".") +
+      " Le narrateur suit les indications et enregistre le choix du joueur.";
   }
   if (game.phase === "second-vote") return "Le Juge Bègue a demandé un second vote. Aucun débat supplémentaire : le village vote immédiatement.";
   return game.history.length ? game.history[game.history.length - 1].text : "Le village attend les instructions du maître du jeu.";
@@ -267,8 +271,10 @@ function controls() {
     if (!action) return '<div class="action-card"><b>La nuit est terminée</b><p>Toutes les actions prévues ont été traitées.</p><button class="gold-button full-width" id="resolve-night">Réveiller le village →</button></div>';
     const r = role(action.roleId), actors = action.actorIds.map((id) => game.players.find((p)=>p.id===id)?.name).filter(Boolean);
     const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage","petite-fille-detection","chien-loup","deux-soeurs","trois-freres","juge-begue","comedien","singe-savant","puissante-mere-des-loups","pyromane","gitane"].includes(action.roleId);
+    if (action.roleId === "voyante") return '<div class="action-card narrator-role-card"><span class="section-kicker">ACTION DE LA VOYANTE</span><h2>La Voyante se réveille</h2><p>Lis la consigne à voix haute. La Voyante désigne un joueur du doigt, puis touche sa place sur le plateau pour afficher sa carte en grand.</p><button class="gold-button full-width" id="start-seer">👁️ Attendre la désignation</button></div>';
+    if (action.roleId === "sorciere") return sorceressPanel();
     return '<div class="action-card"><span class="section-kicker">PROCHAIN RÔLE</span><h2>' + esc(r?.name || action.roleId) + '</h2><p>' + esc(actors.join(", ")) + '</p>' +
-      (interactive ? '<button class="gold-button full-width" id="interact">Présenter le téléphone →</button>' : '<p>Pas d’interaction disponible pour ce rôle dans cette version.</p><button class="soft-button full-width" id="skip">Passer ce rôle</button>') + '</div>';
+      (interactive ? '<button class="gold-button full-width" id="interact">Ouvrir les choix du narrateur →</button>' : '<p>Pas d’interaction disponible pour ce rôle dans cette version.</p><button class="soft-button full-width" id="skip">Passer ce rôle</button>') + '</div>';
   }
   if (game.phase === "captain-election") return '<div class="action-card"><span class="section-kicker">PREMIER JOUR</span><h2>Élection du Capitaine</h2><p>Après le vote public du village, désigne ici la personne élue. Sa voix comptera double et elle départagera les égalités.</p>' + living().map(p => '<button class="soft-button full-width" data-elect-captain="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div>';
   if (game.phase === "day" || game.phase === "second-vote") {
@@ -310,7 +316,56 @@ function controls() {
   if (game.phase === "finished") return '<div class="action-card winner-card"><h2>' + (game.winner==="ange"?"Victoire de l’Ange":game.winner==="amoureux"?"Victoire des amoureux":game.winner==="abominable-sectaire"?"Victoire de l’Abominable Sectaire":game.winner==="village"?"Victoire du village":game.winner==="joueur-de-flute"?"Victoire du Joueur de Flûte":game.winner==="loup-garou-blanc"?"Victoire du Loup-Garou Blanc":"Victoire des loups") + '</h2><p>La partie est terminée. Touchez les cartes pour revoir les rôles.</p><button class="gold-button full-width" id="new-game">Rejouer →</button></div>';
   return "";
 }
+function sorceressPanel() {
+  const action = currentNightAction(game);
+  const actor = game.players.find((p) => p.id === action?.actorIds?.[0]);
+  if (!actor) return "";
+  actor.potions = actor.potions || { save: true, kill: true };
+  const canSave = Boolean(game.night.wolfVictimId && actor.potions.save && !game.night.saved);
+  const canKill = Boolean(actor.potions.kill);
+  if (!sorceressPending) {
+    return '<div class="action-card narrator-role-card"><span class="section-kicker">ACTION DE LA SORCIÈRE</span><h2>La Sorcière se réveille</h2><p>Demande-lui : « Veux-tu utiliser une potion ? »</p><div class="sorceress-yes-no"><button class="gold-button full-width" id="witch-yes"><span>👍</span> OUI, UTILISER UNE POTION</button><button class="soft-button full-width" id="witch-no"><span>👎</span> NON, NE RIEN FAIRE</button></div></div>';
+  }
+  if (sorceressPending.stage === "choose") {
+    return '<div class="action-card narrator-role-card"><span class="section-kicker">CHOIX DE LA POTION</span><h2>Quelle potion souhaite-t-elle utiliser ?</h2>' +
+      (canSave ? '<button class="gold-button full-width" id="witch-save">🧪 Potion de vie — sauver ' + esc(game.players.find(p => p.id === game.night.wolfVictimId)?.name || "la victime") + '</button>' : '<p class="selection-count">Potion de vie indisponible cette nuit.</p>') +
+      (canKill ? '<button class="gold-button full-width" id="witch-kill">☠️ Potion de mort — choisir une victime</button>' : '<p class="selection-count">Potion de mort déjà utilisée.</p>') +
+      '<button class="soft-button full-width" id="witch-finish">Ne rien utiliser de plus →</button></div>';
+  }
+  if (sorceressPending.stage === "target") {
+    return '<div class="action-card narrator-role-card"><span class="section-kicker">POTION DE MORT</span><h2>La Sorcière désigne une victime</h2><p>Touche sur le plateau le joueur qu’elle montre du doigt.</p><button class="soft-button full-width" id="witch-cancel-target">Annuler le choix</button></div>';
+  }
+  if (sorceressPending.stage === "confirm") {
+    const target = game.players.find(p => p.id === sorceressPending.targetId);
+    return '<div class="action-card narrator-role-card"><span class="section-kicker">CONFIRMATION</span><h2>Éliminer ' + esc(target?.name || "ce joueur") + ' ?</h2><p>Vérifie que c’est bien la personne désignée par la Sorcière.</p><button class="gold-button full-width" id="witch-confirm-target">Confirmer la potion de mort</button><button class="soft-button full-width" id="witch-cancel-target">Choisir un autre joueur</button></div>';
+  }
+  return '<div class="action-card narrator-role-card"><span class="section-kicker">POTION UTILISÉE</span><h2>Souhaite-t-elle utiliser l’autre potion ?</h2><p>Le choix déjà effectué est conservé.</p><button class="gold-button full-width" id="witch-more" ' + ((!actor.potions.save || !canSave) && !actor.potions.kill ? "disabled" : "") + '>Choisir une autre potion</button><button class="soft-button full-width" id="witch-finish">Terminer le tour de la Sorcière →</button></div>';
+}
+function finishSorceressTurn() {
+  const action = currentNightAction(game);
+  const actorId = action?.actorIds?.[0];
+  if (!actorId || !sorceressPending) return;
+  try {
+    game = applyRoleAction(game, { roleId: "sorciere", action: "brew", save: sorceressPending.save, targetId: sorceressPending.targetId }, actorId);
+    sorceressPending = null;
+    nightTargetMode = null;
+    game = advanceNight(game);
+    renderGame();
+  } catch (error) {
+    alert(error.message);
+    renderGame();
+  }
+}
 function bindGame() {
+  $("#start-seer")?.addEventListener("click", () => { nightTargetMode = "seer"; renderGame(); });
+  $("#witch-yes")?.addEventListener("click", () => { const a=currentNightAction(game); const p=game.players.find(x=>x.id===a?.actorIds?.[0]); if(p){p.potions=p.potions||{save:true,kill:true};sorceressPending={save:false,targetId:null,stage:"choose"};renderGame();} });
+  $("#witch-no")?.addEventListener("click", () => { sorceressPending=null; nightTargetMode=null; game=advanceNight(game); renderGame(); });
+  $("#witch-save")?.addEventListener("click", () => { sorceressPending.save=true; sorceressPending.stage="after"; renderGame(); });
+  $("#witch-kill")?.addEventListener("click", () => { nightTargetMode="sorceress-poison"; sorceressPending.stage="target"; renderGame(); });
+  $("#witch-cancel-target")?.addEventListener("click", () => { nightTargetMode=null; sorceressPending.targetId=null; sorceressPending.stage="choose"; renderGame(); });
+  $("#witch-confirm-target")?.addEventListener("click", () => { nightTargetMode=null; sorceressPending.stage="after"; renderGame(); });
+  $("#witch-more")?.addEventListener("click", () => { sorceressPending.stage="choose"; renderGame(); });
+  $("#witch-finish")?.addEventListener("click", finishSorceressTurn);
   $("#begin-night")?.addEventListener("click",()=>{stopExchangeTimer();game=startNight(game);renderGame();});
   $("#skip")?.addEventListener("click",()=>{game=advanceNight(game);renderGame();});
   $("#resolve-night")?.addEventListener("click",()=>{game=resolveNight(game);voteMode=false;if(game.phase==="day")startExchangeTimer();renderGame();});
@@ -340,6 +395,20 @@ function bindGame() {
   $("#scapegoat-forbid")?.addEventListener("click",()=>{game=resolveScapegoatChoice(game,"forbid",selectedScapegoatIds);selectedScapegoatIds=[];renderGame();});
   root.querySelectorAll("[data-player]").forEach((b)=>b.addEventListener("click",()=>{
     const p=game.players.find(x=>x.id===b.dataset.player);
+    if (nightTargetMode === "seer") {
+      if (!p?.alive || p.id === currentNightAction(game)?.actorIds?.[0]) return;
+      nightTargetMode = null;
+      const description = role(p.roleId)?.summary || "Aucune description disponible.";
+      modal("Vision de la Voyante", '<div class="role-reveal seer-role-reveal"><span class="role-seal">' + (p.camp === "loups" ? "♟" : "♙") + '</span><small>CARTE DE ' + esc(p.name.toLocaleUpperCase("fr-FR")) + '</small><h3>' + esc(p.roleName) + '</h3><p>' + esc(description) + '</p></div><p class="seer-private-note">Montre cette carte uniquement à la Voyante.</p>', true, () => { game=advanceNight(game); renderGame(); });
+      return;
+    }
+    if (nightTargetMode === "sorceress-poison") {
+      if (!p?.alive || p.id === currentNightAction(game)?.actorIds?.[0]) return;
+      sorceressPending.targetId = p.id;
+      sorceressPending.stage = "confirm";
+      renderGame();
+      return;
+    }
     if(voteMode && ["day","second-vote"].includes(game.phase) && p.alive){
       if(game.scapegoatRestriction?.day===game.day || Boolean(game.captainId && game.players.find(x=>x.id===game.captainId)?.alive)){
         if(!selectedVoterId){
@@ -385,10 +454,13 @@ function openInteraction() {
 function showPlayer(p) {
   modal(p.name,'<div class="role-reveal"><span class="role-seal">' + (p.camp==="loups"?"♟":"♙") + '</span><small>' + esc(p.camp.toUpperCase()) + '</small><h3>' + esc(p.roleName) + '</h3><p>' + esc(role(p.roleId)?.summary||"") + '</p><b>' + (p.alive?"Encore en jeu":"Éliminé") + '</b></div>',true);
 }
-function modal(title,body,html=false) {
+function modal(title,body,html=false,onClose=null) {
   const host=$("#modal");
   host.innerHTML='<div class="modal-backdrop"><section class="info-modal"><button class="modal-close">×</button><span class="section-kicker">TSNT GAMES</span><h2>'+esc(title)+'</h2><div class="modal-content">'+(html?body:"<p>"+esc(body)+"</p>")+'</div><button class="soft-button full-width close-modal">Fermer</button></section></div>';
-  host.querySelectorAll(".modal-close,.close-modal,.modal-backdrop").forEach((b)=>b.addEventListener("click",(e)=>{if(e.target===b)host.replaceChildren();}));
+  let closed=false;
+  const close=()=>{if(closed)return;closed=true;host.replaceChildren();if(onClose)onClose();};
+  host.querySelectorAll(".modal-close,.close-modal").forEach((b)=>b.addEventListener("click",close));
+  host.querySelector(".modal-backdrop")?.addEventListener("click",(e)=>{if(e.target===e.currentTarget)close();});
 }
 
 function persistGame() {
@@ -447,5 +519,5 @@ function startExchangeTimer(remainingSeconds = exchangeDurationSeconds) {
   }, 250);
 }
 
-function restart(){if(confirm("Abandonner la partie et revenir à la préparation ?")){stopExchangeTimer();clearSession(window.localStorage);game=null;voteMode=false;distributionInProgress=false;distributionIndex=0;distributionRevealed=false;setupStep="players";rosterSlots=Math.max(5,names.length);setup();}}
+function restart(){if(confirm("Abandonner la partie et revenir à la préparation ?")){stopExchangeTimer();clearSession(window.localStorage);game=null;voteMode=false;nightTargetMode=null;sorceressPending=null;distributionInProgress=false;distributionIndex=0;distributionRevealed=false;setupStep="players";rosterSlots=Math.max(5,names.length);setup();}}
 setup();
