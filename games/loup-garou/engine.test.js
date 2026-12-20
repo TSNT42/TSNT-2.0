@@ -1024,6 +1024,11 @@ test("le Garde Champêtre est une fonction publique qui nécessite le Capitaine"
     { roleId: "loup-garou", count: 1 },
     { roleId: "simple-villageois", count: 7 },
   ], { captainEnabled: false, gardeChampetreEnabled: true }), /nécessite l’élection d’un Capitaine/);
+  assert.throws(() => createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "garde-champetre", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: true }), /fonction publique/);
 });
 
 test("un joueur nommé Capitaine ne peut pas conserver la fonction de Garde Champêtre", () => {
