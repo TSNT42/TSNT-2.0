@@ -3,6 +3,8 @@
 Ce plan doit être exécuté sur un vrai téléphone avant toute intégration à la version de production. Le mode cible est un seul téléphone partagé au centre de la table, avec un maître du jeu.
 
 ## Préparation
+- [ ] Se connecter à TSNT-2.0, ouvrir l’onglet « TSNT Games », puis lancer le Loup-Garou dans un nouvel onglet.
+- [ ] Vérifier que l’adresse directe `/games/loup-garou/` ouvre également le module.
 - [ ] Ouvrir `games/loup-garou/index.html` dans un navigateur mobile ou via l'hébergement de prévisualisation.
 - [ ] Vérifier l'affichage en portrait et en paysage ; le mode paysage doit rester confortable.
 - [ ] Créer une partie avec 8 joueurs, puis vérifier les noms, la composition, le Capitaine et le minuteur d'échange réglé par défaut à 1 minute.
