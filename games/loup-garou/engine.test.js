@@ -1221,3 +1221,56 @@ test("le Colosse peut aussi entraîner un attaquant après la seconde attaque du
   assert.equal(currentDeathReaction(result).type, "colossus-choice");
   assert.equal(result.players.find(player => player.id === colossus.id).alive, false);
 });
+
+
+test("la seconde attaque du Grand Méchant Loup déclenche aussi la marionnette", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "grand-mechant-loup", count: 1 },
+    { roleId: "marionnettiste", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const puppet = game.players.find(player => player.roleId === "marionnettiste");
+  game.night.extraWolfVictimId = puppet.id;
+  game.night.wolfActorIds = game.players.filter(player => player.camp === "loups").map(player => player.id);
+  const result = resolveNight(game);
+  const survivor = result.players.find(player => player.id === puppet.id);
+  assert.equal(survivor.alive, true);
+  assert.equal(survivor.puppetUsed, true);
+  assert.equal(survivor.silenced, true);
+});
+
+test("la seconde attaque du Grand Méchant Loup consomme la protection de l'Ancien", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "grand-mechant-loup", count: 1 },
+    { roleId: "ancien", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const ancient = game.players.find(player => player.roleId === "ancien");
+  ancient.ancientLives = 1;
+  game.night.extraWolfVictimId = ancient.id;
+  game.night.wolfActorIds = game.players.filter(player => player.camp === "loups").map(player => player.id);
+  const result = resolveNight(game);
+  const survivor = result.players.find(player => player.id === ancient.id);
+  assert.equal(survivor.alive, true);
+  assert.equal(survivor.ancientLives, 0);
+});
+
+test("la seconde attaque du Grand Méchant Loup déclenche l'épée rouillée du Chevalier", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "grand-mechant-loup", count: 1 },
+    { roleId: "chevalier-epee-rouillee", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const knight = game.players.find(player => player.roleId === "chevalier-epee-rouillee");
+  const wolves = game.players.filter(player => player.camp === "loups");
+  knight.seat = 0;
+  wolves[0].seat = 1;
+  wolves[1].seat = 7;
+  game.night.extraWolfVictimId = knight.id;
+  game.night.wolfActorIds = wolves.map(player => player.id);
+  const result = resolveNight(game);
+  assert.equal(result.rustedWolfId, wolves[1].id);
+});
