@@ -171,6 +171,21 @@ Deno.serve(async req => {
           }).eq("id", roomId).lt("hint_number", calculatedHint).select("*").maybeSingle();
           if (data) {
             currentRoom = data;
+            await db.from("cache_players").update({
+              hint_location: null, hint_accuracy_m: null, hint_location_updated_at: null, hint_number: calculatedHint,
+            }).eq("room_id", roomId);
+            const { data: hiddenTargets = [], error: targetError } = await db.from("cache_players")
+              .select("id,location,accuracy_m,location_updated_at")
+              .eq("room_id", roomId).eq("status", "connected").in("role", ["hider","survivor"]);
+            if (targetError) throw targetError;
+            for (const target of hiddenTargets) {
+              if (!target.location) continue;
+              const { error: snapshotError } = await db.from("cache_players").update({
+                hint_location: target.location, hint_accuracy_m: target.accuracy_m,
+                hint_location_updated_at: target.location_updated_at, hint_number: calculatedHint,
+              }).eq("id", target.id);
+              if (snapshotError) throw snapshotError;
+            }
             await event(roomId, "gps_hint", null, { hintNumber: calculatedHint, sentAt: nowIso() });
           } else currentRoom = await roomById(roomId) || room;
         }
@@ -185,7 +200,7 @@ Deno.serve(async req => {
           const { data: finished } = await db.from("cache_rooms").update({ status: "finished", finished_reason: reason }).eq("id", roomId).eq("status", "running").select("*").maybeSingle();
           if (finished) {
             currentRoom = finished;
-            await db.from("cache_players").update({ location: null, location_updated_at: null, accuracy_m: null, outside_since: null }).eq("room_id", roomId);
+            await db.from("cache_players").update({ location: null, location_updated_at: null, accuracy_m: null, outside_since: null, hint_location: null, hint_accuracy_m: null, hint_location_updated_at: null, hint_number: 0 }).eq("room_id", roomId);
             await event(roomId, "game_finished", null, { reason });
           }
         }
@@ -193,8 +208,17 @@ Deno.serve(async req => {
       const canSeeAll = actor === "organizer";
       const canHunt = actor === "player" && ["hunter", "infected"].includes(player.role);
       const visible = players.map((p: any) => {
-        const showPosition = canSeeAll || (canHunt && (p.role === "hider" || p.role === "survivor") && p.status === "connected");
-        const safe = publicPlayer(p, showPosition);
+        const isHiddenTarget = ["hider","survivor"].includes(p.role) && p.status === "connected";
+        const liveLocation = canSeeAll && p.location && p.status === "connected" ? p.location : null;
+        const hintLocation = canHunt && isHiddenTarget && currentRoom.hint_number > 0 &&
+          Number(p.hint_number) === Number(currentRoom.hint_number) ? p.hint_location : null;
+        const safe = publicPlayer(p, false);
+        if (liveLocation) safe.location = liveLocation;
+        else if (hintLocation) {
+          safe.location = hintLocation;
+          safe.accuracyM = p.hint_accuracy_m;
+          safe.locationUpdatedAt = p.hint_location_updated_at;
+        }
         if (actor === "player" && !canHunt && p.id !== player.id) safe.role = "unassigned";
         return safe;
       });
@@ -238,7 +262,7 @@ Deno.serve(async req => {
         reason = "Sortie de la zone de jeu";
         if (room.mode === "infected") updatedRole = "infected";
         else updatedStatus = "found";
-        patch.role = updatedRole; patch.status = updatedStatus; patch.found_at = stamp; patch.found_reason = reason; patch.outside_since = null;
+        patch.role = updatedRole; patch.status = updatedStatus; patch.found_at = stamp; patch.found_reason = reason; patch.outside_since = null; patch.hint_location = null; patch.hint_accuracy_m = null; patch.hint_location_updated_at = null; if (updatedStatus === "found") { patch.location = null; patch.location_updated_at = null; patch.accuracy_m = null; }
       }
       const { error } = await db.from("cache_players").update(patch).eq("id", player.id);
       if (error) throw error;
