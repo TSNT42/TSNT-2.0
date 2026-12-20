@@ -83,7 +83,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
 - [x] Mode local sans Supabase retenu ; aucune synchronisation multi-appareils prévue.
 - [ ] Intégration dans le menu TSNT-2.0 après validation du prototype.
-- [ ] Tests manuels sur téléphone partagé, orientation paysage et scénarios complets avant fusion.
+- [ ] Exécuter le plan de recette manuelle sur téléphone partagé : `MANUAL_TEST_PLAN.md`.
 
 
 ## Victoire des amoureux de camps opposés
@@ -204,3 +204,6 @@ Le Garde Champêtre est traité comme une fonction publique, et non comme une ca
 ## Limites d'extensions et matériel physique
 
 Le module couvre les cartes personnages listées dans le catalogue et les pouvoirs explicitement décrits ci-dessus. Certains éléments d'extension restent volontairement liés au matériel physique : les cartes Spiritisme de la Gitane et les cartes Événement du Garde Champêtre doivent être fournies par le jeu. Les effets des cartes Événement sont annoncés et consignés dans le journal, mais ne sont pas automatiquement interprétés par le moteur. Les autres pouvoirs de bâtiments du Village (Fermier, Confesseur, Rebouteux, Bailli, etc.) ne sont pas inclus dans ce périmètre. Le Pyromane utilise une adaptation numérique où chaque siège représente une maison.
+
+
+Le plan de recette manuelle est dans [MANUAL_TEST_PLAN.md](./MANUAL_TEST_PLAN.md). Il reste à exécuter sur un vrai téléphone avant toute intégration en production.
