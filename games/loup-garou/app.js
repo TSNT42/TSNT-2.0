@@ -27,6 +27,7 @@ let selectedScapegoatIds = [];
 let selectedVoterId = null;
 let nightTargetMode = null;
 let sorceressPending = null;
+let tableVisible = false;
 let comedianRoleIds = ["voyante", "renard", "corbeau"];
 let sectarianGroups = {};
 const COMEDIAN_ROLE_OPTIONS = ["voyante", "renard", "corbeau", "salvateur"];
@@ -222,13 +223,15 @@ function renderDistribution() {
 function renderGame() {
   if (interactionHandle) { interactionHandle.close(); interactionHandle = null; }
   const last = narration();
+  const tableRequired = Boolean(nightTargetMode) || voteMode;
+  const showTable = tableVisible || tableRequired;
   root.innerHTML = [
     '<section class="game-shell ' + (game.phase === "night" ? "night-scene" : "day-scene") + '"><header class="game-topbar"><div class="game-brand"><span class="brand-emblem small">☾</span><div><b>TSNT GAMES</b><small>LE LOUP-GAROU</small></div></div>',
     '<div class="phase-chip ' + (game.phase === "night" ? "night" : game.phase === "finished" ? "finished" : "day") + '">' + phaseName() + '</div>',
-    '<div class="topbar-actions"><span class="living-counter">' + living().length + ' <small>/ ' + game.players.length + ' en vie</small></span><button class="voice-toggle ' + (voiceEnabled ? "is-on" : "") + '" id="voice-toggle">' + (voiceEnabled ? "Voix ON" : "Voix OFF") + '</button><button class="icon-button" id="restart">↺</button></div></header>',
-    '<div class="table-layout"><section class="table-stage"><div class="village-table"><div class="table-center"><div class="center-moon">' + (game.phase === "night" ? "☾" : "☀") + '</div><span>' + phaseName() + '</span><strong>' + (game.phase === "setup" ? "Les rôles sont distribués" : game.phase === "night" ? "Le village dort" : game.phase === "death-reaction" ? "Le Chasseur agit" : game.phase === "finished" ? "Partie terminée" : "Place au débat") + '</strong><small>' + (game.phase === "night" ? "Nuit " + game.day : "Journée " + game.day) + '</small></div>',
+    '<div class="topbar-actions"><span class="living-counter">' + living().length + ' <small>/ ' + game.players.length + ' en vie</small></span><button class="table-toggle" id="table-toggle" ' + (tableRequired ? 'disabled' : '') + '>' + (tableRequired ? '👥 Table nécessaire' : showTable ? '✕ Masquer la table' : '👥 Voir la table') + '</button><button class="voice-toggle ' + (voiceEnabled ? "is-on" : "") + '" id="voice-toggle">' + (voiceEnabled ? "Voix ON" : "Voix OFF") + '</button><button class="icon-button" id="restart">↺</button></div></header>',
+    '<div class="table-layout ' + (showTable ? "table-visible" : "table-hidden") + '"><section class="table-stage"><div class="village-table"><div class="table-center"><div class="center-moon">' + (game.phase === "night" ? "☾" : "☀") + '</div><span>' + phaseName() + '</span><strong>' + (game.phase === "setup" ? "Les rôles sont distribués" : game.phase === "night" ? "Le village dort" : game.phase === "death-reaction" ? "Le Chasseur agit" : game.phase === "finished" ? "Partie terminée" : "Place au débat") + '</strong><small>' + (game.phase === "night" ? "Nuit " + game.day : "Journée " + game.day) + '</small></div>',
     game.players.map(seat).join(""), '</div><div class="table-legend">Téléphone réservé au narrateur : touchez une carte pour voir le rôle · En mode vote, enregistrez les voix ici</div></section>',
-    '<aside class="control-panel"><span class="section-kicker">MAÎTRE DU JEU</span><div class="narration-box"><span>NARRATION</span><p>' + esc(last) + '</p></div>',
+    '<aside class="control-panel"><span class="section-kicker">TON RÔLE : MAÎTRE DU JEU</span><div class="narration-box"><span>NARRATION</span><p>' + esc(last) + '</p></div>',
     controls(), '<div class="panel-bottom"><button class="text-button" id="history">Journal de partie</button><button class="text-button" id="new-game">Nouvelle partie</button></div></aside></div><div id="modal"></div></section>'
   ].join("");
   bindGame();
@@ -381,6 +384,7 @@ function bindGame() {
   root.querySelectorAll("[data-garde-appoint]").forEach((b)=>b.addEventListener("click",()=>{game.gardeChampetreId=b.dataset.gardeAppoint;game.gardeChampetreAppointedDay=game.day;game.gardeChampetreLastEventDay=null;game.history.push({type:"garde-champetre-appointed",day:game.day,text:(game.players.find(p=>p.id===game.gardeChampetreId)?.name||"Un joueur")+" devient Garde Champêtre."});renderGame();}));
   $("#garde-revoke")?.addEventListener("click",()=>{game.history.push({type:"garde-champetre-revoked",day:game.day,text:"Le Capitaine révoque le Garde Champêtre."});game.gardeChampetreId=null;game.gardeChampetreAppointedDay=null;game.gardeChampetreLastEventDay=null;renderGame();});
   $("#garde-announce")?.addEventListener("click",()=>{const text=prompt("Nom ou effet de la carte Événement physique annoncée (laisse vide si tu lis la carte directement).");game.gardeChampetreLastEventDay=game.day;game.history.push({type:"garde-champetre-event",day:game.day,text:text?.trim()?"Événement du Garde Champêtre : "+text.trim():"Le Garde Champêtre a annoncé une carte Événement physique."});renderGame();});
+  $("#table-toggle")?.addEventListener("click",()=>{tableVisible=!tableVisible;renderGame();});
   $("#voice-toggle")?.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;lastSpoken="";if(!voiceEnabled&&("speechSynthesis" in window))window.speechSynthesis.cancel();renderGame();});
   $("#restart")?.addEventListener("click",restart);
   $("#new-game")?.addEventListener("click",restart);
