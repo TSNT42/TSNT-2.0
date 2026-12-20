@@ -31,6 +31,7 @@ export function createGame(names, composition, options = {}) {
   if (new Set(cleanNames.map((name) => name.toLocaleLowerCase("fr"))).size !== cleanNames.length) {
     throw new Error("Chaque joueur doit avoir un prénom différent.");
   }
+  if ((composition || []).some((item) => item.roleId === "garde-champetre" && item.count > 0)) throw new Error("Le Garde Champêtre est une fonction publique : active-la dans les options, ne l’ajoute pas comme carte personnage.");
   const cards = [];
   for (const item of composition || []) {
     const definition = role(item.roleId);
