@@ -898,7 +898,8 @@ export function checkVictory(source) {
     return game;
   }
   const alive = living(game);
-  const wolves = alive.filter(isWolf).length;
+  const wolves = alive.filter((player) => player.camp === "loups").length;
+  const wolfThreats = alive.filter(isWolf).length;
   const village = alive.filter((player) => player.camp === "village").length;
   const solo = alive.filter((player) => player.camp === "solo");
   const whiteWolf = alive.find((player) => player.roleId === "loup-garou-blanc");
@@ -911,7 +912,7 @@ export function checkVictory(source) {
   else if (sectarian && !sectarianOppositionAlive) game.winner = "abominable-sectaire";
   else if (flute && alive.filter((player) => player.id !== flute.id).every((player) => player.charmed)) game.winner = "joueur-de-flute";
   else if (whiteWolf && alive.length === 1) game.winner = "loup-garou-blanc";
-  else if (wolves === 0) game.winner = "village";
+  else if (wolfThreats === 0) game.winner = "village";
   else if (wolves >= village + solo.length) game.winner = "loups";
   if (game.winner) {
     game.phase = "finished";
