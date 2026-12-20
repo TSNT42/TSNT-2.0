@@ -339,6 +339,7 @@ Deno.serve(async req => {
     }
 
     if (action === "found") {
+      if (room.status !== "running") return fail("La partie n’est pas en cours.");
       if (actor !== "organizer" && !(actor === "player" && ["hunter", "infected"].includes(player.role))) return fail("Seuls les chasseurs ou l'organisateur peuvent trouver un joueur.", 403);
       const targetId = String(body.playerId || "");
       const { data: target } = await db.from("cache_players").select("id,role,status,name").eq("id", targetId).eq("room_id", roomId).maybeSingle();
