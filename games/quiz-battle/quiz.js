@@ -19,7 +19,7 @@ async function api(action,body={},session=state.session){
  if(!response.ok)throw new Error(data.error||"Le serveur ne répond pas.");
  return data;
 }
-function showScreen(name){["home-screen","room-screen","public-screen"].forEach(id=>$("#"+id).classList.toggle("hidden",id!==name));}
+function showScreen(name){document.body.classList.remove("local-duel-active");["home-screen","room-screen","public-screen"].forEach(id=>$("#"+id).classList.toggle("hidden",id!==name));}
 
 function renderCustomQuestions(){
  $("#custom-count").textContent=customQuestions.length+" question"+(customQuestions.length>1?"s":"")+" personnelle"+(customQuestions.length>1?"s":"");
@@ -116,6 +116,7 @@ function renderGame(s){
  if(state.session.localMode){$("#answer-feedback").textContent=state.localFeedback||"";}else{$("#answer-feedback").textContent="";}
  const teamId=s.me?.teamId,answered=(s.answers||[]).some(a=>a.teamId===teamId);
  if(state.session.localMode){
+  document.body.classList.add("local-duel-active");
   const teams=s.teams.slice(0,2),attempted=state.localAttemptedTeams||[],opts=q.options||[];
   $("#game-panel").classList.add("single-device-game");$("#room-screen .room-top").classList.add("hidden");
   $("#scoreboard").classList.add("hidden");$("#host-controls").classList.add("hidden");$("#player-controls").classList.add("hidden");
@@ -145,6 +146,7 @@ function renderGame(s){
   }));
   if(s.room.revealed&&q.correctAnswer){if(!state.localFeedback)$("#answer-feedback").textContent="Temps écoulé ! Bonne réponse : "+q.correctAnswer;else $("#answer-feedback").textContent=state.localFeedback+" Bonne réponse : "+q.correctAnswer; if(q.explanation)$("#answer-feedback").textContent+=" — "+q.explanation;}
  }else{
+  document.body.classList.remove("local-duel-active");
   $("#game-panel").classList.remove("single-device-game");$("#room-screen .room-top").classList.remove("hidden");$("#scoreboard").classList.remove("hidden");
   $("#scoreboard").innerHTML=scoreBoard(s);
   $("#host-controls").classList.toggle("hidden",!host);$("#player-controls").classList.toggle("hidden",host);
