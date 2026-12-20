@@ -19,7 +19,25 @@ async function api(action,body={},session=state.session){
  if(!response.ok)throw new Error(data.error||"Le serveur ne répond pas.");
  return data;
 }
-function showScreen(name){document.body.classList.remove("local-duel-active");["home-screen","room-screen","public-screen"].forEach(id=>$("#"+id).classList.toggle("hidden",id!==name));}
+// Protection tactile pendant une partie : pas de zoom ni de retour accidentel.
+let quizGuardActive=false;
+const quizViewport=document.querySelector('meta[name="viewport"]');
+const normalViewport=quizViewport?.content;
+function setQuizGuard(active){
+ if(active===quizGuardActive)return;
+ quizGuardActive=active;
+ document.documentElement.classList.toggle("quiz-locked",active);
+ if(quizViewport)quizViewport.content=active?"width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover":normalViewport;
+ if(active)history.pushState({tsntQuizGuard:true},"",location.href);
+}
+window.addEventListener("popstate",()=>{
+ if(quizGuardActive)history.pushState({tsntQuizGuard:true},"",location.href);
+});
+document.addEventListener("touchmove",e=>{
+ if(quizGuardActive && e.touches.length>1 && e.cancelable)e.preventDefault();
+},{passive:false});
+document.addEventListener("gesturestart",e=>{if(quizGuardActive)e.preventDefault();},{passive:false});
+function showScreen(name){setQuizGuard(name==="room-screen");document.body.classList.remove("local-duel-active");["home-screen","room-screen","public-screen"].forEach(id=>$("#"+id).classList.toggle("hidden",id!==name));}
 
 function renderCustomQuestions(){
  $("#custom-count").textContent=customQuestions.length+" question"+(customQuestions.length>1?"s":"")+" personnelle"+(customQuestions.length>1?"s":"");
