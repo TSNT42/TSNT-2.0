@@ -77,6 +77,13 @@ function saveSession(session) {
   $("#live-map-wrap").classList.remove("hidden");
   initializeLiveMap();
   pollRoom();
+  // Après un rechargement, reprendre le suivi uniquement si le navigateur
+  // a déjà accordé la permission ; sinon le joueur utilise le bouton GPS.
+  if (session.role === "player" && navigator.permissions?.query) {
+    navigator.permissions.query({ name: "geolocation" }).then(permission => {
+      if (permission.state === "granted" && state.session === session && state.locationWatch === null) requestLocation();
+    }).catch(() => {});
+  }
   if (state.pollTimer) clearInterval(state.pollTimer);
   state.pollTimer = setInterval(pollRoom, 3000);
   if (state.clockTimer) clearInterval(state.clockTimer);
@@ -204,7 +211,7 @@ function renderRoom(snapshot) {
     roleCard.classList.toggle("cache-contaminated", snapshot.room.mode === "infected" && me.role === "infected" && Boolean(me.foundAt));
     roleCard.innerHTML = `<small>TON RÔLE</small><strong>${escapeHtml(roleLabel(me.role))}</strong><span>${escapeHtml(me.team || "Tu joues en solo")}</span><p>${me.status === "found" ? (snapshot.room.mode === "infected" ? "Tu as été contaminé ! Tu rejoins les infectés." : "Tu as été trouvé.") : me.role === "unassigned" ? "L'organisateur va bientôt distribuer les rôles." : "Garde ton téléphone avec toi et reste dans la zone."}</p>`;
     $("#ready-toggle").textContent = me.ready ? "✓ Prêt (annuler)" : "Je suis prêt";
-    $("#enable-gps").textContent = me.locationAllowed ? "✓ Localisation activée" : "◎ Activer ma localisation";
+    $("#enable-gps").textContent = me.locationAllowed && state.locationWatch !== null ? "✓ Localisation active · relancer" : "◎ Activer ma localisation";
   } else $("#role-card").classList.add("hidden");
   const historyEvents = (snapshot.events || []).filter(item => ["player_found","player_infected","player_outside_zone","player_returned_zone"].includes(item.event_type));
   $("#game-history").innerHTML = historyEvents.length ? historyEvents.map(item => {
@@ -254,6 +261,7 @@ function renderRoom(snapshot) {
   $("#enable-sound").classList.toggle("hidden", isHost || !["hunter","infected","hider","survivor"].includes(me?.role));
   $("#enable-sound").textContent = state.soundEnabled ? "🔔 Son activé" : "🔔 Activer le son";
   $("#sound-volume").value = String(Math.round(state.soundVolume * 100));
+  $("#sound-volume-wrap").classList.toggle("hidden", isHost || !["hunter","infected","hider","survivor"].includes(me?.role));
   if (snapshot.room.status === "running") {
     const hunter = isHost || ["hunter","infected"].includes(me?.role);
     $("#live-map-wrap").classList.toggle("hidden", !hunter);
