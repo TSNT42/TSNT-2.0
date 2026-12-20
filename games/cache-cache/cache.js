@@ -5,7 +5,7 @@ const $ = selector => document.querySelector(selector);
 const state = {
   polygon: [], drawing: false, polygonLayer: null, vertexMarkers: [], myLocationMarker: null,
   session: null, snapshot: null, liveMap: null, livePolygon: null, liveMarkers: new Map(),
-  locationWatch: null, lastLocationSent: 0, soundEnabled: false, audioContext: null,
+  locationWatch: null, locationTimer: null, lastLocationSent: 0, soundEnabled: false, audioContext: null,
   lastHintNumber: null, serverOffset: 0, polling: false, pollTimer: null, clockTimer: null,
 };
 const map = L.map("cache-map", { zoomControl: true }).setView([46.036, 4.066], 15);
@@ -76,6 +76,7 @@ function saveSession(session) {
 }
 function clearSession() {
   if (state.locationWatch !== null) navigator.geolocation?.clearWatch(state.locationWatch);
+  if (state.locationTimer) clearInterval(state.locationTimer);
   if (state.pollTimer) clearInterval(state.pollTimer);
   if (state.clockTimer) clearInterval(state.clockTimer);
   sessionStorage.removeItem("tsnt-cache-session");
@@ -154,7 +155,8 @@ function renderRoom(snapshot) {
     snapshot.room.status === "running" ? "🏃 Partie en cours" : snapshot.room.status === "paused" ? "⏸️ Partie en pause" : "🏁 Partie terminée";
   $("#players-count").textContent = String(players.filter(p => p.status === "connected").length);
   $("#room-players").innerHTML = players.map(p => {
-    const readiness = p.online === false ? "⚫ Hors ligne" : p.ready ? "✅ Prêt" : p.locationAllowed ? "📍 GPS activé" : "⌛ GPS à activer";
+    const ageSeconds = p.locationUpdatedAt ? Math.max(0, Math.round((Date.now() - new Date(p.locationUpdatedAt).getTime()) / 1000)) : null;
+    const readiness = p.online === false ? "⚫ Hors ligne" : ageSeconds !== null && ageSeconds > 20 ? "📡 Position ancienne" : Number(p.accuracyM) > 35 ? "⚠️ GPS imprécis" : p.ready ? "✅ Prêt" : p.locationAllowed ? "📍 GPS activé" : "⌛ GPS à activer";
     return `<div class="cache-player"><span><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(roleLabel(p.role))}${p.team ? " · "+escapeHtml(p.team) : ""} · ${readiness}</small></span>${(state.session.role === "organizer" || ["hunter","infected"].includes(me?.role)) && ["hider","survivor"].includes(p.role) && p.status === "connected" ? `<button type="button" data-find="${p.id}">Trouvé</button>` : `<small>${p.status === "found" ? "Trouvé" : p.status === "left" ? "Parti" : ""}</small>`}</div>`;
   }).join("") || '<p class="cache-empty">En attente du premier joueur…</p>';
   $("#room-players").querySelectorAll("[data-find]").forEach(button => button.addEventListener("click", async () => {
@@ -172,7 +174,7 @@ function renderRoom(snapshot) {
   } else $("#role-card").classList.add("hidden");
   const isHost = state.session.role === "organizer";
   $("#assign-online").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3);
-  $("#start-game").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3 || players.some(p => !p.ready || p.role === "unassigned"));
+  $("#start-game").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3 || players.some(p => !p.ready || p.role === "unassigned" || p.online === false || !p.locationAllowed || Number(p.accuracyM) > 35));
   $("#pause-game").textContent = snapshot.room.status === "paused" ? "Reprendre la partie" : "Mettre en pause";
   $("#pause-game").classList.toggle("hidden", !isHost || !["running","paused"].includes(snapshot.room.status));
   $("#finish-game").classList.toggle("hidden", !isHost || snapshot.room.status === "finished");
@@ -189,7 +191,7 @@ function renderRoom(snapshot) {
   if (winner && ["running","finished"].includes(snapshot.room.status)) {
     $("#room-status").textContent = winner === "hunters" || winner === "infected" ? "🏆 Victoire des chasseurs / infectés !" : "🏆 Victoire des joueurs cachés / survivants !";
   }
-  if (snapshot.room.status === "finished") $("#room-status").textContent = "🏁 Partie terminée · consultez le bilan des joueurs ci-dessus.";
+  if (snapshot.room.status === "finished") $("#room-status").textContent = snapshot.winner ? (snapshot.winner === "hunters" || snapshot.winner === "infected" ? "🏆 Victoire des chasseurs / infectés !" : "🏆 Victoire des joueurs cachés / survivants !") : "🏁 Partie terminée.";
   renderClocks();
 }
 function renderClocks() {
@@ -235,6 +237,10 @@ async function pollRoom() {
     }
     state.lastHintNumber = hint;
     renderRoom(snapshot);
+    if (snapshot.room.status === "finished" && state.locationWatch !== null) {
+      navigator.geolocation?.clearWatch(state.locationWatch); state.locationWatch = null;
+      if (state.locationTimer) { clearInterval(state.locationTimer); state.locationTimer = null; }
+    }
   } catch (error) {
     message("#gps-warning", error.message + " · Nouvelle tentative automatique…");
   } finally { state.polling = false; }
@@ -243,7 +249,8 @@ function requestLocation() {
   if (!navigator.geolocation) return message("#gps-warning", "La géolocalisation n'est pas disponible sur cet appareil.");
   message("#gps-warning", "Autorisez la localisation précise lorsque le navigateur le demande.");
   if (state.locationWatch !== null) navigator.geolocation.clearWatch(state.locationWatch);
-  state.locationWatch = navigator.geolocation.watchPosition(async position => {
+  if (state.locationTimer) clearInterval(state.locationTimer);
+  const onPosition = async position => {
     const now = Date.now();
     if (now - state.lastLocationSent < 4500) return;
     state.lastLocationSent = now;
@@ -251,13 +258,19 @@ function requestLocation() {
     try {
       const result = await api("location", { roomId: state.session.roomId, latitude, longitude, accuracy });
       if (result.found) message("#gps-warning", "⚠️ " + result.reason + " · ton statut a été mis à jour.");
-      else if (result.outsideWarning) message("#gps-warning", "⚠️ Tu sembles sortir de la zone. Reviens à l'intérieur avant la fin du délai !");
-      else message("#gps-warning", `📍 GPS actif · précision ±${Math.round(accuracy)} m`);
+      else if (result.outsideWarning) message("#gps-warning", "⚠️ Tu sembles sortir de la zone. Reviens à l’intérieur avant la fin du délai !");
+      else message("#gps-warning", "📍 GPS actif · précision ±" + Math.round(accuracy) + " m");
       pollRoom();
     } catch (error) { message("#gps-warning", error.message); }
-  }, error => {
-    message("#gps-warning", error.code === 1 ? "Autorise la localisation précise dans les réglages du navigateur." : "Position GPS indisponible. Vérifie le GPS et réessaie.");
-  }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
+  };
+  const onError = error => message("#gps-warning", error.code === 1 ? "Autorise la localisation précise dans les réglages du navigateur." : "Position GPS indisponible. Vérifie le GPS et réessaie.");
+  const options = { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 };
+  state.locationWatch = navigator.geolocation.watchPosition(onPosition, onError, options);
+  // watchPosition peut ne pas rappeler si le joueur reste immobile : on force aussi une mesure périodique.
+  navigator.geolocation.getCurrentPosition(onPosition, onError, { ...options, maximumAge: 0 });
+  state.locationTimer = setInterval(() => {
+    if (document.visibilityState === "visible" && state.session) navigator.geolocation.getCurrentPosition(onPosition, onError, { ...options, maximumAge: 0 });
+  }, 7000);
 }
 function setCreateBusy(busy) { $("#create-room").disabled = busy; $("#create-room").textContent = busy ? "Création du salon…" : "Créer le salon et obtenir un code"; }
 
@@ -290,7 +303,6 @@ $("#locate-me").addEventListener("click", () => {
 $("#create-room").addEventListener("click", async () => {
   if (state.polygon.length < 3) return message("#setup-message", "Dessinez une zone avec au moins trois points.");
   const config = settings();
-  if (config.mode === "classic" && config.playStyle === "individual" && config.hunterCount >= 2 && config.hunterCount < 1) return;
   setCreateBusy(true); message("#setup-message", "");
   try {
     const result = await api("create", {
