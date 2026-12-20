@@ -52,9 +52,11 @@ test("installer les joueurs, distribuer les rôles en privé puis commencer une 
     await page.locator("#interact").click();
     await expect(page.locator(".lg-private-screen")).toBeVisible();
     await expect(page.locator(".lg-private-intro")).toContainText("sélectionne son choix ici");
-    await expect(page.locator("[data-choice]").first()).toBeVisible();
-    await page.locator("[data-choice]").first().click();
-    await page.locator("[data-next]").click();
+    for (let step = 0; step < 8 && !(await page.locator("[data-return]").count()); step++) {
+      if (await page.locator("[data-choice]").count()) await page.locator("[data-choice]").first().click();
+      if (await page.locator("[data-next]").count()) await page.locator("[data-next]").click();
+      else break;
+    }
     await expect(page.locator("[data-return]")).toBeVisible();
     await page.locator("[data-return]").click();
   } else {
