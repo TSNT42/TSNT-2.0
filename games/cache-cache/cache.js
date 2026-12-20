@@ -1,60 +1,95 @@
-import { assignPlayers, makeId } from "./engine.js";
+import { assignPlayers, getWinner, makeId } from "./engine.js";
+import { CACHE_API_URL, SUPABASE_PUBLISHABLE_KEY } from "./config.js";
 
 const $ = selector => document.querySelector(selector);
-const state = { players: [], assigned: [], polygon: [], drawing: false, vertexMarkers: [], polygonLayer: null, myLocationMarker: null };
+const state = {
+  polygon: [], drawing: false, polygonLayer: null, vertexMarkers: [], myLocationMarker: null,
+  session: null, snapshot: null, liveMap: null, livePolygon: null, liveMarkers: new Map(),
+  locationWatch: null, lastLocationSent: 0, soundEnabled: false, audioContext: null,
+  lastHintNumber: null, serverOffset: 0, polling: false, pollTimer: null, clockTimer: null,
+};
 const map = L.map("cache-map", { zoomControl: true }).setView([46.036, 4.066], 15);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 }).addTo(map);
 
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+}
+function setStatus(message) { $("#map-status").textContent = message; }
+function message(selector, text) { $(selector).textContent = text || ""; }
+function settings() {
+  return {
+    mode: $("#game-mode").value,
+    playStyle: $("#play-style").value,
+    hunterCount: Math.max(1, Number($("#hunter-count").value) || 1),
+    teamCount: Math.max(2, Number($("#team-count").value) || 2),
+    initialInfected: Math.max(1, Number($("#infected-count").value) || 1),
+    durationMinutes: Number($("#duration").value),
+    preparationSeconds: Number($("#prep-time").value),
+    graceSeconds: Number($("#grace-time").value),
+  };
+}
 function updateSettings() {
   const infected = $("#game-mode").value === "infected";
   const teams = $("#play-style").value === "teams";
   $("#infected-count-wrap").classList.toggle("hidden", !infected);
   $("#hunter-count-wrap").classList.toggle("hidden", infected || teams);
   $("#team-count-wrap").classList.toggle("hidden", !teams);
-  $("#random-teams").classList.toggle("hidden", !teams);
 }
-function renderPlayers() {
-  const list = $("#players-list");
-  if (!state.players.length) {
-    list.innerHTML = '<p class="cache-empty">Ajoutez au moins 3 joueurs pour commencer.</p>';
-    return;
+async function api(action, body = {}, session = state.session) {
+  const headers = { "Content-Type": "application/json", apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}` };
+  if (session?.organizerToken) headers["x-organizer-token"] = session.organizerToken;
+  if (session?.playerToken) headers["x-player-token"] = session.playerToken;
+  const response = await fetch(CACHE_API_URL, { method: "POST", headers, body: JSON.stringify({ action, ...body }) });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Le serveur ne répond pas.");
+  return result;
+}
+function saveSession(session) {
+  state.session = session;
+  sessionStorage.setItem("tsnt-cache-session", JSON.stringify(session));
+  $("#setup-panel").classList.add("hidden");
+  $("#join-panel").classList.add("hidden");
+  $("#room-panel").classList.remove("hidden");
+  $("#room-title").textContent = session.roomName || "Partie Cache-cache";
+  $("#room-code").textContent = session.code || "------";
+  $("#room-code").addEventListener("click", () => navigator.clipboard?.writeText(session.code || ""));
+  if (session.role === "organizer") {
+    $("#assign-online").classList.remove("hidden");
+    $("#start-game").classList.remove("hidden");
+    $("#finish-game").classList.remove("hidden");
+    $("#pause-game").classList.remove("hidden");
+  } else {
+    $("#enable-gps").classList.remove("hidden");
+    $("#enable-sound").classList.remove("hidden");
+    $("#ready-toggle").classList.remove("hidden");
   }
-  list.innerHTML = state.players.map(player => `<div class="cache-player"><span><strong>${escapeHtml(player.name)}</strong> <small>#${state.players.indexOf(player)+1}</small></span><button type="button" data-remove-player="${player.id}" aria-label="Retirer ${escapeHtml(player.name)}">×</button></div>`).join("");
-  list.querySelectorAll("[data-remove-player]").forEach(button => button.addEventListener("click", () => {
-    state.players = state.players.filter(p => p.id !== button.dataset.removePlayer);
-    state.assigned = []; renderPlayers(); renderAssignment();
-  }));
+  $("#live-map-wrap").classList.remove("hidden");
+  initializeLiveMap();
+  pollRoom();
+  if (state.pollTimer) clearInterval(state.pollTimer);
+  state.pollTimer = setInterval(pollRoom, 3000);
+  if (state.clockTimer) clearInterval(state.clockTimer);
+  state.clockTimer = setInterval(renderClocks, 500);
 }
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+function clearSession() {
+  if (state.locationWatch !== null) navigator.geolocation?.clearWatch(state.locationWatch);
+  if (state.pollTimer) clearInterval(state.pollTimer);
+  if (state.clockTimer) clearInterval(state.clockTimer);
+  sessionStorage.removeItem("tsnt-cache-session");
+  state.session = null; state.snapshot = null; state.lastHintNumber = null;
+  $("#room-panel").classList.add("hidden");
+  $("#setup-panel").classList.remove("hidden");
+  $("#join-panel").classList.remove("hidden");
 }
-function settings() {
-  return {
-    mode: $("#game-mode").value,
-    playStyle: $("#play-style").value,
-    hunterCount: Number($("#hunter-count").value),
-    teamCount: Number($("#team-count").value),
-    initialInfected: Number($("#infected-count").value)
-  };
-}
-function renderAssignment() {
-  const preview = $("#assignment-preview");
-  if (!state.assigned.length) { preview.classList.add("hidden"); preview.innerHTML = ""; return; }
-  const labels = { hunter:"Chasseur", hider:"Joueur caché", infected:"Infecté", survivor:"Survivant" };
-  preview.innerHTML = state.assigned.map(p => `<div class="role-chip"><strong>${escapeHtml(p.name)}</strong><span>${labels[p.role]}${p.team ? " · "+escapeHtml(p.team) : ""}</span></div>`).join("");
-  preview.classList.remove("hidden");
-}
-function addPlayer() {
-  const input = $("#player-name"), name = input.value.trim();
-  if (!name) return;
-  if (state.players.some(p => p.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-    $("#setup-message").textContent = "Ce prénom est déjà utilisé dans la partie.";
-    return;
-  }
-  state.players.push({ id: makeId(), name });
-  input.value = ""; state.assigned = []; renderPlayers(); renderAssignment(); input.focus();
+function initializeLiveMap() {
+  if (state.liveMap) return;
+  state.liveMap = L.map("live-map", { zoomControl: true }).setView([46.036, 4.066], 15);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(state.liveMap);
+  setTimeout(() => state.liveMap?.invalidateSize(), 100);
 }
 function updatePolygon(fit = false) {
   if (state.polygonLayer) map.removeLayer(state.polygonLayer);
@@ -70,74 +105,271 @@ function updatePolygon(fit = false) {
       marker.on("drag", event => {
         const point = event.target.getLatLng();
         state.polygon[index] = [point.lng, point.lat];
-        if (state.polygonLayer) state.polygonLayer.setLatLngs(state.polygon.map(([x, y]) => [y, x]));
+        state.polygonLayer?.setLatLngs(state.polygon.map(([x, y]) => [y, x]));
       });
-      marker.on("dragend", () => setStatus(`Point ${index + 1} ajusté. Vous pouvez déplacer les autres points.`));
+      marker.on("dragend", () => setStatus(`Point ${index + 1} ajusté.`));
       return marker;
     });
     if (fit && state.polygon.length >= 3) map.fitBounds(state.polygonLayer.getBounds(), { padding: [24,24] });
-  } else {
-    state.polygonLayer = null;
+  } else state.polygonLayer = null;
+}
+function renderLiveMap(snapshot) {
+  if (!state.liveMap) return;
+  const polygon = snapshot.room.polygon || [];
+  if (!state.livePolygon && polygon.length >= 3) {
+    state.livePolygon = L.polygon(polygon.map(([lng, lat]) => [lat, lng]), {
+      color: "#173b32", weight: 3, fillColor: "#b9e65a", fillOpacity: .16
+    }).addTo(state.liveMap);
+    state.liveMap.fitBounds(state.livePolygon.getBounds(), { padding: [25,25] });
+  }
+  const visible = new Set();
+  for (const p of snapshot.players) {
+    if (!p.location || p.status !== "connected") continue;
+    visible.add(p.id);
+    const latlng = [p.location.latitude, p.location.longitude];
+    const label = `${p.name} · ±${Math.round(p.accuracyM || 0)} m`;
+    let marker = state.liveMarkers.get(p.id);
+    if (!marker) {
+      marker = L.marker(latlng).addTo(state.liveMap);
+      state.liveMarkers.set(p.id, marker);
+    } else marker.setLatLng(latlng);
+    marker.bindPopup(escapeHtml(label));
+  }
+  for (const [id, marker] of state.liveMarkers) {
+    if (!visible.has(id)) { state.liveMap.removeLayer(marker); state.liveMarkers.delete(id); }
+  }
+  setTimeout(() => state.liveMap?.invalidateSize(), 50);
+}
+function roleLabel(role) {
+  return ({ hunter:"Chasseur", hider:"Joueur caché", infected:"Infecté", survivor:"Survivant", unassigned:"Rôle à attribuer" })[role] || role;
+}
+function renderRoom(snapshot) {
+  state.snapshot = snapshot;
+  state.serverOffset = Date.now() - new Date(snapshot.serverNow).getTime();
+  const players = snapshot.players || [];
+  const me = snapshot.me;
+  $("#room-title").textContent = snapshot.room.name;
+  $("#room-status").textContent = snapshot.room.status === "lobby" ? "🟢 Salon ouvert · en attente des joueurs" :
+    snapshot.room.status === "running" ? "🏃 Partie en cours" : snapshot.room.status === "paused" ? "⏸️ Partie en pause" : "🏁 Partie terminée";
+  $("#players-count").textContent = String(players.filter(p => p.status === "connected").length);
+  $("#room-players").innerHTML = players.map(p => {
+    const readiness = p.ready ? "✅ Prêt" : p.locationAllowed ? "📍 GPS activé" : "⌛ GPS à activer";
+    return `<div class="cache-player"><span><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(roleLabel(p.role))}${p.team ? " · "+escapeHtml(p.team) : ""} · ${readiness}</small></span>${state.session.role === "organizer" && ["hider","survivor"].includes(p.role) && p.status === "connected" ? `<button type="button" data-find="${p.id}">Trouvé</button>` : `<small>${p.status === "found" ? "Trouvé" : p.status === "left" ? "Parti" : ""}</small>`}</div>`;
+  }).join("") || '<p class="cache-empty">En attente du premier joueur…</p>';
+  $("#room-players").querySelectorAll("[data-find]").forEach(button => button.addEventListener("click", async () => {
+    const target = players.find(p => p.id === button.dataset.find);
+    if (!target || !confirm(`Confirmer que ${target.name} a été trouvé ?`)) return;
+    try { await api("found", { roomId: snapshot.room.id, playerId: target.id }); await pollRoom(); }
+    catch (error) { message("#gps-warning", error.message); }
+  }));
+  if (me) {
+    const roleCard = $("#role-card");
+    roleCard.classList.remove("hidden");
+    roleCard.innerHTML = `<small>TON RÔLE</small><strong>${escapeHtml(roleLabel(me.role))}</strong><span>${escapeHtml(me.team || "Tu joues en solo")}</span><p>${me.status === "found" ? (snapshot.room.mode === "infected" ? "Tu as été contaminé ! Tu rejoins les infectés." : "Tu as été trouvé.") : me.role === "unassigned" ? "L'organisateur va bientôt distribuer les rôles." : "Garde ton téléphone avec toi et reste dans la zone."}</p>`;
+    $("#ready-toggle").textContent = me.ready ? "✓ Prêt (annuler)" : "Je suis prêt";
+    $("#enable-gps").textContent = me.locationAllowed ? "✓ Localisation activée" : "◎ Activer ma localisation";
+  } else $("#role-card").classList.add("hidden");
+  const isHost = state.session.role === "organizer";
+  $("#assign-online").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3);
+  $("#start-game").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3 || players.some(p => !p.ready || p.role === "unassigned"));
+  $("#pause-game").textContent = snapshot.room.status === "paused" ? "Reprendre la partie" : "Mettre en pause";
+  $("#pause-game").classList.toggle("hidden", !isHost || !["running","paused"].includes(snapshot.room.status));
+  $("#finish-game").classList.toggle("hidden", !isHost || snapshot.room.status === "finished");
+  $("#enable-gps").classList.toggle("hidden", isHost || snapshot.room.status === "finished");
+  $("#ready-toggle").classList.toggle("hidden", isHost || snapshot.room.status !== "lobby" || !me?.locationAllowed || me?.role === "unassigned");
+  $("#enable-sound").classList.toggle("hidden", isHost || !["hider","survivor"].includes(me?.role));
+  $("#enable-sound").textContent = state.soundEnabled ? "🔔 Son activé" : "🔔 Activer le son";
+  if (snapshot.room.status === "running") {
+    const hunter = isHost || ["hunter","infected"].includes(me?.role);
+    $("#live-map-wrap").classList.toggle("hidden", !hunter);
+    renderLiveMap(snapshot);
+  } else $("#live-map-wrap").classList.add("hidden");
+  const winner = getWinner(players, snapshot.room.mode, false);
+  if (winner && snapshot.room.status === "running") {
+    $("#room-status").textContent = winner === "hunters" || winner === "infected" ? "🏆 Victoire des chasseurs / infectés !" : "🏆 Victoire des joueurs cachés / survivants !";
+  }
+  if (snapshot.room.status === "finished") $("#room-status").textContent = "🏁 Partie terminée · consultez le bilan des joueurs ci-dessus.";
+  renderClocks();
+}
+function renderClocks() {
+  const snapshot = state.snapshot;
+  if (!snapshot) return;
+  const now = Date.now() - state.serverOffset;
+  const hintAt = snapshot.room.nextHintAt ? new Date(snapshot.room.nextHintAt).getTime() : null;
+  const seconds = hintAt ? Math.max(0, Math.ceil((hintAt - now) / 1000)) : null;
+  $("#hint-countdown").textContent = seconds === null ? "--:--" : `${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;
+  if (snapshot.room.startsAt) {
+    const duration = Number(snapshot.room.settings?.durationMinutes || 15) * 60000;
+    const remaining = Math.max(0, duration - (now - new Date(snapshot.room.startsAt).getTime()));
+    $("#game-countdown").textContent = `${String(Math.floor(remaining/60000)).padStart(2,"0")}:${String(Math.floor(remaining/1000)%60).padStart(2,"0")}`;
   }
 }
-function setStatus(message) { $("#map-status").textContent = message; }
+function beep() {
+  if (!state.soundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    state.audioContext ||= new AudioCtx();
+    if (state.audioContext.state === "suspended") state.audioContext.resume();
+    const oscillator = state.audioContext.createOscillator();
+    const gain = state.audioContext.createGain();
+    oscillator.type = "sine"; oscillator.frequency.value = 880;
+    gain.gain.setValueAtTime(.0001, state.audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.18, state.audioContext.currentTime + .03);
+    gain.gain.exponentialRampToValueAtTime(.0001, state.audioContext.currentTime + .38);
+    oscillator.connect(gain); gain.connect(state.audioContext.destination);
+    oscillator.start(); oscillator.stop(state.audioContext.currentTime + .4);
+  } catch { /* Le navigateur peut bloquer le son en arrière-plan. */ }
+}
+async function pollRoom() {
+  if (!state.session || state.polling) return;
+  state.polling = true;
+  try {
+    const snapshot = await api("poll", { roomId: state.session.roomId });
+    const hint = Number(snapshot.room.hintNumber || 0);
+    if (state.lastHintNumber !== null && hint > state.lastHintNumber && state.session.role === "player" &&
+      ["hider","survivor"].includes(snapshot.me?.role)) {
+      beep();
+      message("#gps-warning", "🔔 Nouvel indice envoyé aux chasseurs ! Reste discret et change éventuellement de cachette.");
+    }
+    state.lastHintNumber = hint;
+    renderRoom(snapshot);
+  } catch (error) {
+    message("#gps-warning", error.message + " · Nouvelle tentative automatique…");
+  } finally { state.polling = false; }
+}
+function requestLocation() {
+  if (!navigator.geolocation) return message("#gps-warning", "La géolocalisation n'est pas disponible sur cet appareil.");
+  message("#gps-warning", "Autorisez la localisation précise lorsque le navigateur le demande.");
+  if (state.locationWatch !== null) navigator.geolocation.clearWatch(state.locationWatch);
+  state.locationWatch = navigator.geolocation.watchPosition(async position => {
+    const now = Date.now();
+    if (now - state.lastLocationSent < 4500) return;
+    state.lastLocationSent = now;
+    const { latitude, longitude, accuracy } = position.coords;
+    try {
+      const result = await api("location", { roomId: state.session.roomId, latitude, longitude, accuracy });
+      if (result.found) message("#gps-warning", "⚠️ " + result.reason + " · ton statut a été mis à jour.");
+      else if (result.outsideWarning) message("#gps-warning", "⚠️ Tu sembles sortir de la zone. Reviens à l'intérieur avant la fin du délai !");
+      else message("#gps-warning", `📍 GPS actif · précision ±${Math.round(accuracy)} m`);
+      pollRoom();
+    } catch (error) { message("#gps-warning", error.message); }
+  }, error => {
+    message("#gps-warning", error.code === 1 ? "Autorise la localisation précise dans les réglages du navigateur." : "Position GPS indisponible. Vérifie le GPS et réessaie.");
+  }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
+}
+function setCreateBusy(busy) { $("#create-room").disabled = busy; $("#create-room").textContent = busy ? "Création du salon…" : "Créer le salon et obtenir un code"; }
+
 $("#game-mode").addEventListener("change", updateSettings);
 $("#play-style").addEventListener("change", updateSettings);
-$("#add-player").addEventListener("click", addPlayer);
-$("#player-name").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); addPlayer(); } });
-$("#random-teams").addEventListener("click", () => {
-  if (state.players.length < 3) return $("#setup-message").textContent = "Ajoutez au moins 3 joueurs.";
-  state.assigned = assignPlayers(state.players, { ...settings(), playStyle: "teams" });
-  renderAssignment();
-});
-$("#assign-roles").addEventListener("click", () => {
-  if (state.players.length < 3) return $("#setup-message").textContent = "Il faut au moins 3 joueurs pour préparer une partie.";
-  const options = settings();
-  if (options.mode === "classic" && options.playStyle === "individual" && options.hunterCount >= state.players.length) {
-    return $("#setup-message").textContent = "Il faut garder au moins un joueur caché.";
-  }
-  state.assigned = assignPlayers(state.players, options);
-  renderAssignment();
-  $("#setup-message").textContent = "Répartition prête. Les rôles affichés ici servent uniquement à la préparation sur cet appareil.";
-});
 $("#draw-zone").addEventListener("click", () => {
   state.drawing = !state.drawing;
   $("#draw-zone").textContent = state.drawing ? "✓ Terminer le tracé" : "✏️ Dessiner la zone";
-  setStatus(state.drawing ? "Touchez la carte pour ajouter les points du périmètre. Trois points minimum pour fermer la zone." : `${state.polygon.length} point(s) enregistré(s).`);
+  setStatus(state.drawing ? "Touchez la carte pour ajouter les points du périmètre. Trois points minimum." : `${state.polygon.length} point(s) enregistré(s).`);
 });
 $("#undo-point").addEventListener("click", () => { state.polygon.pop(); updatePolygon(); setStatus(`${state.polygon.length} point(s) dans le périmètre.`); });
 $("#clear-zone").addEventListener("click", () => { state.polygon = []; updatePolygon(); setStatus("Périmètre effacé."); });
 map.on("click", event => {
   if (!state.drawing) return;
   state.polygon.push([event.latlng.lng, event.latlng.lat]);
-  updatePolygon(false); setStatus(`${state.polygon.length} point(s) ajouté(s). Continuez ou terminez le tracé.`);
+  updatePolygon(); setStatus(`${state.polygon.length} point(s) ajouté(s). Continuez ou terminez le tracé.`);
 });
 $("#locate-me").addEventListener("click", () => {
-  if (!navigator.geolocation) return setStatus("La géolocalisation n'est pas disponible sur cet appareil.");
+  if (!navigator.geolocation) return setStatus("La géolocalisation n'est pas disponible.");
   setStatus("Recherche de votre position…");
   navigator.geolocation.getCurrentPosition(position => {
     const { latitude, longitude, accuracy } = position.coords;
     map.setView([latitude, longitude], 17);
     if (state.myLocationMarker) map.removeLayer(state.myLocationMarker);
     state.myLocationMarker = L.circleMarker([latitude, longitude], { radius: 9, color: "#fff", weight: 3, fillColor: "#2878d0", fillOpacity: 1 }).addTo(map).bindPopup(`Votre position · précision ±${Math.round(accuracy)} m`).openPopup();
-    setStatus(`Position trouvée (précision annoncée ±${Math.round(accuracy)} m). Cette position n'est pas partagée.`);
-  }, error => setStatus(error.code === 1 ? "Autorisez la localisation dans les réglages du navigateur." : "Position indisponible. Vérifiez le GPS et réessayez."), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    setStatus(`Position trouvée (précision annoncée ±${Math.round(accuracy)} m).`);
+  }, error => setStatus(error.code === 1 ? "Autorisez la localisation dans les réglages du navigateur." : "Position indisponible. Vérifiez le GPS."), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
 });
-$("#save-setup").addEventListener("click", () => {
-  if (state.players.length < 3) return $("#setup-message").textContent = "Ajoutez au moins 3 joueurs.";
-  if (!state.assigned.length) return $("#setup-message").textContent = "Répartissez d'abord les rôles.";
-  if (state.polygon.length < 3) return $("#setup-message").textContent = "Dessinez une zone avec au moins trois points.";
-  const config = {
-    name: $("#game-name").value.trim() || "Cache-cache TSNT",
-    ...settings(),
-    durationMinutes: Number($("#duration").value),
-    preparationSeconds: Number($("#prep-time").value),
-    graceSeconds: Number($("#grace-time").value),
-    players: state.assigned,
-    polygon: state.polygon,
-    savedAt: new Date().toISOString()
-  };
-  sessionStorage.setItem("tsnt-cache-cache-setup", JSON.stringify(config));
-  $("#setup-message").textContent = "Préparation enregistrée sur cet appareil. La synchronisation multi-téléphones n'est pas encore activée.";
+
+$("#create-room").addEventListener("click", async () => {
+  if (state.polygon.length < 3) return message("#setup-message", "Dessinez une zone avec au moins trois points.");
+  const config = settings();
+  if (config.mode === "classic" && config.playStyle === "individual" && config.hunterCount >= 2 && config.hunterCount < 1) return;
+  setCreateBusy(true); message("#setup-message", "");
+  try {
+    const result = await api("create", {
+      name: $("#game-name").value.trim() || "Cache-cache TSNT",
+      mode: config.mode, playStyle: config.playStyle, polygon: state.polygon, settings: config,
+    }, null);
+    saveSession({ role: "organizer", roomId: result.room.id, code: result.room.code, roomName: result.room.name, organizerToken: result.organizerToken });
+  } catch (error) { message("#setup-message", error.message); }
+  finally { setCreateBusy(false); }
 });
-updateSettings(); renderPlayers();
+$("#join-room").addEventListener("click", async () => {
+  const code = $("#join-code").value.trim().toUpperCase();
+  const name = $("#join-name").value.trim();
+  if (code.length !== 6 || !name) return message("#join-message", "Renseigne le code à 6 caractères et ton prénom.");
+  $("#join-room").disabled = true; message("#join-message", "Connexion au salon…");
+  try {
+    const result = await api("join", { code, name }, null);
+    saveSession({ role: "player", roomId: result.room.id, code: result.room.code, roomName: result.room.name, playerId: result.player.id, playerToken: result.playerToken, playerName: name });
+  } catch (error) { message("#join-message", error.message); }
+  finally { $("#join-room").disabled = false; }
+});
+$("#enable-gps").addEventListener("click", requestLocation);
+$("#ready-toggle").addEventListener("click", async () => {
+  try {
+    const me = state.snapshot?.me;
+    await api("ready", { roomId: state.session.roomId, ready: !me?.ready });
+    await pollRoom();
+  } catch (error) { message("#gps-warning", error.message); }
+});
+$("#enable-sound").addEventListener("click", async () => {
+  state.soundEnabled = !state.soundEnabled;
+  if (state.soundEnabled) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) { state.audioContext = new AudioCtx(); await state.audioContext.resume(); beep(); }
+    } catch { state.soundEnabled = false; }
+  }
+  sessionStorage.setItem("tsnt-cache-sound", state.soundEnabled ? "1" : "0");
+  $("#enable-sound").textContent = state.soundEnabled ? "🔔 Son activé" : "🔔 Activer le son";
+});
+$("#assign-online").addEventListener("click", async () => {
+  const players = state.snapshot?.players?.filter(p => p.status === "connected") || [];
+  if (players.length < 3) return message("#gps-warning", "Il faut au moins trois joueurs connectés.");
+  try {
+    const room = state.snapshot.room, config = room.settings || {};
+    const assigned = assignPlayers(players, {
+      mode: room.mode, playStyle: room.playStyle,
+      hunterCount: config.hunterCount, teamCount: config.teamCount, initialInfected: config.initialInfected,
+    });
+    await api("assign", { roomId: room.id, assignments: assigned.map(p => ({ id: p.id, role: p.role, team: p.team || null })) });
+    message("#gps-warning", "🎲 Rôles distribués ! Chaque joueur voit uniquement son propre rôle.");
+    await pollRoom();
+  } catch (error) { message("#gps-warning", error.message); }
+});
+$("#start-game").addEventListener("click", async () => {
+  if (!confirm("Lancer la partie ? Tous les joueurs doivent être prêts et avoir activé le GPS.")) return;
+  try { const result = await api("start", { roomId: state.session.roomId }); message("#gps-warning", `Départ programmé : ${new Date(result.startsAt).toLocaleTimeString("fr-FR")}.`); await pollRoom(); }
+  catch (error) { message("#gps-warning", error.message); }
+});
+$("#pause-game").addEventListener("click", async () => {
+  const action = state.snapshot?.room.status === "paused" ? "resume" : "pause";
+  try { await api(action, { roomId: state.session.roomId }); await pollRoom(); }
+  catch (error) { message("#gps-warning", error.message); }
+});
+$("#finish-game").addEventListener("click", async () => {
+  if (!confirm("Terminer définitivement cette partie ?")) return;
+  try { await api("finish", { roomId: state.session.roomId }); await pollRoom(); }
+  catch (error) { message("#gps-warning", error.message); }
+});
+$("#refresh-room").addEventListener("click", pollRoom);
+$("#leave-room").addEventListener("click", async () => {
+  if (!confirm("Quitter ce salon sur cet appareil ?")) return;
+  try { if (state.session.role === "player") await api("leave", { roomId: state.session.roomId }); }
+  catch { /* Le salon peut déjà être fermé. */ }
+  clearSession();
+});
+
+updateSettings();
+state.soundEnabled = sessionStorage.getItem("tsnt-cache-sound") === "1";
+try {
+  const saved = JSON.parse(sessionStorage.getItem("tsnt-cache-session") || "null");
+  if (saved?.roomId && (saved.organizerToken || saved.playerToken)) saveSession(saved);
+} catch { sessionStorage.removeItem("tsnt-cache-session"); }
