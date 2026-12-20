@@ -300,11 +300,13 @@ Deno.serve(async req => {
       if (body.assignments.length !== players.length || new Set(body.assignments.map((a: any) => a.id)).size !== players.length ||
         body.assignments.some((a: any) => !players.some((p: any) => p.id === a.id))) return fail("La répartition doit contenir chaque joueur exactement une fois.");
       const allowed = room.mode === "infected" ? ["infected", "survivor"] : ["hunter", "hider"];
+      if (body.assignments.some((assignment: any) => !allowed.includes(assignment.role))) return fail("Rôle invalide pour ce mode.");
+      if (room.play_style === "teams" && body.assignments.some((assignment: any) => !String(assignment.team || "").trim())) {
+        return fail("Chaque joueur doit être affecté à une équipe.");
+      }
       for (const assignment of body.assignments) {
-        if (!allowed.includes(assignment.role)) return fail("Rôle invalide pour ce mode.");
-        if (room.play_style === "teams" && !String(assignment.team || "").trim()) return fail("Chaque joueur doit être affecté à une équipe.");
         const { error } = await db.from("cache_players").update({
-          role: assignment.role, team: assignment.team ? String(assignment.team).slice(0, 30) : null, ready: false,
+          role: assignment.role, team: assignment.team ? String(assignment.team).trim().slice(0, 30) : null, ready: false,
         }).eq("id", assignment.id).eq("room_id", roomId);
         if (error) throw error;
       }
