@@ -182,7 +182,8 @@ Deno.serve(async req => {
         if (actor === "player" && !canHunt && p.id !== player.id) safe.role = "unassigned";
         return safe;
       });
-      const { data: events = [] } = await db.from("cache_events").select("id,event_type,payload,created_at,player_id").eq("room_id", roomId).order("id", { ascending: false }).limit(30);
+      let { data: events = [] } = await db.from("cache_events").select("id,event_type,payload,created_at,player_id").eq("room_id", roomId).order("id", { ascending: false }).limit(30);
+      if (actor !== "organizer") events = events.filter((item: any) => !["player_outside_zone","player_returned_zone"].includes(item.event_type));
       const winner = currentRoom.finished_reason === "time"
         ? (currentRoom.mode === "infected" ? "survivors" : "hiders")
         : currentRoom.finished_reason === "all_found"
@@ -225,6 +226,8 @@ Deno.serve(async req => {
       }
       const { error } = await db.from("cache_players").update(patch).eq("id", player.id);
       if (error) throw error;
+      if (outside && !player.outside_since) await event(roomId, "player_outside_zone", player.id, { accuracyM: accuracy, startedAt: stamp });
+      if (!outside && player.outside_since) await event(roomId, "player_returned_zone", player.id);
       if (reason) await event(roomId, room.mode === "infected" ? "player_infected" : "player_found", player.id, { reason });
       return json({ ok: true, outsideWarning: outside, found: Boolean(reason), reason, serverNow: stamp });
     }
