@@ -1203,3 +1203,21 @@ test("la préparation du Sectaire refuse une répartition sans deux groupes", ()
     { roleId: "simple-villageois", count: 6 },
   ], { captainEnabled: false, sectarianGroups: ["A", "A", "A", "A", "A", "A", "A", "A"] }), /deux groupes publics/);
 });
+
+
+test("le Colosse peut aussi entraîner un attaquant après la seconde attaque du Grand Méchant Loup", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "grand-mechant-loup", count: 1 },
+    { roleId: "colosse", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const colossus = game.players.find(player => player.roleId === "colosse");
+  const wolves = game.players.filter(player => player.camp === "loups");
+  game.phase = "night";
+  game.night.extraWolfVictimId = colossus.id;
+  game.night.wolfActorIds = wolves.map(player => player.id);
+  const result = resolveNight(game);
+  assert.equal(currentDeathReaction(result).type, "colossus-choice");
+  assert.equal(result.players.find(player => player.id === colossus.id).alive, false);
+});
