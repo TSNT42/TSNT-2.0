@@ -179,9 +179,9 @@ async function createGame(e){
  e.preventDefault();
  const teamCount=Number($("#team-count").value),categories=[...$("#category-list").querySelectorAll("input:checked")].map(x=>x.value);
  if(!categories.length){toast("Choisis au moins un thème.");return;}
- const questions=buildQuestions(categories,Number($("#question-count").value),customQuestions);
+ const questions=buildQuestions(categories,Number($("#question-count").value),customQuestions,$("#difficulty").value);
  const teams=Array.from({length:teamCount},(_,i)=>({name:i===0?"Les Rouges":i===1?"Les Bleus":"Équipe "+(i+1),color:colors[i]}));
- const settings={secondsPerQuestion:Number($("#question-time").value),teamMode:$("#team-mode").value,maxPlayers:40};
+ const settings={secondsPerQuestion:Number($("#question-time").value),teamMode:$("#team-mode").value,maxPlayers:Number($("#max-players").value)};
  try{
   const result=await api("create",{name:$("#game-name").value,settings,teams,questions},null);
   sessionSave({role:"organizer",roomId:result.roomId,code:result.code,organizerToken:result.organizerToken,teamMode:settings.teamMode});
