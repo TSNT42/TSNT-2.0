@@ -20,6 +20,7 @@ test("partie multi-téléphones : création, GPS, rôles et lancement", async ({
   const hostPage = page;
   await hostPage.setViewportSize({ width:1280, height:900 });
   await hostPage.goto("./");
+  await hostPage.locator("#expected-players").fill("3");
   await hostPage.locator("#draw-zone").click();
   const map = await hostPage.locator("#cache-map").boundingBox();
   const centerX = map.x + map.width / 2;
