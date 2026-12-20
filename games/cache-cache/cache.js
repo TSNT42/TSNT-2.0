@@ -6,7 +6,7 @@ const state = {
   polygon: [], drawing: false, polygonLayer: null, vertexMarkers: [], myLocationMarker: null,
   session: null, snapshot: null, liveMap: null, livePolygon: null, liveMarkers: new Map(),
   locationWatch: null, locationTimer: null, lastLocationSent: 0, soundEnabled: false, audioContext: null,
-  lastHintNumber: null, lastEventId: null, manualAssignmentOpen: false, serverOffset: 0, polling: false, pollTimer: null, clockTimer: null,
+  lastHintNumber: null, lastEventId: null, soundVolume: 0.65, manualAssignmentOpen: false, serverOffset: 0, polling: false, pollTimer: null, clockTimer: null,
 };
 const map = L.map("cache-map", { zoomControl: true }).setView([46.036, 4.066], 15);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -240,6 +240,7 @@ function renderRoom(snapshot) {
   $("#ready-toggle").classList.toggle("hidden", isHost || snapshot.room.status !== "lobby" || !me?.locationAllowed || me?.role === "unassigned");
   $("#enable-sound").classList.toggle("hidden", isHost || !["hider","survivor"].includes(me?.role));
   $("#enable-sound").textContent = state.soundEnabled ? "🔔 Son activé" : "🔔 Activer le son";
+  $("#sound-volume").value = String(Math.round(state.soundVolume * 100));
   if (snapshot.room.status === "running") {
     const hunter = isHost || ["hunter","infected"].includes(me?.role);
     $("#live-map-wrap").classList.toggle("hidden", !hunter);
@@ -279,7 +280,7 @@ function beep() {
     const gain = state.audioContext.createGain();
     oscillator.type = "sine"; oscillator.frequency.value = 880;
     gain.gain.setValueAtTime(.0001, state.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(.18, state.audioContext.currentTime + .03);
+    gain.gain.exponentialRampToValueAtTime(Math.max(.0001, .18 * state.soundVolume), state.audioContext.currentTime + .03);
     gain.gain.exponentialRampToValueAtTime(.0001, state.audioContext.currentTime + .38);
     oscillator.connect(gain); gain.connect(state.audioContext.destination);
     oscillator.start(); oscillator.stop(state.audioContext.currentTime + .4);
@@ -394,6 +395,10 @@ $("#ready-toggle").addEventListener("click", async () => {
     await pollRoom();
   } catch (error) { message("#gps-warning", error.message); }
 });
+$("#sound-volume").addEventListener("input", () => {
+  state.soundVolume = Number($("#sound-volume").value) / 100;
+  sessionStorage.setItem("tsnt-cache-volume", String(state.soundVolume));
+});
 $("#enable-sound").addEventListener("click", async () => {
   state.soundEnabled = !state.soundEnabled;
   if (state.soundEnabled) {
@@ -470,6 +475,7 @@ $("#leave-room").addEventListener("click", async () => {
 
 updateSettings();
 state.soundEnabled = sessionStorage.getItem("tsnt-cache-sound") === "1";
+state.soundVolume = Math.max(0, Math.min(1, Number(sessionStorage.getItem("tsnt-cache-volume") ?? "0.65")));
 try {
   const saved = JSON.parse(sessionStorage.getItem("tsnt-cache-session") || "null");
   if (saved?.roomId && (saved.organizerToken || saved.playerToken)) saveSession(saved);
