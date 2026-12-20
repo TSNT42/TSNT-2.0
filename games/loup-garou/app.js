@@ -5,7 +5,12 @@ import { loadSession, saveSession, clearSession } from "./session-store.js";
 
 const root = document.querySelector("#werewolf-app");
 let game = null;
-let names = ["Alex","Camille","Léo","Manon","Noah","Sarah","Tom","Zoé"];
+let names = [];
+let rosterSlots = 5;
+let setupStep = "players";
+let distributionIndex = 0;
+let distributionRevealed = false;
+let distributionInProgress = false;
 let composition = suggestComposition(names.length);
 let voteMode = false;
 let voiceEnabled = false;
@@ -26,7 +31,8 @@ const COMEDIAN_ROLE_OPTIONS = ["voyante", "renard", "corbeau", "salvateur"];
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const role = (id) => ROLE_CATALOG.find((r) => r.id === id);
 const totalCards = () => composition.reduce((n, r) => n + r.count, 0);
-const requiredCards = () => names.length + (composition.some((item) => item.roleId === "voleur" && item.count > 0) ? 2 : 0);
+const activeNames = () => names.map((name) => String(name || "").trim()).filter(Boolean);
+const requiredCards = () => activeNames().length + (composition.some((item) => item.roleId === "voleur" && item.count > 0) ? 2 : 0);
 const living = () => game.players.filter((p) => p.alive);
 const narration = () => {
   if (game.phase === "death-reaction") {
@@ -49,18 +55,20 @@ const phaseName = () => game.phase === "setup" ? "PRÉPARATION" : game.phase ===
 
 function setup() {
   const savedSession = loadSession(window.localStorage);
+  if (setupStep === "players") { renderPlayerSetup(savedSession); return; }
   root.innerHTML = [
     '<section class="setup-shell">',
-    '<header class="brandline"><div class="brand-emblem">☾</div><div><span class="eyebrow">TSNT GAMES</span><h1>Le Loup-Garou</h1></div><span class="build-tag">MODE MAÎTRE DU JEU</span></header>',
+    '<header class="brandline"><div class="brand-emblem">☾</div><div><span class="eyebrow">TSNT GAMES</span><h1>Le Loup-Garou</h1></div><span class="build-tag">PRÉPARATION DE LA PARTIE</span></header>',
     '<div class="setup-grid">',
-    '<section class="setup-card"><div class="section-kicker">01 — LE VILLAGE</div><h2>Qui joue ce soir ?</h2><p>Un prénom par ligne, dans l’ordre autour de la table.</p><textarea id="names" rows="10">' + esc(names.join("\n")) + '</textarea><div class="player-count-line"><span>Joueurs inscrits</span><b id="player-count">' + names.length + '</b></div><div class="exchange-setup"><label><input id="captain-enabled" type="checkbox" checked> Élection d’un Capitaine (voix double et succession)</label><small>Élection publique au premier jour ; le Capitaine départage les égalités.</small><label><input id="garde-champetre-enabled" type="checkbox"> Activer le Garde Champêtre (cartes Événement physiques)</label><small>Le Capitaine nomme un joueur vivant différent de lui ; le rôle nécessite les cartes Nouvelle Lune.</small><label for="exchange-duration">Temps d’échange avant le vote</label><select id="exchange-duration"><option value="0">Sans minuterie</option><option value="30">30 secondes</option><option value="60" selected>1 minute (par défaut)</option><option value="90">1 min 30</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select><small>Ce temps démarre automatiquement au réveil du village, chaque journée.</small></div></section>',
-    '<section class="setup-card"><div class="section-kicker">02 — LES PERSONNAGES</div><h2>Composer la partie</h2><p>La composition est suggérée selon le nombre de joueurs. Tu peux modifier les cartes.</p>',
+    '<section class="setup-card"><div class="section-kicker">01 — LES OPTIONS</div><h2>Règles de la partie</h2><p>' + activeNames().length + ' joueurs autour de la table. Tu peux revenir modifier la liste si besoin.</p><div class="exchange-setup"><label><input id="captain-enabled" type="checkbox" checked> Élection d’un Capitaine (voix double et succession)</label><small>Élection publique au premier jour ; le Capitaine départage les égalités.</small><label><input id="garde-champetre-enabled" type="checkbox"> Activer le Garde Champêtre (cartes Événement physiques)</label><small>Le Capitaine nomme un joueur vivant différent de lui ; le rôle nécessite les cartes Nouvelle Lune.</small><label for="exchange-duration">Temps d’échange avant le vote</label><select id="exchange-duration"><option value="0">Sans minuterie</option><option value="30">30 secondes</option><option value="60" selected>1 minute (par défaut)</option><option value="90">1 min 30</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select><small>Ce temps démarre automatiquement au réveil du village, chaque journée.</small></div></section>',
+    '<section class="setup-card"><div class="section-kicker">02 — LES PERSONNAGES</div><h2>Composer la partie</h2><p>La composition est suggérée selon le nombre de joueurs. Tu peux modifier les cartes avant la distribution.</p>',
     '<div class="composition-tools"><button id="auto" class="soft-button">↻ Composition conseillée</button><b id="card-count">' + totalCards() + ' / ' + requiredCards() + '</b></div>',
     '<div id="composition">' + compositionRows() + '</div>' + (composition.some((item) => item.roleId === "comedien" && item.count > 0) ? '<div class="exchange-setup"><label for="comedian-roles">Les 3 rôles proposés au Comédien</label><select id="comedian-roles" multiple size="4">' + COMEDIAN_ROLE_OPTIONS.map((id) => '<option value="' + id + '" ' + (comedianRoleIds.includes(id) ? 'selected' : '') + '>' + esc(role(id).name) + '</option>').join('') + '</select><small>Choisis exactement trois jetons de pouvoirs compatibles. Chaque pouvoir pourra être utilisé une fois. Si un rôle choisi figure aussi dans la composition, sa carte sera remplacée par un Simple Villageois.</small></div>' : '') + (composition.some((item) => item.roleId === "abominable-sectaire" && item.count > 0) ? sectarianSetupRows() : '') + '<div class="composition-footer"><span id="status"></span><button id="add-role" class="soft-button">＋ Ajouter un rôle</button></div></section>',
-    '</div><footer class="setup-bottom"><div><b>Partie locale sur cet appareil</b><small>Les rôles et actions restent sur le téléphone du maître du jeu.</small></div>' + (savedSession ? '<button id="resume-game" class="soft-button">↻ Reprendre la partie sauvegardée</button>' : '') + '<button id="start" class="gold-button">Distribuer les rôles →</button></footer>',
-    '<p class="setup-footnote">Pour une action secrète, tends le téléphone au joueur concerné. Il choisit, valide, puis te rend le téléphone.</p></section>'
+    '</div><footer class="setup-bottom"><button id="back-players" class="soft-button">← Modifier les joueurs</button><div><b>Partie locale sur cet appareil</b><small>Le téléphone circulera entre les joueurs pour la distribution secrète.</small></div>' + (savedSession ? '<button id="resume-game" class="soft-button">↻ Reprendre la partie sauvegardée</button>' : '') + '<button id="start" class="gold-button">Distribuer les rôles →</button></footer>',
+    '<p class="setup-footnote">Chaque joueur découvrira son rôle seul, puis passera le téléphone au suivant.</p></section>'
   ].join("");
   $("#resume-game")?.addEventListener("click", resumeSavedGame);
+  $("#back-players").addEventListener("click", () => { setupStep = "players"; setup(); });
   $("#exchange-duration").value = String(exchangeDurationSeconds);
   $("#captain-enabled").checked = captainEnabled;
   $("#garde-champetre-enabled").checked = gardeChampetreEnabled;
@@ -68,14 +76,7 @@ function setup() {
   $("#captain-enabled").addEventListener("change", (e) => { captainEnabled = e.target.checked; if (!captainEnabled) gardeChampetreEnabled = false; $("#garde-champetre-enabled").checked = gardeChampetreEnabled; $("#garde-champetre-enabled").disabled = !captainEnabled; });
   $("#garde-champetre-enabled").addEventListener("change", (e) => { gardeChampetreEnabled = e.target.checked; });
   $("#exchange-duration").addEventListener("change", (e) => { exchangeDurationSeconds = Number(e.target.value); });
-  $("#names").addEventListener("input", (e) => {
-    names = e.target.value.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
-    names.forEach((name,index) => { if (!sectarianGroups[name]) sectarianGroups[name] = index % 2 === 0 ? "A" : "B"; });
-    const groupList = $("#sectarian-groups"); if (groupList) groupList.innerHTML = sectarianGroupOptions();
-    $("#player-count").textContent = names.length;
-    status();
-  });
-  $("#auto").onclick = () => { composition = suggestComposition(names.length); setup(); };
+  $("#auto").onclick = () => { composition = suggestComposition(activeNames().length); setup(); };
   $("#add-role").onclick = () => {
     const next = ROLE_CATALOG.find((r) => r.id !== "simple-villageois" && r.category !== "office" && !composition.some((x) => x.roleId === r.id));
     if (next) { composition.push({roleId:next.id,count:1}); setup(); }
@@ -103,10 +104,82 @@ function setup() {
     }
   });
   $("#start").onclick = () => {
-    try { game = createGame(names, composition, { captainEnabled, gardeChampetreEnabled, comedianRoleIds, sectarianGroups: names.map((name,index) => sectarianGroups[name] || (index % 2 === 0 ? "A" : "B")) }); game.phase = "setup"; renderGame(); }
-    catch (e) { $("#status").textContent = e.message; $("#status").classList.add("error"); }
+    try {
+      const clean = activeNames();
+      if (clean.length < 5) throw new Error("Il faut au moins 5 joueurs avec un prénom renseigné.");
+      if (new Set(clean.map((name) => name.toLocaleLowerCase("fr-FR"))).size !== clean.length) throw new Error("Chaque joueur doit avoir un prénom différent.");
+      names = clean;
+      game = createGame(names, composition, { captainEnabled, gardeChampetreEnabled, comedianRoleIds, sectarianGroups: names.map((name,index) => sectarianGroups[name] || (index % 2 === 0 ? "A" : "B")) });
+      game.phase = "setup";
+      distributionIndex = 0;
+      distributionRevealed = false;
+      distributionInProgress = true;
+      renderDistribution();
+    } catch (e) { $("#status").textContent = e.message; $("#status").classList.add("error"); }
   };
   status();
+}
+function renderPlayerSetup(savedSession = null) {
+  rosterSlots = Math.max(5, Math.min(24, rosterSlots, Math.max(5, names.length)));
+  root.innerHTML = '<section class="player-setup-shell">' +
+    '<header class="brandline"><div class="brand-emblem">☾</div><div><span class="eyebrow">TSNT GAMES</span><h1>Le Loup-Garou</h1></div><span class="build-tag">ÉTAPE 1 SUR 2</span></header>' +
+    '<div class="player-setup-heading"><span class="section-kicker">LE VILLAGE SE RASSEMBLE</span><h2>Installez les joueurs autour de la table</h2><p>Inscris les prénoms dans l’ordre où les joueurs sont assis. Tu peux ajouter ou retirer des places.</p></div>' +
+    '<div class="roster-table-card"><div class="roster-table-visual"><div class="roster-round-table"><span>☾</span><b>LA TABLE</b><small>TSNT GAMES</small></div><div class="roster-seat-preview">' + rosterSeats() + '</div></div>' +
+    '<div class="roster-list-heading"><b>Les joueurs</b><span id="player-count">' + activeNames().length + ' inscrit(s)</span></div><div id="roster-list">' + rosterRows() + '</div>' +
+    '<div class="roster-actions"><button id="add-player" class="soft-button">＋ Ajouter un joueur</button><button id="next-to-composition" class="gold-button">Valider les joueurs →</button></div><p id="roster-status" class="roster-status">Minimum 5 joueurs · Maximum 24 joueurs</p></div>' +
+    (savedSession ? '<div class="resume-hint"><button id="resume-game" class="soft-button">↻ Reprendre la partie sauvegardée</button></div>' : '') +
+    '<p class="setup-footnote">Les prénoms sont affichés dans cet ordre pendant la distribution des rôles.</p></section>';
+  $("#resume-game")?.addEventListener("click", resumeSavedGame);
+  $("#roster-list").addEventListener("input", (event) => {
+    const input = event.target.closest("[data-player-name]");
+    if (!input) return;
+    names[Number(input.dataset.playerName)] = input.value;
+    refreshRosterPreview();
+  });
+  $("#roster-list").addEventListener("click", (event) => {
+    const remove = event.target.closest("[data-remove-player]");
+    if (!remove) return;
+    const index = Number(remove.dataset.removePlayer);
+    names.splice(index, 1);
+    rosterSlots = Math.max(5, rosterSlots - 1);
+    setup();
+  });
+  $("#add-player").addEventListener("click", () => {
+    if (rosterSlots >= 24) return;
+    rosterSlots += 1;
+    setup();
+    const last = root.querySelector("#roster-list input:last-of-type");
+    last?.focus();
+  });
+  $("#next-to-composition").addEventListener("click", () => {
+    const clean = activeNames();
+    const statusNode = $("#roster-status");
+    if (clean.length < 5) { statusNode.textContent = "Renseigne au moins 5 prénoms pour continuer."; statusNode.classList.add("error"); return; }
+    if (new Set(clean.map((name) => name.toLocaleLowerCase("fr-FR"))).size !== clean.length) { statusNode.textContent = "Chaque joueur doit avoir un prénom différent."; statusNode.classList.add("error"); return; }
+    names = clean;
+    rosterSlots = Math.max(5, names.length);
+    composition = suggestComposition(names.length);
+    setupStep = "composition";
+    setup();
+  });
+}
+function rosterRows() {
+  return Array.from({length: rosterSlots}, (_, index) => '<div class="roster-row"><span class="roster-number">' + String(index + 1).padStart(2, "0") + '</span><input data-player-name="' + index + '" type="text" maxlength="24" autocomplete="off" placeholder="Prénom du joueur ' + (index + 1) + '" value="' + esc(names[index] || "") + '"><button type="button" data-remove-player="' + index + '" class="remove-role" aria-label="Retirer le joueur ' + (index + 1) + '">×</button></div>').join("");
+}
+function rosterSeats() {
+  return Array.from({length: rosterSlots}, (_, index) => {
+    const angle = -Math.PI / 2 + index * Math.PI * 2 / rosterSlots;
+    const x = 50 + Math.cos(angle) * 44;
+    const y = 50 + Math.sin(angle) * 42;
+    return '<span class="roster-seat" style="--x:' + x + '%;--y:' + y + '%"><b>' + (index + 1) + '</b><small>' + esc(names[index] || "Place libre") + '</small></span>';
+  }).join("");
+}
+function refreshRosterPreview() {
+  const count = $("#player-count"), preview = root.querySelector(".roster-seat-preview");
+  if (count) count.textContent = activeNames().length + " inscrit(s)";
+  if (preview) preview.innerHTML = rosterSeats();
+  const statusNode = $("#roster-status");
+  if (statusNode) { statusNode.textContent = "Minimum 5 joueurs · Maximum 24 joueurs"; statusNode.classList.remove("error"); }
 }
 function $(s) { return root.querySelector(s); }
 function sectarianGroupOptions() {
@@ -128,7 +201,18 @@ function status() {
   const node = $("#status"), badge = $("#card-count"), button = $("#start");
   if (node) { node.textContent = count === target ? "✓ Nombre de cartes correct" : count < target ? "Il manque " + (target-count) + " carte(s)" : (count-target) + " carte(s) en trop"; node.classList.toggle("error", count !== target); }
   if (badge) badge.textContent = count + " / " + target + " cartes";
-  if (button) button.disabled = count !== target || names.length < 5;
+  if (button) button.disabled = count !== target || activeNames().length < 5;
+}
+function renderDistribution() {
+  if (!game) return;
+  const player = game.players[distributionIndex];
+  const finished = distributionIndex >= game.players.length;
+  const progress = Math.min(distributionIndex + (distributionRevealed ? 1 : 0), game.players.length);
+  root.innerHTML = '<section class="distribution-shell"><header class="brandline"><div class="brand-emblem">☾</div><div><span class="eyebrow">TSNT GAMES</span><h1>Distribution secrète</h1></div><span class="build-tag">ÉTAPE 3 SUR 3</span></header><div class="distribution-card"><div class="distribution-progress"><span>JOUEUR ' + (finished ? game.players.length : distributionIndex + 1) + ' / ' + game.players.length + '</span><div><i style="width:' + (progress / game.players.length * 100) + '%"></i></div></div>' + (finished ? '<div class="distribution-finished"><span class="distribution-icon">✓</span><span class="section-kicker">TOUS LES RÔLES SONT DISTRIBUÉS</span><h2>La partie peut commencer</h2><p>Rends le téléphone au maître du jeu. Les rôles restent secrets.</p><button id="finish-distribution" class="gold-button full-width">Terminer la distribution →</button></div>' : '<div class="distribution-player"><span class="distribution-icon">♙</span><span class="section-kicker">PASSE LE TÉLÉPHONE À</span><h2>' + esc(player.name) + '</h2><p>' + (distributionRevealed ? "Regarde ton rôle discrètement. Mémorise-le, puis masque-le avant de passer le téléphone." : "Assure-toi que personne d’autre ne regarde l’écran.") + '</p></div>' + (distributionRevealed ? '<div class="distribution-role"><span class="role-seal">' + (player.camp === "loups" ? "♟" : "♙") + '</span><small>' + esc(String(player.camp).toUpperCase()) + '</small><h3>' + esc(player.roleName) + '</h3><p>' + esc(role(player.roleId)?.summary || "Observe le déroulement de la partie et suis les consignes du maître du jeu.") + '</p></div><button id="hide-and-next" class="gold-button full-width">Masquer et passer au joueur suivant →</button>' : '<button id="reveal-role" class="gold-button full-width">Dévoiler mon rôle</button>') + '<p class="distribution-privacy">Ton rôle est privé. Ne montre pas cette carte aux autres joueurs.</p>') + '</div><p class="setup-footnote">La révélation est individuelle. Le rôle se masque automatiquement avant le joueur suivant.</p></section>';
+  $("#reveal-role")?.addEventListener("click", () => { distributionRevealed = true; renderDistribution(); });
+  $("#hide-and-next")?.addEventListener("click", () => { distributionIndex += 1; distributionRevealed = false; renderDistribution(); });
+  $("#finish-distribution")?.addEventListener("click", () => { distributionInProgress = false; setupStep = "composition"; renderGame(); });
+  persistGame();
 }
 function renderGame() {
   if (interactionHandle) { interactionHandle.close(); interactionHandle = null; }
@@ -309,7 +393,7 @@ function modal(title,body,html=false) {
 
 function persistGame() {
   if (!game) return;
-  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled, gardeChampetreEnabled, comedianRoleIds, sectarianGroups });
+  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled, gardeChampetreEnabled, comedianRoleIds, sectarianGroups, distributionInProgress, distributionIndex, distributionRevealed });
 }
 function resumeSavedGame() {
   const saved = loadSession(window.localStorage);
@@ -319,6 +403,10 @@ function resumeSavedGame() {
   names = saved.names; composition = saved.composition; voteMode = saved.voteMode;
   exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled; gardeChampetreEnabled = saved.gardeChampetreEnabled ?? saved.game.gardeChampetreEnabled ?? false; comedianRoleIds = saved.comedianRoleIds || comedianRoleIds; sectarianGroups = saved.sectarianGroups || sectarianGroups;
   selectedScapegoatIds = []; selectedVoterId = null;
+  distributionInProgress = Boolean(saved.distributionInProgress);
+  distributionIndex = Math.max(0, Number(saved.distributionIndex) || 0);
+  distributionRevealed = Boolean(saved.distributionRevealed);
+  if (distributionInProgress) { renderDistribution(); return; }
   if (game.phase === "day" && !exchangeUnlocked && saved.exchangeRemainingSeconds > 0) startExchangeTimer(saved.exchangeRemainingSeconds);
   renderGame();
 }
@@ -359,5 +447,5 @@ function startExchangeTimer(remainingSeconds = exchangeDurationSeconds) {
   }, 250);
 }
 
-function restart(){if(confirm("Abandonner la partie et revenir à la préparation ?")){stopExchangeTimer();clearSession(window.localStorage);game=null;voteMode=false;setup();}}
+function restart(){if(confirm("Abandonner la partie et revenir à la préparation ?")){stopExchangeTimer();clearSession(window.localStorage);game=null;voteMode=false;distributionInProgress=false;distributionIndex=0;distributionRevealed=false;setupStep="players";rosterSlots=Math.max(5,names.length);setup();}}
 setup();
