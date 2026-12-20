@@ -40,6 +40,8 @@ export function createGame(names, composition, options = {}) {
   }
   const hasThief = cards.some((card) => card.id === "voleur");
   const hasSectarian = cards.some((card) => card.id === "abominable-sectaire");
+  const sectarianGroups = cleanNames.map((name, index) => options.sectarianGroups?.[index] === "B" ? "B" : options.sectarianGroups?.[index] === "A" ? "A" : (index % 2 === 0 ? "A" : "B"));
+  if (hasSectarian && new Set(sectarianGroups).size !== 2) throw new Error("L’Abominable Sectaire nécessite deux groupes publics contenant chacun au moins un joueur.");
   const comedian = cards.some((card) => card.id === "comedien");
   const comedianRoles = [...new Set(options.comedianRoleIds || [])].filter((id) => ["voyante", "renard", "corbeau", "salvateur"].includes(id));
   if (comedian && comedianRoles.length !== 3) throw new Error("Le Comédien nécessite exactement trois rôles compatibles sélectionnés dans la préparation.");
@@ -97,7 +99,7 @@ export function createGame(names, composition, options = {}) {
     vagabond: false,
     publiclyKnown: dealtCards[index].id === "villageois-villageois",
     canVote: true,
-    sectarianGroup: hasSectarian ? (options.sectarianGroups?.[index] === "B" ? "B" : options.sectarianGroups?.[index] === "A" ? "A" : (index % 2 === 0 ? "A" : "B")) : null,
+    sectarianGroup: hasSectarian ? sectarianGroups[index] : null,
     comedianUsedRoleIds: [],
   }));
   return {
