@@ -37,11 +37,9 @@ test("partie multi-téléphones : création, GPS, rôles et lancement", async ({
 
   const players = [];
   for (const name of ["Test mobile 1","Test mobile 2","Test mobile 3"]) {
-    const context = await browser.newContext({
-      viewport:{ width:390, height:844 },
-      permissions:["geolocation"],
-      geolocation:{ latitude:46.036, longitude:4.066, accuracy:5 },
-    });
+    const context = await browser.newContext({ viewport:{ width:390, height:844 } });
+    await context.grantPermissions(["geolocation"], { origin:"http://127.0.0.1:4173" });
+    await context.setGeolocation({ latitude:46.036, longitude:4.066, accuracy:5 });
     const playerPage = await context.newPage();
     await playerPage.goto("./");
     await playerPage.locator("#join-code").fill(code.trim());
