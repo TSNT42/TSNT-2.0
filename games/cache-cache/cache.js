@@ -475,7 +475,8 @@ $("#leave-room").addEventListener("click", async () => {
 });
 
 updateSettings();
-state.soundEnabled = sessionStorage.getItem("tsnt-cache-sound") === "1";
+state.soundEnabled = false;
+sessionStorage.removeItem("tsnt-cache-sound"); // L’audio doit être réactivé par un geste après chaque rechargement.
 state.soundVolume = Math.max(0, Math.min(1, Number(sessionStorage.getItem("tsnt-cache-volume") ?? "0.65")));
 try {
   const saved = JSON.parse(sessionStorage.getItem("tsnt-cache-session") || "null");
