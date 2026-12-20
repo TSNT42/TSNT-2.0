@@ -181,8 +181,12 @@ Deno.serve(async req => {
         return safe;
       });
       const { data: events = [] } = await db.from("cache_events").select("id,event_type,payload,created_at,player_id").eq("room_id", roomId).order("id", { ascending: false }).limit(30);
+      const winner = currentRoom.finished_reason === "time"
+        ? (currentRoom.mode === "infected" ? "survivors" : "hiders")
+        : currentRoom.finished_reason === "all_found"
+          ? (currentRoom.mode === "infected" ? "infected" : "hunters") : null;
       return json({
-        serverNow: nowIso(), room: {
+        serverNow: nowIso(), winner, room: {
           id: currentRoom.id, code: currentRoom.code, name: currentRoom.name, status: currentRoom.status,
           mode: currentRoom.mode, playStyle: currentRoom.play_style, settings: currentRoom.settings,
           polygon: currentRoom.polygon, startsAt: currentRoom.starts_at, nextHintAt: currentRoom.next_hint_at,
