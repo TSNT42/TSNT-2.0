@@ -165,7 +165,7 @@ export const ROLE_INTERACTIONS = Object.freeze({
         title: "Souhaitez-vous faire du Spiritisme ?",
         description: (context) => "Cartes encore disponibles : " + context.spiritismCardsRemaining + " sur 5.",
         options: (context) => [
-          choice("yes", "UTILISER UNE CARTE", context.spiritismPending ? "Terminez d’abord la séance précédente." : "Choisir un Spirite qui posera la question demain.", { disabled: context.spiritismCardsRemaining <= 0 || context.spiritismPending }),
+          choice("yes", "UTILISER UNE CARTE", "Choisir un Spirite qui posera la question demain.", { disabled: context.spiritismCardsRemaining <= 0 }),
           choice("no", "PASSER CETTE NUIT", "Conserver vos cartes pour une prochaine nuit."),
         ],
       },
