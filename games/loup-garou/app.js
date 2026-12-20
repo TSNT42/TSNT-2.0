@@ -168,6 +168,13 @@ function isAllowedVoter(player) {
   const selected=restriction.playerIds.includes(player.id);
   return restriction.mode==="allow"?selected:!selected;
 }
+function spiritismPanel() {
+  return (game.pendingSpiritisms || []).map((session,index) => {
+    const spirite = game.players.find(player => player.id === session.spiriteId)?.name || "inconnu";
+    const answerer = session.answererId ? game.players.find(player => player.id === session.answererId)?.name || "inconnu" : null;
+    return '<div class="selection-count">Spiritisme n°' + session.cardNumber + ' : le Spirite ' + esc(spirite) + ' pose la question de la carte physique. ' + (answerer ? "Le premier joueur éliminé, " + esc(answerer) + ", répond par oui ou non." : "En attente du premier joueur éliminé pour répondre.") + '<button class="soft-button full-width" data-spiritism-done="' + index + '" ' + (!answerer ? "disabled" : "") + '>Confirmer la réponse et terminer cette séance</button></div>';
+  }).join("");
+}
 function controls() {
   if (game.phase === "setup") return '<button class="gold-button full-width" id="begin-night">Commencer la première nuit →</button>';
   if (game.phase === "night") {
@@ -184,7 +191,7 @@ function controls() {
     const total = game.players.reduce((n,p)=>n+(p.votes||0),0);
     const restricted = game.scapegoatRestriction?.day === game.day || Boolean(game.captainId && game.players.find(p=>p.id===game.captainId)?.alive);
     const voterHint = secondRound ? "Second vote immédiat : aucun débat supplémentaire. Votez parmi les joueurs encore en vie." : restricted ? (selectedVoterId ? "Votant sélectionné : " + (game.players.find(p=>p.id===selectedVoterId)?.name || "") + ". Touche maintenant la personne visée." : "Touche d’abord le votant, puis la personne qu’il désigne. Le vote du Capitaine compte double.") : "Le village discute avant de passer au vote. Tu peux écourter le temps si tout le monde est prêt.";
-    const spiritismCard = game.pendingSpiritism ? '<div class="selection-count">Spiritisme : le Spirite ' + esc(game.players.find(p => p.id === game.pendingSpiritism.spiriteId)?.name || "inconnu") + ' pose la question de la carte physique. ' + (game.pendingSpiritism.answererId ? "Le premier joueur éliminé, " + esc(game.players.find(p => p.id === game.pendingSpiritism.answererId)?.name || "") + ", répond par oui ou non." : "En attente du premier joueur éliminé pour répondre.") + '<button class="soft-button full-width" data-spiritism-done ' + (!game.pendingSpiritism.answererId ? "disabled" : "") + '>Confirmer la réponse et terminer le Spiritisme</button></div>' : "";
+    const spiritismCard = spiritismPanel();
     const gardeHolder = game.players.find((p) => p.id === game.gardeChampetreId && p.alive);
     const gardeChampetreCard = secondRound || !game.gardeChampetreEnabled ? "" : gardeHolder
       ? '<div class="selection-count">Garde Champêtre : ' + esc(gardeHolder.name) + (game.day <= (game.gardeChampetreAppointedDay || 0) ? '<small>Il pourra annoncer une carte à partir du prochain jour.</small>' : game.gardeChampetreLastEventDay === game.day ? '<small>La carte Événement du jour a déjà été annoncée.</small>' : '<button class="soft-button full-width" id="garde-announce">Annoncer une carte Événement</button>') + '<button class="soft-button full-width" id="garde-revoke">Révoquer le Garde Champêtre</button></div>'
@@ -211,7 +218,7 @@ function controls() {
     return '<div class="action-card hunter-reaction-card"><span class="section-kicker">RÉACTION APRÈS ÉLIMINATION</span><h2>Dernier tir du Chasseur</h2><p>' + esc(hunter?.name || "Le Chasseur") + ' a été éliminé. Il peut entraîner un autre joueur avec lui.</p><div class="hunter-targets">' + targets.map((p) => '<button class="soft-button full-width" data-hunter-target="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div></div>';
   }
   if (game.phase === "day-end") {
-    const spiritismEnd = game.pendingSpiritism ? '<div class="selection-count">Spiritisme : le Spirite ' + esc(game.players.find(p => p.id === game.pendingSpiritism.spiriteId)?.name || "inconnu") + ' doit poser la question de la carte physique. ' + (game.pendingSpiritism.answererId ? "Le premier joueur éliminé, " + esc(game.players.find(p => p.id === game.pendingSpiritism.answererId)?.name || "") + ", peut maintenant répondre." : "En attente du premier joueur éliminé.") + '<button class="soft-button full-width" data-spiritism-done ' + (!game.pendingSpiritism.answererId ? "disabled" : "") + '>Confirmer la réponse et terminer le Spiritisme</button></div>' : "";
+    const spiritismEnd = spiritismPanel();
     if (game.tiePlayerIds?.length) return '<div class="action-card">' + spiritismEnd + '<h2>Égalité !</h2><p>Choisis le joueur éliminé après le départage.</p>' + game.tiePlayerIds.map((id)=>'<button class="soft-button full-width" data-tie="' + id + '">' + esc(game.players.find((p)=>p.id===id).name) + '</button>').join("") + '</div>';
     return '<div class="action-card">' + spiritismEnd + '<h2>La journée est terminée</h2><button class="gold-button full-width" id="begin-night">Commencer la nuit suivante →</button></div>';
   }
@@ -228,7 +235,7 @@ function bindGame() {
   $("#clear")?.addEventListener("click",()=>{game=clearVotes(game);renderGame();});
   $("#resolve-vote")?.addEventListener("click",()=>{stopExchangeTimer();game=resolveVote(game);voteMode=false;selectedVoterId=null;if(game.phase==="second-vote")exchangeUnlocked=true;renderGame();});
   $("#judge-signal")?.addEventListener("click",()=>{try{game=requestJudgeSecondVote(game);renderGame();}catch(e){alert(e.message);}});
-  $("[data-spiritism-done]")?.addEventListener("click",()=>{if(game.pendingSpiritism?.answererId){game.history.push({type:"spiritism-result",day:game.day,text:"La séance de Spiritisme est terminée."});game.pendingSpiritism=null;renderGame();}});
+  root.querySelectorAll("[data-spiritism-done]").forEach((button)=>button.addEventListener("click",()=>{const index=Number(button.dataset.spiritismDone);const session=game.pendingSpiritisms?.[index];if(session?.answererId){game.history.push({type:"spiritism-result",day:game.day,text:"La séance de Spiritisme n°"+session.cardNumber+" est terminée."});game.pendingSpiritisms.splice(index,1);renderGame();}}));
   root.querySelectorAll("[data-garde-appoint]").forEach((b)=>b.addEventListener("click",()=>{game.gardeChampetreId=b.dataset.gardeAppoint;game.gardeChampetreAppointedDay=game.day;game.gardeChampetreLastEventDay=null;game.history.push({type:"garde-champetre-appointed",day:game.day,text:(game.players.find(p=>p.id===game.gardeChampetreId)?.name||"Un joueur")+" devient Garde Champêtre."});renderGame();}));
   $("#garde-revoke")?.addEventListener("click",()=>{game.history.push({type:"garde-champetre-revoked",day:game.day,text:"Le Capitaine révoque le Garde Champêtre."});game.gardeChampetreId=null;game.gardeChampetreAppointedDay=null;game.gardeChampetreLastEventDay=null;renderGame();});
   $("#garde-announce")?.addEventListener("click",()=>{const text=prompt("Nom ou effet de la carte Événement physique annoncée (laisse vide si tu lis la carte directement).");game.gardeChampetreLastEventDay=game.day;game.history.push({type:"garde-champetre-event",day:game.day,text:text?.trim()?"Événement du Garde Champêtre : "+text.trim():"Le Garde Champêtre a annoncé une carte Événement physique."});renderGame();});
@@ -306,7 +313,7 @@ function persistGame() {
 function resumeSavedGame() {
   const saved = loadSession(window.localStorage);
   if (!saved) { alert("Aucune sauvegarde valide n’a été trouvée sur cet appareil."); setup(); return; }
-  game = saved.game; names = saved.names; composition = saved.composition; voteMode = saved.voteMode;
+  game = saved.game;\n  if (!Array.isArray(game.pendingSpiritisms)) { game.pendingSpiritisms = game.pendingSpiritism ? [game.pendingSpiritism] : []; delete game.pendingSpiritism; }\n  names = saved.names; composition = saved.composition; voteMode = saved.voteMode;
   exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled; gardeChampetreEnabled = saved.gardeChampetreEnabled ?? saved.game.gardeChampetreEnabled ?? false; comedianRoleIds = saved.comedianRoleIds || comedianRoleIds; sectarianGroups = saved.sectarianGroups || sectarianGroups;
   selectedScapegoatIds = []; selectedVoterId = null;
   renderGame();
