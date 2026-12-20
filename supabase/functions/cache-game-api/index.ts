@@ -201,6 +201,7 @@ Deno.serve(async req => {
 
     if (action === "location") {
       if (actor !== "player") return fail("Action réservée aux joueurs.", 403);
+      if (room.status === "finished") return fail("La partie est terminée : le GPS est arrêté.", 409);
       const lat = Number(body.latitude), lng = Number(body.longitude), accuracy = Number(body.accuracy);
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(accuracy) ||
         Math.abs(lat) > 90 || Math.abs(lng) > 180 || accuracy < 0 || accuracy > 10000) return fail("Position GPS invalide.");
