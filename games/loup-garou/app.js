@@ -2,6 +2,7 @@ import { ROLE_CATALOG } from "./roles.js";
 import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice, resolveServanteChoice, castVote, electCaptain, resolveCaptainSuccession, requestJudgeSecondVote } from "./engine.js";
 import { mountRoleInteraction } from "./interaction-ui.js";
 import { loadSession, saveSession, clearSession } from "./session-store.js";
+// Night powers are operated by the narrator from the shared game screen.
 
 const root = document.querySelector("#werewolf-app");
 let game = null;
