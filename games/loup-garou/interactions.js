@@ -3,7 +3,7 @@
  *
  * Ce module décrit les choix présentés au joueur lorsque le maître du jeu
  * lui tend le téléphone. Il ne révèle jamais la table complète.
- * Les effets définitifs seront appliqués par engine.js (à venir).
+ * Les choix sont validés par les sessions privées puis transmis au moteur engine.js.
  */
 
 export const INTERACTION_VERSION = "0.1.0";
