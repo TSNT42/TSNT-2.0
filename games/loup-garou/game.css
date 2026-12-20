@@ -113,3 +113,16 @@
   .roster-actions button{width:100%}
   .distribution-card{padding:18px}
 }
+
+/* Actions secrètes pilotées par le narrateur. */
+.narrator-role-card{border-color:#d8b77c88;background:linear-gradient(145deg,#303a2b,#171f19)}
+.narrator-role-card h2{font-size:clamp(21px,2.4vw,27px)}
+.narrator-role-card p{font-size:13px;line-height:1.55}
+.sorceress-yes-no{display:grid;grid-template-columns:1fr;gap:10px}
+.sorceress-yes-no button{min-height:54px;font-size:13px}
+.sorceress-yes-no button span{font-size:21px;margin-right:8px;vertical-align:middle}
+.seer-role-reveal{padding:10px 0 16px}
+.seer-role-reveal .role-seal{width:88px;height:88px;font-size:40px}
+.seer-role-reveal h3{font-size:clamp(30px,5vw,42px);margin:14px 0}
+.seer-role-reveal p{font-size:15px;line-height:1.6}
+.seer-private-note{text-align:center;color:var(--gold2);font-size:12px}
