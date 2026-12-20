@@ -56,11 +56,18 @@ export function buildQuestions(categories, count) {
   const shuffled = [...pool].sort(() => Math.random() - .5);
   const picked = Array.from({length:Math.min(count,shuffled.length)},(_,i)=>({...shuffled[i]}));
   const types = ["classic","true_false","buzzer","mystery","classic","final"];
-  return picked.map((q,i)=>({
-    ...q,
-    type: types[i % types.length],
-    options: q.options || [],
-    hints: q.hints || (q.category==="Animaux" ? ["Je suis un être vivant.","On me trouve dans la nature.","Mon nom est lié à la question."] : ["Un premier indice pour vous guider.","Pensez à la catégorie de la question.","La réponse se rapproche !"]),
-    points: types[i % types.length] === "final" ? 30 : types[i % types.length] === "mystery" ? 30 : 10,
-  }));
+  return picked.map((q,i)=>{
+    const type=types[i % types.length];
+    const answer=String(q.correctAnswer||"");
+    const mysteryHints=type==="mystery"?[
+      "La réponse comporte "+answer.replace(/\\s/g,"").length+" caractère(s).",
+      "La réponse commence par la lettre « "+answer.charAt(0).toLocaleUpperCase("fr")+" ».",
+      "Le thème de cette énigme est : "+q.category+"."
+    ]:[];
+    return {
+      ...q,type,options:q.options||[],
+      hints:mysteryHints,
+      points:type==="final"||type==="mystery"?30:10,
+    };
+  });
 }
