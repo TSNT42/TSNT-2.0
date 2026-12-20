@@ -30,18 +30,26 @@ function renderTeams(teams){
 }
 function renderLobby(s){
  $("#start-panel").classList.toggle("hidden",state.session.role!=="organizer");
- $("#start-game").disabled=s.players.length<2;
- $("#start-game").textContent=s.players.length<2?"En attente de 2 joueurs minimum":"🚀 Lancer la Quiz Battle";
- $("#lobby-teams").innerHTML=renderTeams(s.teams);
+ $("#start-game").disabled=s.players.length<2||s.players.some(p=>!p.teamId);
+ $("#start-game").textContent=s.players.length<2?"En attente de 2 joueurs minimum":s.players.some(p=>!p.teamId)?"Affecte tous les joueurs aux équipes":"🚀 Lancer la Quiz Battle";
+ const host=state.session.role==="organizer";
+ $("#manual-hint").classList.toggle("hidden",!host||state.session.teamMode!=="manual");
+ $("#lobby-teams").innerHTML=host?s.teams.map(t=>'<div class="team-card team-edit" style="--team:'+t.color+'"><input data-team-name="'+t.id+'" aria-label="Nom de l’équipe" value="'+escapeHtml(t.name)+'"><div class="team-edit-bottom"><small>'+Number(t.score||0)+' points</small><select data-team-color="'+t.id+'" aria-label="Couleur de l’équipe">'+colors.map(c=>'<option value="'+c+'" '+(c===t.color?'selected':'')+'>'+c+'</option>').join("")+'</select></div></div>').join(""):renderTeams(s.teams);
+ $("#lobby-teams").querySelectorAll("[data-team-name]").forEach(input=>input.addEventListener("change",async()=>{
+  const team=s.teams.find(t=>t.id===input.dataset.teamName);try{await api("team_update",{roomId:s.room.id,teamId:team.id,name:input.value,color:team.color});await poll();}catch(e){toast(e.message);}
+ }));
+ $("#lobby-teams").querySelectorAll("[data-team-color]").forEach(sel=>sel.addEventListener("change",async()=>{
+  const team=s.teams.find(t=>t.id===sel.dataset.teamColor);try{await api("team_update",{roomId:s.room.id,teamId:team.id,name:team.name,color:sel.value});await poll();}catch(e){toast(e.message);}
+ }));
  $("#player-total").textContent=s.players.length+" joueur"+(s.players.length>1?"s":"");
- const manual=state.session.role==="organizer"&&state.session.teamMode==="manual";
- $("#manual-hint").classList.toggle("hidden",!manual);
  $("#lobby-players").innerHTML=s.players.map(p=>{
   const team=s.teams.find(t=>t.id===p.teamId);
-  const control=state.session.role==="organizer"?'<select data-player="'+p.id+'" aria-label="Équipe de '+escapeHtml(p.name)+'">'+s.teams.map(t=>'<option value="'+t.id+'" '+(t.id===p.teamId?'selected':'')+'>'+escapeHtml(t.name)+'</option>').join("")+'</select>':'<small>'+escapeHtml(team?.name||"Sans équipe")+'</small>';
+  const control=host?'<select data-player="'+p.id+'" aria-label="Équipe de '+escapeHtml(p.name)+'">'+(p.teamId?"":'<option value="" selected>À affecter</option>')+s.teams.map(t=>'<option value="'+t.id+'" '+(t.id===p.teamId?'selected':'')+'>'+escapeHtml(t.name)+'</option>').join("")+'</select>':'<small>'+escapeHtml(team?.name||"Équipe à définir")+'</small>';
   return '<div class="player-row"><span><b>'+escapeHtml(p.name)+'</b><small>'+(p.online?"🟢 Connecté":"⚪ Absent")+'</small></span>'+control+'</div>';
  }).join("")||'<p class="form-note">En attente des joueurs…</p>';
- $("#lobby-players").querySelectorAll("select[data-player]").forEach(sel=>sel.addEventListener("change",async()=>{try{await api("assign",{roomId:s.room.id,assignments:[{playerId:sel.dataset.player,teamId:sel.value}]});await poll();}catch(e){toast(e.message);}}));
+ $("#lobby-players").querySelectorAll("select[data-player]").forEach(sel=>sel.addEventListener("change",async()=>{
+  try{await api("assign",{roomId:s.room.id,assignments:[{playerId:sel.dataset.player,teamId:sel.value}]});await poll();}catch(e){toast(e.message);}
+ }));
 }
 function scoreBoard(s){
  return '<div class="scoreboard">'+s.teams.slice().sort((a,b)=>b.score-a.score).map(t=>'<div class="score-card" style="--team:'+t.color+'"><small>'+escapeHtml(t.name)+'</small><strong>'+Number(t.score||0)+' pts</strong></div>').join("")+'</div>';
