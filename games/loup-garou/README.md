@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [x] Catalogue des rôles du périmètre actuel structuré ; les fonctions et rôles nécessitant des cartes physiques sont signalés.
-- [x] Moteur local étendu ; 86 tests unitaires (80 moteur + 6 sauvegarde) et 8 passages de recette navigateur (4 scénarios sur ordinateur et mobile paysage) ; contrôle CI à valider.
+- [x] Moteur local étendu ; 86 tests unitaires (80 moteur + 6 sauvegarde) et 8 passages de recette navigateur (4 scénarios sur ordinateur et mobile paysage) ; dernier contrôle CI réussi : 86/86 tests unitaires et 8/8 passages navigateur.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
