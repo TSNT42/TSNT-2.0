@@ -1,0 +1,9 @@
+{
+  "name": "tsnt-games-loup-garou",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "test:e2e": "playwright test"
+  }
+}

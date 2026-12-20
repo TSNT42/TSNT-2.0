@@ -372,3 +372,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .document-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .document-actions a{text-decoration:none;display:inline-flex;align-items:center}
 @media(max-width:600px){.document-card{align-items:flex-start;flex-wrap:wrap;padding:14px}.document-info{width:calc(100% - 60px);flex:auto}.document-actions{width:100%;padding-left:58px}.document-actions .button{flex:1;justify-content:center}}
+
+
+/* Carte d’accès au module TSNT Games. */
+.games-feature-card{background:linear-gradient(135deg,#fff,#edf4ee);border:1px solid var(--line);display:flex;align-items:center;min-height:220px;padding:clamp(22px,4vw,36px)}
+.games-feature-copy{max-width:760px}
+.games-feature-copy h3{font:800 24px Manrope,sans-serif;color:var(--green);margin:10px 0}
+.games-feature-copy .button{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px}
+@media(max-width:600px){.games-feature-card{min-height:0;padding:20px}.games-feature-copy h3{font-size:21px}}

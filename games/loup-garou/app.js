@@ -1,0 +1,363 @@
+import { ROLE_CATALOG } from "./roles.js";
+import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice, resolveServanteChoice, castVote, electCaptain, resolveCaptainSuccession, requestJudgeSecondVote } from "./engine.js";
+import { mountRoleInteraction } from "./interaction-ui.js";
+import { loadSession, saveSession, clearSession } from "./session-store.js";
+
+const root = document.querySelector("#werewolf-app");
+let game = null;
+let names = ["Alex","Camille","Léo","Manon","Noah","Sarah","Tom","Zoé"];
+let composition = suggestComposition(names.length);
+let voteMode = false;
+let voiceEnabled = false;
+let lastSpoken = "";
+let interactionHandle = null;
+let exchangeDurationSeconds = 60;
+let captainEnabled = true;
+let gardeChampetreEnabled = false;
+let exchangeTimerInterval = null;
+let exchangeEndsAt = null;
+let exchangeUnlocked = true;
+let selectedScapegoatIds = [];
+let selectedVoterId = null;
+let comedianRoleIds = ["voyante", "renard", "corbeau"];
+let sectarianGroups = {};
+const COMEDIAN_ROLE_OPTIONS = ["voyante", "renard", "corbeau", "salvateur"];
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const role = (id) => ROLE_CATALOG.find((r) => r.id === id);
+const totalCards = () => composition.reduce((n, r) => n + r.count, 0);
+const requiredCards = () => names.length + (composition.some((item) => item.roleId === "voleur" && item.count > 0) ? 2 : 0);
+const living = () => game.players.filter((p) => p.alive);
+const narration = () => {
+  if (game.phase === "death-reaction") {
+    const reaction = currentDeathReaction(game);
+    const hunter = game.players.find((p) => p.id === reaction?.playerId);
+    return reaction?.type === "colossus-choice" ? "Le Colosse, éliminé par les Loups-Garous, choisit lequel de ses attaquants il entraîne avec lui." : reaction?.type === "servante-choice" ? "La Servante Dévouée peut prendre secrètement le rôle de la personne éliminée, avant la révélation de sa carte." : reaction?.type === "scapegoat-choice" ? "Le Bouc Émissaire doit choisir qui pourra voter ou non lors de la prochaine journée." : reaction?.type === "captain-succession" ? "Le Capitaine a été éliminé : il doit transmettre son titre." : (hunter?.name || "Le Chasseur") + " vient d’être éliminé et peut encore choisir une cible pour son dernier tir.";
+  }
+  if (game.phase === "night") {
+    const action = currentNightAction(game);
+    if (!action) return "Tous les rôles ont agi. Le village peut se réveiller.";
+    const actorNames = action.actorIds.map((id) => game.players.find((p) => p.id === id)?.name).filter(Boolean);
+    return (role(action.roleId)?.name || action.roleId) + " se réveille" +
+      (actorNames.length ? " : " + actorNames.join(", ") + ", à vous de jouer." : ".") +
+      " Présente le téléphone au joueur concerné.";
+  }
+  if (game.phase === "second-vote") return "Le Juge Bègue a demandé un second vote. Aucun débat supplémentaire : le village vote immédiatement.";
+  return game.history.length ? game.history[game.history.length - 1].text : "Le village attend les instructions du maître du jeu.";
+};
+const phaseName = () => game.phase === "setup" ? "PRÉPARATION" : game.phase === "night" ? "LA NUIT" : game.phase === "death-reaction" ? "DERNIÈRE ACTION" : game.phase === "captain-election" ? "ÉLECTION DU CAPITAINE" : game.phase === "finished" ? "VICTOIRE" : game.phase === "day-end" ? "FIN DE JOURNÉE" : game.phase === "second-vote" ? "SECOND VOTE" : "LE JOUR";
+
+function setup() {
+  const savedSession = loadSession(window.localStorage);
+  root.innerHTML = [
+    '<section class="setup-shell">',
+    '<header class="brandline"><div class="brand-emblem">☾</div><div><span class="eyebrow">TSNT GAMES</span><h1>Le Loup-Garou</h1></div><span class="build-tag">MODE MAÎTRE DU JEU</span></header>',
+    '<div class="setup-grid">',
+    '<section class="setup-card"><div class="section-kicker">01 — LE VILLAGE</div><h2>Qui joue ce soir ?</h2><p>Un prénom par ligne, dans l’ordre autour de la table.</p><textarea id="names" rows="10">' + esc(names.join("\n")) + '</textarea><div class="player-count-line"><span>Joueurs inscrits</span><b id="player-count">' + names.length + '</b></div><div class="exchange-setup"><label><input id="captain-enabled" type="checkbox" checked> Élection d’un Capitaine (voix double et succession)</label><small>Élection publique au premier jour ; le Capitaine départage les égalités.</small><label><input id="garde-champetre-enabled" type="checkbox"> Activer le Garde Champêtre (cartes Événement physiques)</label><small>Le Capitaine nomme un joueur vivant différent de lui ; le rôle nécessite les cartes Nouvelle Lune.</small><label for="exchange-duration">Temps d’échange avant le vote</label><select id="exchange-duration"><option value="0">Sans minuterie</option><option value="30">30 secondes</option><option value="60" selected>1 minute (par défaut)</option><option value="90">1 min 30</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select><small>Ce temps démarre automatiquement au réveil du village, chaque journée.</small></div></section>',
+    '<section class="setup-card"><div class="section-kicker">02 — LES PERSONNAGES</div><h2>Composer la partie</h2><p>La composition est suggérée selon le nombre de joueurs. Tu peux modifier les cartes.</p>',
+    '<div class="composition-tools"><button id="auto" class="soft-button">↻ Composition conseillée</button><b id="card-count">' + totalCards() + ' / ' + requiredCards() + '</b></div>',
+    '<div id="composition">' + compositionRows() + '</div>' + (composition.some((item) => item.roleId === "comedien" && item.count > 0) ? '<div class="exchange-setup"><label for="comedian-roles">Les 3 rôles proposés au Comédien</label><select id="comedian-roles" multiple size="4">' + COMEDIAN_ROLE_OPTIONS.map((id) => '<option value="' + id + '" ' + (comedianRoleIds.includes(id) ? 'selected' : '') + '>' + esc(role(id).name) + '</option>').join('') + '</select><small>Choisis exactement trois jetons de pouvoirs compatibles. Chaque pouvoir pourra être utilisé une fois. Si un rôle choisi figure aussi dans la composition, sa carte sera remplacée par un Simple Villageois.</small></div>' : '') + (composition.some((item) => item.roleId === "abominable-sectaire" && item.count > 0) ? sectarianSetupRows() : '') + '<div class="composition-footer"><span id="status"></span><button id="add-role" class="soft-button">＋ Ajouter un rôle</button></div></section>',
+    '</div><footer class="setup-bottom"><div><b>Partie locale sur cet appareil</b><small>Les rôles et actions restent sur le téléphone du maître du jeu.</small></div>' + (savedSession ? '<button id="resume-game" class="soft-button">↻ Reprendre la partie sauvegardée</button>' : '') + '<button id="start" class="gold-button">Distribuer les rôles →</button></footer>',
+    '<p class="setup-footnote">Pour une action secrète, tends le téléphone au joueur concerné. Il choisit, valide, puis te rend le téléphone.</p></section>'
+  ].join("");
+  $("#resume-game")?.addEventListener("click", resumeSavedGame);
+  $("#exchange-duration").value = String(exchangeDurationSeconds);
+  $("#captain-enabled").checked = captainEnabled;
+  $("#garde-champetre-enabled").checked = gardeChampetreEnabled;
+  $("#garde-champetre-enabled").disabled = !captainEnabled;
+  $("#captain-enabled").addEventListener("change", (e) => { captainEnabled = e.target.checked; if (!captainEnabled) gardeChampetreEnabled = false; $("#garde-champetre-enabled").checked = gardeChampetreEnabled; $("#garde-champetre-enabled").disabled = !captainEnabled; });
+  $("#garde-champetre-enabled").addEventListener("change", (e) => { gardeChampetreEnabled = e.target.checked; });
+  $("#exchange-duration").addEventListener("change", (e) => { exchangeDurationSeconds = Number(e.target.value); });
+  $("#names").addEventListener("input", (e) => {
+    names = e.target.value.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
+    names.forEach((name,index) => { if (!sectarianGroups[name]) sectarianGroups[name] = index % 2 === 0 ? "A" : "B"; });
+    const groupList = $("#sectarian-groups"); if (groupList) groupList.innerHTML = sectarianGroupOptions();
+    $("#player-count").textContent = names.length;
+    status();
+  });
+  $("#auto").onclick = () => { composition = suggestComposition(names.length); setup(); };
+  $("#add-role").onclick = () => {
+    const next = ROLE_CATALOG.find((r) => r.id !== "simple-villageois" && r.category !== "office" && !composition.some((x) => x.roleId === r.id));
+    if (next) { composition.push({roleId:next.id,count:1}); setup(); }
+  };
+  $("#comedian-roles")?.addEventListener("change", (e) => { comedianRoleIds = [...e.target.selectedOptions].map((option) => option.value); status(); });
+  $("#sectarian-groups")?.addEventListener("change", (e) => { const name = e.target.dataset.sectarianName; if (name) sectarianGroups[name] = e.target.value; });
+  $("#composition").addEventListener("change", (e) => {
+    const row = e.target.closest("[data-index]");
+    if (!row) return;
+    const item = composition[Number(row.dataset.index)];
+    const previousRoleId = item.roleId;
+    if (e.target.matches("select")) item.roleId = e.target.value;
+    if (e.target.matches("input")) item.count = Math.max(0, Math.min(24, Number(e.target.value) || 0));
+    if (e.target.matches("select") || previousRoleId === "comedien" || item.roleId === "comedien" || previousRoleId === "abominable-sectaire" || item.roleId === "abominable-sectaire") setup();
+    else status();
+  });
+  $("#composition").addEventListener("click", (e) => {
+    const row = e.target.closest("[data-index]");
+    if (!row) return;
+    if (e.target.matches("[data-remove]")) { composition.splice(Number(row.dataset.index),1); setup(); }
+    if (e.target.matches("[data-step]")) {
+      const input = row.querySelector("input");
+      input.value = Math.max(0, Number(input.value) + Number(e.target.dataset.step));
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+  });
+  $("#start").onclick = () => {
+    try { game = createGame(names, composition, { captainEnabled, gardeChampetreEnabled, comedianRoleIds, sectarianGroups: names.map((name,index) => sectarianGroups[name] || (index % 2 === 0 ? "A" : "B")) }); game.phase = "setup"; renderGame(); }
+    catch (e) { $("#status").textContent = e.message; $("#status").classList.add("error"); }
+  };
+  status();
+}
+function $(s) { return root.querySelector(s); }
+function sectarianGroupOptions() {
+  return names.map((name,index) => {
+    const selected = sectarianGroups[name] || (index % 2 === 0 ? "A" : "B");
+    return '<label class="sectarian-row">' + esc(name) + '<select data-sectarian-name="' + esc(name) + '"><option value="A" ' + (selected === "A" ? "selected" : "") + '>Groupe A</option><option value="B" ' + (selected === "B" ? "selected" : "") + '>Groupe B</option></select></label>';
+  }).join("");
+}
+function sectarianSetupRows() {
+  return '<div class="exchange-setup"><b>Répartition des deux groupes du Sectaire</b><small>Choisis librement le groupe public de chaque joueur avant la distribution des rôles.</small><div id="sectarian-groups">' + sectarianGroupOptions() + '</div></div>';
+}
+function compositionRows() {
+  return composition.map((item,i) => '<div class="composition-row" data-index="' + i + '"><select>' +
+    ROLE_CATALOG.filter((r) => r.category !== "office").map((r) => '<option value="' + r.id + '"' + (r.id === item.roleId ? " selected" : "") + '>' + esc(r.name) + '</option>').join("") +
+    '</select><div class="stepper"><button type="button" data-step="-1">−</button><input type="number" min="0" max="24" value="' + item.count + '"><button type="button" data-step="1">＋</button></div><button type="button" data-remove class="remove-role">×</button></div>').join("");
+}
+function status() {
+  const count = totalCards(), target = requiredCards();
+  const node = $("#status"), badge = $("#card-count"), button = $("#start");
+  if (node) { node.textContent = count === target ? "✓ Nombre de cartes correct" : count < target ? "Il manque " + (target-count) + " carte(s)" : (count-target) + " carte(s) en trop"; node.classList.toggle("error", count !== target); }
+  if (badge) badge.textContent = count + " / " + target + " cartes";
+  if (button) button.disabled = count !== target || names.length < 5;
+}
+function renderGame() {
+  if (interactionHandle) { interactionHandle.close(); interactionHandle = null; }
+  const last = narration();
+  root.innerHTML = [
+    '<section class="game-shell ' + (game.phase === "night" ? "night-scene" : "day-scene") + '"><header class="game-topbar"><div class="game-brand"><span class="brand-emblem small">☾</span><div><b>TSNT GAMES</b><small>LE LOUP-GAROU</small></div></div>',
+    '<div class="phase-chip ' + (game.phase === "night" ? "night" : game.phase === "finished" ? "finished" : "day") + '">' + phaseName() + '</div>',
+    '<div class="topbar-actions"><span class="living-counter">' + living().length + ' <small>/ ' + game.players.length + ' en vie</small></span><button class="voice-toggle ' + (voiceEnabled ? "is-on" : "") + '" id="voice-toggle">' + (voiceEnabled ? "Voix ON" : "Voix OFF") + '</button><button class="icon-button" id="restart">↺</button></div></header',
+    '<div class="table-layout"><section class="table-stage"><div class="village-table"><div class="table-center"><div class="center-moon">' + (game.phase === "night" ? "☾" : "☀") + '</div><span>' + phaseName() + '</span><strong>' + (game.phase === "setup" ? "Les rôles sont distribués" : game.phase === "night" ? "Le village dort" : game.phase === "death-reaction" ? "Le Chasseur agit" : game.phase === "finished" ? "Partie terminée" : "Place au débat") + '</strong><small>' + (game.phase === "night" ? "Nuit " + game.day : "Journée " + game.day) + '</small></div>',
+    game.players.map(seat).join(""), '</div><div class="table-legend">Touchez une carte pour voir le rôle · En mode vote, touchez pour compter une voix</div></section>',
+    '<aside class="control-panel"><span class="section-kicker">MAÎTRE DU JEU</span><div class="narration-box"><span>NARRATION</span><p>' + esc(last) + '</p></div>',
+    controls(), '<div class="panel-bottom"><button class="text-button" id="history">Journal de partie</button><button class="text-button" id="new-game">Nouvelle partie</button></div></aside></div><div id="modal"></div></section>'
+  ].join("");
+  bindGame();
+  updateExchangeDisplay();
+  persistGame();
+  speakNarration();
+}
+function speakNarration() {
+  const line = narration();
+  if (!voiceEnabled || line === lastSpoken || !("speechSynthesis" in window)) return;
+  lastSpoken = line;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(line);
+  utterance.lang = "fr-FR";
+  utterance.rate = 0.92;
+  window.speechSynthesis.speak(utterance);
+}
+function seat(player,index) {
+  const a = -Math.PI/2 + index * Math.PI*2/game.players.length;
+  const x = 50 + Math.cos(a)*43, y = 50 + Math.sin(a)*41;
+  return '<button class="player-seat ' + (!player.alive ? "is-dead" : player.camp === "loups" ? "is-wolf" : "") + '" data-player="' + player.id + '" style="--x:' + x + '%;--y:' + y + '%"><span class="seat-avatar">' + (!player.alive ? "†" : player.camp === "loups" ? "♟" : "♙") + '</span><span class="seat-name">' + esc(player.name) + '</span><span class="seat-role">' + esc(player.roleName) + '</span>' + (player.publiclyKnown ? '<span class="seat-votes">Identité connue</span>' : "") + (player.sectarianGroup ? '<span class="seat-votes">Groupe ' + player.sectarianGroup + '</span>' : "") + (player.silenced ? '<span class="seat-votes">Silencieux</span>' : "") + (player.vagabond ? '<span class="seat-votes">Vagabond</span>' : "") + (player.votes ? '<span class="seat-votes">' + (player.votes + (player.crowVotes||0)) + ' voix</span>' : "") + '</button>';
+}
+function isAllowedVoter(player) {
+  if(player.canVote===false)return false;
+  const restriction=game.scapegoatRestriction;
+  if(!restriction||restriction.day!==game.day)return true;
+  const selected=restriction.playerIds.includes(player.id);
+  return restriction.mode==="allow"?selected:!selected;
+}
+function spiritismPanel() {
+  return (game.pendingSpiritisms || []).map((session,index) => {
+    const spirite = game.players.find(player => player.id === session.spiriteId)?.name || "inconnu";
+    const answerer = session.answererId ? game.players.find(player => player.id === session.answererId)?.name || "inconnu" : null;
+    return '<div class="selection-count">Spiritisme n°' + session.cardNumber + ' : le Spirite ' + esc(spirite) + ' pose la question de la carte physique. ' + (answerer ? "Le premier joueur éliminé, " + esc(answerer) + ", répond par oui ou non." : "En attente du premier joueur éliminé pour répondre.") + '<button class="soft-button full-width" data-spiritism-done="' + index + '" ' + (!answerer ? "disabled" : "") + '>Confirmer la réponse et terminer cette séance</button></div>';
+  }).join("");
+}
+function controls() {
+  if (game.phase === "setup") return '<button class="gold-button full-width" id="begin-night">Commencer la première nuit →</button>';
+  if (game.phase === "night") {
+    const action = currentNightAction(game);
+    if (!action) return '<div class="action-card"><b>La nuit est terminée</b><p>Toutes les actions prévues ont été traitées.</p><button class="gold-button full-width" id="resolve-night">Réveiller le village →</button></div>';
+    const r = role(action.roleId), actors = action.actorIds.map((id) => game.players.find((p)=>p.id===id)?.name).filter(Boolean);
+    const interactive = ["sorciere","voyante","cupidon","renard","chasseur","joueur-de-flute","corbeau","loup-garou","salvateur","infect-pere-des-loups","grand-mechant-loup","loup-garou-blanc","voleur","enfant-sauvage","petite-fille-detection","chien-loup","deux-soeurs","trois-freres","juge-begue","comedien","singe-savant","puissante-mere-des-loups","pyromane","gitane"].includes(action.roleId);
+    return '<div class="action-card"><span class="section-kicker">PROCHAIN RÔLE</span><h2>' + esc(r?.name || action.roleId) + '</h2><p>' + esc(actors.join(", ")) + '</p>' +
+      (interactive ? '<button class="gold-button full-width" id="interact">Présenter le téléphone →</button>' : '<p>Pas d’interaction disponible pour ce rôle dans cette version.</p><button class="soft-button full-width" id="skip">Passer ce rôle</button>') + '</div>';
+  }
+  if (game.phase === "captain-election") return '<div class="action-card"><span class="section-kicker">PREMIER JOUR</span><h2>Élection du Capitaine</h2><p>Après le vote public du village, désigne ici la personne élue. Sa voix comptera double et elle départagera les égalités.</p>' + living().map(p => '<button class="soft-button full-width" data-elect-captain="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div>';
+  if (game.phase === "day" || game.phase === "second-vote") {
+    const secondRound = game.phase === "second-vote";
+    const total = game.players.reduce((n,p)=>n+(p.votes||0),0);
+    const restricted = game.scapegoatRestriction?.day === game.day || Boolean(game.captainId && game.players.find(p=>p.id===game.captainId)?.alive);
+    const voterHint = secondRound ? "Second vote immédiat : aucun débat supplémentaire. Votez parmi les joueurs encore en vie." : restricted ? (selectedVoterId ? "Votant sélectionné : " + (game.players.find(p=>p.id===selectedVoterId)?.name || "") + ". Touche maintenant la personne visée." : "Touche d’abord le votant, puis la personne qu’il désigne. Le vote du Capitaine compte double.") : "Le village discute avant de passer au vote. Tu peux écourter le temps si tout le monde est prêt.";
+    const spiritismCard = spiritismPanel();
+    const gardeHolder = game.players.find((p) => p.id === game.gardeChampetreId && p.alive);
+    const gardeChampetreCard = secondRound || !game.gardeChampetreEnabled ? "" : gardeHolder
+      ? '<div class="selection-count">Garde Champêtre : ' + esc(gardeHolder.name) + (game.day <= (game.gardeChampetreAppointedDay || 0) ? '<small>Il pourra annoncer une carte à partir du prochain jour.</small>' : game.gardeChampetreLastEventDay === game.day ? '<small>La carte Événement du jour a déjà été annoncée.</small>' : '<button class="soft-button full-width" id="garde-announce">Annoncer une carte Événement</button>') + '<button class="soft-button full-width" id="garde-revoke">Révoquer le Garde Champêtre</button></div>'
+      : '<div class="selection-count">Le Capitaine doit nommer un Garde Champêtre.</div>' + living().filter((p) => p.id !== game.captainId).map((p) => '<button class="soft-button full-width" data-garde-appoint="' + p.id + '">Nommer ' + esc(p.name) + '</button>').join("");
+    return '<div class="action-card">' + spiritismCard + gardeChampetreCard + (secondRound ? '<div class="selection-count">Le Juge Bègue a demandé un second vote. Pas de nouveau débat.</div>' : '<div class="exchange-clock-card"><span>TEMPS D’ÉCHANGE</span><strong id="exchange-clock">' + formatExchangeTime(exchangeRemaining()) + '</strong><small id="exchange-status">' + (exchangeUnlocked ? "Le village peut voter" : "Le village discute…") + '</small></div>') + '<div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>' + voterHint + '</p>' + (game.scapegoatRestriction?.day === game.day ? '<p class="selection-count">Restriction du Bouc Émissaire active : ' + (game.scapegoatRestriction.mode === "allow" ? "seuls les joueurs désignés peuvent voter." : "les joueurs désignés ne peuvent pas voter.") + '</p>' : game.captainId ? '<p class="selection-count">Le Capitaine dispose d’une voix double.</p>' : '') + (!secondRound ? '<button class="soft-button full-width" id="judge-signal" ' + (game.judgeSecondVoteRequested ? "disabled" : "") + '>' + (game.judgeSecondVoteRequested ? "✓ Signal secret enregistré" : "Enregistrer un signal secret") + '</button>' : '') + '<button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : secondRound ? "Activer le second vote" : exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote" ' + (voteMode ? '' : 'disabled') + '>' + (secondRound ? "Terminer le second vote →" : "Terminer le vote →") + '</button></div>';
+  }
+  if (game.phase === "death-reaction") {
+    const reaction = currentDeathReaction(game);
+    const hunter = game.players.find((p) => p.id === reaction?.playerId);
+    const targets = living().filter((p) => p.id !== reaction?.playerId);
+    if (reaction?.type === "colossus-choice") {
+      const colossus = game.players.find((p) => p.id === reaction.playerId);
+      const attackers = (reaction.wolfIds || []).map((id) => game.players.find((p) => p.id === id)).filter((p) => p?.alive);
+      return '<div class="action-card hunter-reaction-card"><span class="section-kicker">DERNIÈRE RIPOSTE</span><h2>Le Colosse</h2><p>' + esc(colossus?.name || "Le Colosse") + ' a été éliminé par les Loups-Garous. Il choisit un de ses attaquants à entraîner avec lui.</p>' + attackers.map((p) => '<button class="soft-button full-width" data-colossus-target="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div>';
+    }
+    if (reaction?.type === "servante-choice") {
+      const victim = game.players.find((p) => p.id === reaction.victimId);
+      return '<div class="action-card hunter-reaction-card"><span class="section-kicker">AVANT LA RÉVÉLATION</span><h2>La Servante Dévouée</h2><p>' + esc(victim?.name || "La personne éliminée") + ' vient d’être éliminé(e) par le village. La Servante peut prendre son rôle sans connaître son identité.</p><div class="vote-actions"><button class="soft-button" id="servante-decline">Garder mon rôle</button><button class="gold-button" id="servante-take">Prendre son rôle</button></div></div>';
+    }
+    if (reaction?.type === "captain-succession") return '<div class="action-card hunter-reaction-card"><span class="section-kicker">TRANSMISSION DU TITRE</span><h2>Choisir le nouveau Capitaine</h2><p>Le Capitaine éliminé désigne son successeur.</p>' + targets.map(p => '<button class="soft-button full-width" data-captain-successor="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div>';
+    if (reaction?.type === "scapegoat-choice") {
+      return '<div class="action-card hunter-reaction-card"><span class="section-kicker">DERNIÈRE PRÉROGATIVE</span><h2>Le choix du Bouc Émissaire</h2><p>Sélectionne les joueurs concernés, puis indique s’ils pourront voter ou s’ils seront privés de vote à la prochaine journée.</p><div class="hunter-targets">' + targets.map((p) => '<button class="soft-button full-width ' + (selectedScapegoatIds.includes(p.id) ? 'is-selected' : '') + '" data-scapegoat-player="' + p.id + '">' + (selectedScapegoatIds.includes(p.id) ? '✓ ' : '') + esc(p.name) + '</button>').join("") + '</div><p class="selection-count">' + selectedScapegoatIds.length + ' joueur(s) sélectionné(s)</p><div class="vote-actions"><button class="soft-button" id="scapegoat-allow" ' + (!selectedScapegoatIds.length ? 'disabled' : '') + '>Seuls eux votent</button><button class="gold-button" id="scapegoat-forbid" ' + (!selectedScapegoatIds.length ? 'disabled' : '') + '>Ils ne votent pas</button></div></div>';
+    }
+    return '<div class="action-card hunter-reaction-card"><span class="section-kicker">RÉACTION APRÈS ÉLIMINATION</span><h2>Dernier tir du Chasseur</h2><p>' + esc(hunter?.name || "Le Chasseur") + ' a été éliminé. Il peut entraîner un autre joueur avec lui.</p><div class="hunter-targets">' + targets.map((p) => '<button class="soft-button full-width" data-hunter-target="' + p.id + '">' + esc(p.name) + '</button>').join("") + '</div></div>';
+  }
+  if (game.phase === "day-end") {
+    const spiritismEnd = spiritismPanel();
+    if (game.tiePlayerIds?.length) return '<div class="action-card">' + spiritismEnd + '<h2>Égalité !</h2><p>Choisis le joueur éliminé après le départage.</p>' + game.tiePlayerIds.map((id)=>'<button class="soft-button full-width" data-tie="' + id + '">' + esc(game.players.find((p)=>p.id===id).name) + '</button>').join("") + '</div>';
+    return '<div class="action-card">' + spiritismEnd + '<h2>La journée est terminée</h2><button class="gold-button full-width" id="begin-night">Commencer la nuit suivante →</button></div>';
+  }
+  if (game.phase === "finished") return '<div class="action-card winner-card"><h2>' + (game.winner==="ange"?"Victoire de l’Ange":game.winner==="amoureux"?"Victoire des amoureux":game.winner==="abominable-sectaire"?"Victoire de l’Abominable Sectaire":game.winner==="village"?"Victoire du village":game.winner==="joueur-de-flute"?"Victoire du Joueur de Flûte":game.winner==="loup-garou-blanc"?"Victoire du Loup-Garou Blanc":"Victoire des loups") + '</h2><p>La partie est terminée. Touchez les cartes pour revoir les rôles.</p><button class="gold-button full-width" id="new-game">Rejouer →</button></div>';
+  return "";
+}
+function bindGame() {
+  $("#begin-night")?.addEventListener("click",()=>{stopExchangeTimer();game=startNight(game);renderGame();});
+  $("#skip")?.addEventListener("click",()=>{game=advanceNight(game);renderGame();});
+  $("#resolve-night")?.addEventListener("click",()=>{game=resolveNight(game);voteMode=false;if(game.phase==="day")startExchangeTimer();renderGame();});
+  $("#interact")?.addEventListener("click",openInteraction);
+  $("#vote-mode")?.addEventListener("click",()=>{if(!exchangeUnlocked){exchangeUnlocked=true;stopExchangeTimer();}voteMode=!voteMode;selectedVoterId=null;renderGame();});
+  $("#undo")?.addEventListener("click",()=>{const p=game.players.filter(x=>x.votes>0).sort((a,b)=>b.votes-a.votes)[0];if(p)game=undoVote(game,p.id);renderGame();});
+  $("#clear")?.addEventListener("click",()=>{game=clearVotes(game);renderGame();});
+  $("#resolve-vote")?.addEventListener("click",()=>{stopExchangeTimer();game=resolveVote(game);voteMode=false;selectedVoterId=null;if(game.phase==="second-vote")exchangeUnlocked=true;renderGame();});
+  $("#judge-signal")?.addEventListener("click",()=>{try{game=requestJudgeSecondVote(game);renderGame();}catch(e){alert(e.message);}});
+  root.querySelectorAll("[data-spiritism-done]").forEach((button)=>button.addEventListener("click",()=>{const index=Number(button.dataset.spiritismDone);const session=game.pendingSpiritisms?.[index];if(session?.answererId){game.history.push({type:"spiritism-result",day:game.day,text:"La séance de Spiritisme n°"+session.cardNumber+" est terminée."});game.pendingSpiritisms.splice(index,1);renderGame();}}));
+  root.querySelectorAll("[data-garde-appoint]").forEach((b)=>b.addEventListener("click",()=>{game.gardeChampetreId=b.dataset.gardeAppoint;game.gardeChampetreAppointedDay=game.day;game.gardeChampetreLastEventDay=null;game.history.push({type:"garde-champetre-appointed",day:game.day,text:(game.players.find(p=>p.id===game.gardeChampetreId)?.name||"Un joueur")+" devient Garde Champêtre."});renderGame();}));
+  $("#garde-revoke")?.addEventListener("click",()=>{game.history.push({type:"garde-champetre-revoked",day:game.day,text:"Le Capitaine révoque le Garde Champêtre."});game.gardeChampetreId=null;game.gardeChampetreAppointedDay=null;game.gardeChampetreLastEventDay=null;renderGame();});
+  $("#garde-announce")?.addEventListener("click",()=>{const text=prompt("Nom ou effet de la carte Événement physique annoncée (laisse vide si tu lis la carte directement).");game.gardeChampetreLastEventDay=game.day;game.history.push({type:"garde-champetre-event",day:game.day,text:text?.trim()?"Événement du Garde Champêtre : "+text.trim():"Le Garde Champêtre a annoncé une carte Événement physique."});renderGame();});
+  $("#voice-toggle")?.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;lastSpoken="";if(!voiceEnabled&&("speechSynthesis" in window))window.speechSynthesis.cancel();renderGame();});
+  $("#restart")?.addEventListener("click",restart);
+  $("#new-game")?.addEventListener("click",restart);
+  $("#history")?.addEventListener("click",()=>modal("Journal de la partie",game.history.map(x=>"• "+x.text).join("\n")));
+  root.querySelectorAll("[data-tie]").forEach((b)=>b.addEventListener("click",()=>{game=resolveTie(game,b.dataset.tie);renderGame();}));
+  root.querySelectorAll("[data-elect-captain]").forEach((b)=>b.addEventListener("click",()=>{game=electCaptain(game,b.dataset.electCaptain);startExchangeTimer();renderGame();}));
+  $("#servante-take")?.addEventListener("click",()=>{game=resolveServanteChoice(game,true);renderGame();});
+  $("#servante-decline")?.addEventListener("click",()=>{game=resolveServanteChoice(game,false);renderGame();});
+  root.querySelectorAll("[data-captain-successor]").forEach((b)=>b.addEventListener("click",()=>{game=resolveCaptainSuccession(game,b.dataset.captainSuccessor);if(game.phase==="day")startExchangeTimer();renderGame();}));
+  root.querySelectorAll("[data-colossus-target]").forEach((b)=>b.addEventListener("click",()=>{game=resolveDeathReaction(game,b.dataset.colossusTarget);if(game.phase==="day")startExchangeTimer();renderGame();}));
+  root.querySelectorAll("[data-hunter-target]").forEach((b)=>b.addEventListener("click",()=>{const wasAfterNight=game.afterDeathPhase==="day";game=resolveDeathReaction(game,b.dataset.hunterTarget);if(wasAfterNight && game.phase==="day")startExchangeTimer();renderGame();}));
+  root.querySelectorAll("[data-scapegoat-player]").forEach((b)=>b.addEventListener("click",()=>{const id=b.dataset.scapegoatPlayer;selectedScapegoatIds=selectedScapegoatIds.includes(id)?selectedScapegoatIds.filter(x=>x!==id):[...selectedScapegoatIds,id];renderGame();}));
+  $("#scapegoat-allow")?.addEventListener("click",()=>{game=resolveScapegoatChoice(game,"allow",selectedScapegoatIds);selectedScapegoatIds=[];renderGame();});
+  $("#scapegoat-forbid")?.addEventListener("click",()=>{game=resolveScapegoatChoice(game,"forbid",selectedScapegoatIds);selectedScapegoatIds=[];renderGame();});
+  root.querySelectorAll("[data-player]").forEach((b)=>b.addEventListener("click",()=>{
+    const p=game.players.find(x=>x.id===b.dataset.player);
+    if(voteMode && ["day","second-vote"].includes(game.phase) && p.alive){
+      if(game.scapegoatRestriction?.day===game.day || Boolean(game.captainId && game.players.find(x=>x.id===game.captainId)?.alive)){
+        if(!selectedVoterId){
+          if(!isAllowedVoter(p)){alert("Ce joueur n’est pas autorisé à voter aujourd’hui.");return;}
+          if((game.voteRecords||[]).some(record=>record.voterId===p.id)){alert("Ce joueur a déjà voté aujourd’hui.");return;}
+          selectedVoterId=p.id;renderGame();
+        }else{
+          try{game=castVote(game,selectedVoterId,p.id);selectedVoterId=null;renderGame();}catch(e){alert(e.message);}
+        }
+      }else{game=addVote(game,p.id);renderGame();}
+    }else showPlayer(p);
+  }));
+}
+function openInteraction() {
+  const action=currentNightAction(game), actorId=action.actorIds[0], context=buildInteractionContext(game,action);
+  if(action.roleId==="infect-pere-des-loups"){ context.victimName=game.players.find(p=>p.id===game.night.wolfVictimId)?.name||null; context.canInfect=Boolean(game.night.wolfVictimId && !game.night.saved && !game.players.find(p=>p.id===actorId)?.infectionUsed); }
+  if(action.roleId==="grand-mechant-loup" || action.roleId==="loup-garou-blanc"){ context.wolfPlayerIds=game.players.filter(p=>p.alive && p.camp==="loups").map(p=>p.id); }
+  if(action.roleId==="sorciere"){
+    const actor=game.players.find(p=>p.id===actorId);
+    actor.potions=actor.potions||{save:true,kill:true};
+    context.canSave=Boolean(game.night.wolfVictimId && actor.potions.save);
+    context.canKill=actor.potions.kill;
+    context.victimName=game.players.find(p=>p.id===game.night.wolfVictimId)?.name||null;
+  }
+  if(action.roleId==="voleur"){
+    context.hiddenCardsAreWolves=(game.hiddenCards||[]).length===2 && game.hiddenCards.every(card=>card.camp==="loups");
+  }
+  interactionHandle=mountRoleInteraction(root,{roleId:action.roleId,context,
+    onComplete:(result)=>{try{
+      if(action.roleId==="comedien") {
+        const temporaryRoleId=result.temporaryRoleId;
+        const temporaryContext=buildInteractionContext(game,{roleId:temporaryRoleId,actorIds:[actorId]});
+        temporaryContext.actorId=actorId;
+        interactionHandle?.close();
+        interactionHandle=mountRoleInteraction(root,{roleId:temporaryRoleId,context:temporaryContext,onComplete:(powerResult)=>{try{game=applyRoleAction(game,powerResult,actorId);game=advanceNight(game);interactionHandle?.close();interactionHandle=null;renderGame();}catch(error){interactionHandle=null;renderGame();alert(error.message);}},onCancel:()=>{interactionHandle=null;renderGame();}});
+        return;
+      }
+      game=applyRoleAction(game,result,actorId);game=advanceNight(game);interactionHandle?.close();interactionHandle=null;renderGame();
+    }catch(e){interactionHandle=null;renderGame();alert(e.message);}},
+    onCancel:()=>{interactionHandle=null;renderGame();}
+  });
+}
+function showPlayer(p) {
+  modal(p.name,'<div class="role-reveal"><span class="role-seal">' + (p.camp==="loups"?"♟":"♙") + '</span><small>' + esc(p.camp.toUpperCase()) + '</small><h3>' + esc(p.roleName) + '</h3><p>' + esc(role(p.roleId)?.summary||"") + '</p><b>' + (p.alive?"Encore en jeu":"Éliminé") + '</b></div>',true);
+}
+function modal(title,body,html=false) {
+  const host=$("#modal");
+  host.innerHTML='<div class="modal-backdrop"><section class="info-modal"><button class="modal-close">×</button><span class="section-kicker">TSNT GAMES</span><h2>'+esc(title)+'</h2><div class="modal-content">'+(html?body:"<p>"+esc(body)+"</p>")+'</div><button class="soft-button full-width close-modal">Fermer</button></section></div>';
+  host.querySelectorAll(".modal-close,.close-modal,.modal-backdrop").forEach((b)=>b.addEventListener("click",(e)=>{if(e.target===b)host.replaceChildren();}));
+}
+
+function persistGame() {
+  if (!game) return;
+  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled, gardeChampetreEnabled, comedianRoleIds, sectarianGroups });
+}
+function resumeSavedGame() {
+  const saved = loadSession(window.localStorage);
+  if (!saved) { alert("Aucune sauvegarde valide n’a été trouvée sur cet appareil."); setup(); return; }
+  game = saved.game;
+  if (!Array.isArray(game.pendingSpiritisms)) { game.pendingSpiritisms = game.pendingSpiritism ? [game.pendingSpiritism] : []; delete game.pendingSpiritism; }
+  names = saved.names; composition = saved.composition; voteMode = saved.voteMode;
+  exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled; gardeChampetreEnabled = saved.gardeChampetreEnabled ?? saved.game.gardeChampetreEnabled ?? false; comedianRoleIds = saved.comedianRoleIds || comedianRoleIds; sectarianGroups = saved.sectarianGroups || sectarianGroups;
+  selectedScapegoatIds = []; selectedVoterId = null;
+  if (game.phase === "day" && !exchangeUnlocked && saved.exchangeRemainingSeconds > 0) startExchangeTimer(saved.exchangeRemainingSeconds);
+  renderGame();
+}
+function formatExchangeTime(seconds) {
+  const safe = Math.max(0, Math.ceil(seconds));
+  return String(Math.floor(safe / 60)).padStart(2, "0") + ":" + String(safe % 60).padStart(2, "0");
+}
+function exchangeRemaining() {
+  return exchangeEndsAt ? Math.max(0, (exchangeEndsAt - Date.now()) / 1000) : (exchangeUnlocked ? 0 : exchangeDurationSeconds);
+}
+function updateExchangeDisplay() {
+  const clock = $("#exchange-clock"), status = $("#exchange-status"), button = $("#vote-mode");
+  if (clock) clock.textContent = exchangeUnlocked ? "00:00" : formatExchangeTime(exchangeRemaining());
+  if (status) status.textContent = exchangeUnlocked ? "Le village peut voter" : "Le village discute…";
+  if (button && !voteMode) button.textContent = exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant";
+}
+function stopExchangeTimer() {
+  if (exchangeTimerInterval) clearInterval(exchangeTimerInterval);
+  exchangeTimerInterval = null;
+  exchangeEndsAt = null;
+}
+function startExchangeTimer(remainingSeconds = exchangeDurationSeconds) {
+  stopExchangeTimer();
+  exchangeUnlocked = remainingSeconds <= 0;
+  if (exchangeUnlocked) { persistGame(); updateExchangeDisplay(); return; }
+  exchangeEndsAt = Date.now() + remainingSeconds * 1000;
+  let persistenceTick = 0;
+  exchangeTimerInterval = setInterval(() => {
+    if (exchangeRemaining() <= 0) {
+      exchangeUnlocked = true;
+      stopExchangeTimer();
+      persistGame();
+    } else if (++persistenceTick >= 4) {
+      persistenceTick = 0;
+      persistGame();
+    }
+    updateExchangeDisplay();
+  }, 250);
+}
+
+function restart(){if(confirm("Abandonner la partie et revenir à la préparation ?")){stopExchangeTimer();clearSession(window.localStorage);game=null;voteMode=false;setup();}}
+setup();
