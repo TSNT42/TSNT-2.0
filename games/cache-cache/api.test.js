@@ -115,3 +115,30 @@ test("mode infecté : contamination et victoire des infectés", async () => {
   assert.equal(finished.data.room.status, "finished");
   assert.equal(finished.data.winner, "infected");
 });
+
+test("mode équipes : noms personnalisés et affectation manuelle", async () => {
+  const polygon = [[4,46],[4.1,46],[4.1,46.1],[4,46.1]];
+  const created = await call("create", {
+    name:"Test API équipes manuelles",
+    mode:"classic", playStyle:"teams", polygon,
+    settings:{ teamCount:2, hunterCount:1, durationMinutes:15, preparationSeconds:0 }
+  });
+  assert.equal(created.response.status, 200);
+  const roomId = created.data.room.id;
+  const host = { organizerToken:created.data.organizerToken };
+  const joined = await Promise.all(["Rouge 1","Rouge 2","Bleu 1","Bleu 2"].map(name => call("join", { code:created.data.room.code, name })));
+  joined.forEach(result => assert.equal(result.response.status, 200));
+  const players = joined.map(result => result.data.player);
+  const invalid = await call("assign", { roomId, assignments:players.map((p,index) => ({
+    id:p.id, role:index < 2 ? "hunter" : "hider", team:index < 2 ? "Les rouges" : null
+  })) }, host);
+  assert.equal(invalid.response.status, 400, "Un joueur ne doit pas rester sans équipe.");
+  const assigned = await call("assign", { roomId, assignments:players.map((p,index) => ({
+    id:p.id, role:index < 2 ? "hunter" : "hider", team:index < 2 ? "Les rouges" : "Les bleus"
+  })) }, host);
+  assert.equal(assigned.response.status, 200);
+  const roster = await call("poll", { roomId }, host);
+  assert.equal(roster.data.players.filter(p => p.team === "Les rouges" && p.role === "hunter").length, 2);
+  assert.equal(roster.data.players.filter(p => p.team === "Les bleus" && p.role === "hider").length, 2);
+  await call("finish", { roomId }, host);
+});
