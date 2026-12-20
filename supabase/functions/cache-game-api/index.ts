@@ -81,7 +81,7 @@ function publicPlayer(p: any, revealLocation = false) {
     id: p.id, name: p.name, team: p.team, role: p.role, status: p.status,
     ready: p.ready, locationAllowed: p.location_allowed,
     locationUpdatedAt: p.location_updated_at, accuracyM: p.accuracy_m,
-    lastSeenAt: p.last_seen_at, foundAt: p.found_at, foundReason: p.found_reason,
+    lastSeenAt: p.last_seen_at, online: Date.now() - new Date(p.last_seen_at).getTime() < 20000, foundAt: p.found_at, foundReason: p.found_reason,
   };
   if (revealLocation && p.location && p.status === "connected") result.location = p.location;
   return result;
@@ -96,6 +96,7 @@ Deno.serve(async req => {
 
   try {
     if (action === "create") {
+      await db.from("cache_rooms").delete().lt("expires_at", nowIso());
       const name = String(body.name || "Cache-cache TSNT").trim().slice(0, 50);
       const mode = body.mode === "infected" ? "infected" : "classic";
       const playStyle = body.playStyle === "teams" ? "teams" : "individual";
@@ -168,6 +169,7 @@ Deno.serve(async req => {
           const { data: finished } = await db.from("cache_rooms").update({ status: "finished", finished_reason: reason }).eq("id", roomId).eq("status", "running").select("*").maybeSingle();
           if (finished) {
             currentRoom = finished;
+            await db.from("cache_players").update({ location: null, location_updated_at: null, accuracy_m: null, outside_since: null }).eq("room_id", roomId);
             await event(roomId, "game_finished", null, { reason });
           }
         }
@@ -260,7 +262,7 @@ Deno.serve(async req => {
       if (actor !== "organizer" || room.status !== "lobby") return fail("Seul l'organisateur peut lancer la partie.", 403);
       const { data: players = [] } = await db.from("cache_players").select("id,role,ready,location_allowed,location_updated_at").eq("room_id", roomId).eq("status", "connected");
       if (players.length < 3 || players.some((p: any) => !p.ready || !p.location_allowed ||
-        !p.location_updated_at || Date.now() - new Date(p.location_updated_at).getTime() > 120000 ||
+        !p.location_updated_at || Date.now() - new Date(p.location_updated_at).getTime() > 120000 || !p.last_seen_at || Date.now() - new Date(p.last_seen_at).getTime() > 30000 ||
         !["hunter", "hider", "infected", "survivor"].includes(p.role))) {
         return fail("Tous les joueurs doivent avoir un rôle, autoriser le GPS et être prêts.");
       }
@@ -306,6 +308,7 @@ Deno.serve(async req => {
         }).eq("id", roomId);
       } else if (action === "finish") {
         await db.from("cache_rooms").update({ status: "finished", finished_reason: "manual" }).eq("id", roomId);
+      await db.from("cache_players").update({ location: null, location_updated_at: null, accuracy_m: null, outside_since: null }).eq("room_id", roomId);
       } else return fail("Transition de partie impossible.");
       await event(roomId, "game_" + action);
       return json({ ok: true });
