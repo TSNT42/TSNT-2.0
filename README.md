@@ -26,3 +26,8 @@ Le projet Supabase est relié dans `app.js` avec son URL et sa clé **publishabl
 - Tester les flux sur iPhone, Android et ordinateur.
 
 **Important :** cette version est une première fondation fonctionnelle, pas encore une version de production. L'accès aux données reste soumis aux politiques RLS de Supabase.
+
+
+## TSNT Games — Loup-Garou
+
+Le module de jeu est accessible depuis l’onglet **TSNT Games** de l’application après connexion, ou directement à l’adresse [`/games/loup-garou/`](https://tsnt42.github.io/TSNT-2.0/games/loup-garou/). Il fonctionne localement sur le téléphone du maître du jeu : les sauvegardes de partie restent dans le navigateur et ne sont pas envoyées à Supabase. Il s’agit d’une version de test ; consulter `games/loup-garou/README.md` pour le périmètre et les limites des règles implémentées.
