@@ -1355,10 +1355,12 @@ test("la Servante qui hérite du Salvateur réinitialise sa dernière cible prot
 
 test("le Loup-Garou Blanc seul peut encore participer à l'attaque collective", () => {
   const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
     { roleId: "loup-garou-blanc", count: 1 },
-    { roleId: "simple-villageois", count: 7 },
+    { roleId: "simple-villageois", count: 6 },
   ], { captainEnabled: false });
   const whiteWolf = game.players.find(player => player.roleId === "loup-garou-blanc");
+  game.players.find(player => player.roleId === "loup-garou").alive = false;
   const night = startNight(game);
   const packAction = night.nightQueue.find(action => action.roleId === "loup-garou");
   assert.ok(packAction);
@@ -1370,9 +1372,11 @@ test("le Loup-Garou Blanc seul peut encore participer à l'attaque collective", 
 
 test("le Loup-Garou Blanc seul ne reçoit pas une attaque solo sans autre loup à éliminer", () => {
   const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
     { roleId: "loup-garou-blanc", count: 1 },
-    { roleId: "simple-villageois", count: 7 },
+    { roleId: "simple-villageois", count: 6 },
   ], { captainEnabled: false });
+  game.players.find(player => player.roleId === "loup-garou").alive = false;
   game.day = 1;
   const night = startNight(game);
   assert.equal(night.day, 2);
