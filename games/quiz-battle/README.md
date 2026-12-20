@@ -4,14 +4,15 @@ Module indépendant de TSNT Games, servi par GitHub Pages.
 
 ## Fonctionnalités présentes
 
-- Salons multijoueurs par code, sans compte joueur.
+- Deux modes : multitéléphones par code, ou un seul téléphone piloté par l’animateur (équipes qui répondent à voix haute).
 - Répartition automatique équilibrée ou affectation manuelle par l'animateur.
 - Équipes renommables et palette de couleurs.
 - Manches classique, vrai/faux, buzzer, mystère et finale.
 - Banque de questions intégrée et banque personnelle locale avec import/export JSON.
 - Chronomètre synchronisé par le serveur, pause/reprise et révélation automatique à zéro.
 - Score, correction animateur, classement et écran public.
-- QR code d'invitation et sons désactivables.
+- QR code d'invitation en multitéléphones et sons désactivables.
+- Mode local sans connexion ni réseau : lancement immédiat, buzzer attribué par l’animateur, chronomètre, indices, révélations et scores gérés sur le même appareil.
 
 ## Tests
 
