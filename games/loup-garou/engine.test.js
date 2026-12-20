@@ -1178,3 +1178,19 @@ test("le Grand Méchant Loup perd sa seconde attaque dès qu'un loup ou un Chien
   dog.alive = false;
   assert.throws(() => applyRoleAction(game, { roleId: "grand-mechant-loup", action: "extra-attack", targetId: target.id }, leader.id), /déjà été éliminé/);
 });
+
+
+test("le Loup-Garou Blanc n'est pas compté deux fois dans la parité du camp des loups", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "loup-garou-blanc", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const wolf = game.players.find(player => player.roleId === "loup-garou");
+  const whiteWolf = game.players.find(player => player.roleId === "loup-garou-blanc");
+  const villager = game.players.find(player => player.roleId === "simple-villageois");
+  game.players.filter(player => ![wolf.id, whiteWolf.id, villager.id].includes(player.id)).forEach(player => { player.alive = false; });
+  const result = checkVictory(game);
+  assert.equal(result.winner, null);
+  assert.equal(result.phase, "setup");
+});
