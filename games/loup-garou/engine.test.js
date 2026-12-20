@@ -1160,7 +1160,7 @@ test("le Grand Méchant Loup conserve sa seconde attaque si un villageois infect
   const infected = game.players.find(player => player.roleId === "simple-villageois");
   infected.infected = true;
   infected.camp = "loups";
-  const target = game.players.find(player => player.id !== leader.id && player.id !== infected.id && player.alive);
+  const target = game.players.find(player => player.id !== leader.id && player.id !== infected.id && player.camp === "village" && player.alive);
   const result = applyRoleAction(game, { roleId: "grand-mechant-loup", action: "extra-attack", targetId: target.id }, leader.id);
   assert.equal(result.night.extraWolfVictimId, target.id);
 });
