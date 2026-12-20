@@ -115,7 +115,7 @@ export function createGame(names, composition, options = {}) {
     night: { wolfVictimId: null, extraWolfVictimId: null, whiteWolfVictimId: null, poisonVictimId: null, infectedVictimId: null, pyromaneTargetId: null, wolfActorIds: [], saved: false, actions: [] },
     spiritismCardsRemaining: 5,
     firstEliminatedId: null,
-    pendingSpiritism: null,
+    pendingSpiritisms: [],
     lovers: [],
     pendingReactions: [],
     voteRecords: [],
@@ -236,7 +236,7 @@ export function buildInteractionContext(game, action) {
     singeHasStarted: Boolean(actor?.singeHasStarted),
     singeSeenIds: actor?.singeSeenIds || [],
     spiritismCardsRemaining: game.spiritismCardsRemaining || 0,
-    spiritismPending: Boolean(game.pendingSpiritism),
+    spiritismPending: (game.pendingSpiritisms || []).length > 0,
     availableRoles: (game.hiddenCards || []).map((card, index) => ({ id: card.roleId, name: card.roleName, camp: card.camp, index, summary: role(card.roleId)?.summary || "" })),
     modelId: actor?.modelId || null,
     relatedPlayers: actor && ["deux-soeurs", "trois-freres"].includes(actor.roleId)
@@ -309,11 +309,11 @@ export function applyRoleAction(source, result, actorId) {
     }
   } else if (result.roleId === "gitane" && action === "use-spiritism") {
     if (actor.roleId !== "gitane" || game.spiritismCardsRemaining <= 0) throw new Error("La Gitane n’a plus de carte Spiritisme disponible.");
-    if (game.pendingSpiritism) throw new Error("Terminez la séance de Spiritisme en cours avant d’en utiliser une autre.");
     const spirite = byId(game, result.targetId);
     if (!spirite?.alive) throw new Error("Choisis un Spirite encore en vie.");
     game.spiritismCardsRemaining -= 1;
-    game.pendingSpiritism = { spiriteId: spirite.id, answererId: game.firstEliminatedId || null, cardNumber: 5 - game.spiritismCardsRemaining, announcedDay: game.day };
+    game.pendingSpiritisms = game.pendingSpiritisms || [];
+    game.pendingSpiritisms.push({ spiriteId: spirite.id, answererId: game.firstEliminatedId || null, cardNumber: 5 - game.spiritismCardsRemaining, announcedDay: game.day });
     result.privateMessage = "Une carte Spiritisme a été confiée au Spirite. Utilisez une carte physique de Nouvelle Lune et faites poser sa question à voix haute.";
   } else if (result.roleId === "pyromane" && action === "mark-building") {
     const target = byId(game, result.targetId);
@@ -461,7 +461,7 @@ function eliminate(game, playerId, cause) {
   }
   if (!game.firstEliminatedId) {
     game.firstEliminatedId = player.id;
-    if (game.pendingSpiritism && !game.pendingSpiritism.answererId) game.pendingSpiritism.answererId = player.id;
+    for (const session of game.pendingSpiritisms || []) if (!session.answererId) session.answererId = player.id;
   }
   const deaths = [player];
   for (const child of game.players.filter((candidate) => candidate.alive && candidate.roleId === "enfant-sauvage" && candidate.modelId === player.id)) {
