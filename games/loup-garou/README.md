@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [ ] Catalogue des rôles vérifié et structuré.
-- [x] Moteur local étendu ; 61 tests automatisés (56 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
+- [x] Moteur local étendu ; 63 tests automatisés (58 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -189,3 +189,8 @@ La préparation exige trois jetons de pouvoirs compatibles : Voyante, Renard, Co
 ## Pyromane et Vagabonds
 
 Le Pyromane peut désigner une maison une seule fois. Dans cette version numérique, chaque siège de joueur représente une maison : son occupant devient Vagabond, mais reste en jeu avec son rôle et son camp. Si la maison incendiée abrite la victime de l'attaque collective des loups, le premier loup attaquant situé à sa droite est éliminé à sa place et l'attaque ne fait aucune autre victime. Les Vagabonds ne peuvent plus être ciblés par le Pyromane ni par le Corbeau. Cette représentation par siège est une adaptation de l'extension Le Village ; elle ne reproduit pas les bâtiments physiques ni les autres pouvoirs de bâtiments.
+
+
+## Gitane (sans philtre)
+
+La Gitane peut confier une carte Spiritisme physique à un joueur vivant désigné comme Spirite. Le module suit les cinq utilisations disponibles et mémorise le premier joueur éliminé, qui répond à la question par oui ou non. Les cartes Spiritisme officielles de l'extension Nouvelle Lune restent nécessaires : leur texte n'est pas reproduit dans l'application.
