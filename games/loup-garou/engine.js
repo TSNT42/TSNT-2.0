@@ -264,7 +264,8 @@ export function applyRoleAction(source, result, actorId) {
     game.night.wolfActorIds = living(game).filter(isWolf).map(player => player.id);
   } else if (result.roleId === "grand-mechant-loup" && action === "extra-attack") {
     const target = byId(game, result.targetId);
-    if (!target?.alive || isWolf(target) || living(game).some((player) => player.infected)) throw new Error("L'attaque supplémentaire n'est pas disponible.");
+    const wolfCompanionEliminated = game.players.some((player) => !player.alive && (player.camp === "loups" || ["chien-loup", "enfant-sauvage", "loup-garou-blanc"].includes(player.roleId)));
+    if (!target?.alive || isWolf(target) || wolfCompanionEliminated) throw new Error("L'attaque supplémentaire n'est pas disponible : un membre de la meute ou un rôle lié a déjà été éliminé.");
     game.night.extraWolfVictimId = target.id;
   } else if (result.roleId === "infect-pere-des-loups" && action === "infect") {
     const target = byId(game, game.night.wolfVictimId);
