@@ -75,3 +75,43 @@ test("salon distant : création, accès privé, rôles, GPS et joueur trouvé", 
 
   await call("finish", { roomId }, host);
 });
+
+test("mode infecté : contamination et victoire des infectés", async () => {
+  const polygon = [[4,46],[4.1,46],[4.1,46.1],[4,46.1]];
+  const created = await call("create", {
+    name:"Test API infecté",
+    mode:"infected", playStyle:"individual", polygon,
+    settings:{ initialInfected:1, durationMinutes:15, preparationSeconds:0, graceSeconds:30 }
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.data));
+  const roomId = created.data.room.id;
+  const host = { organizerToken:created.data.organizerToken };
+  const joined = await Promise.all(["Patient zéro","Survivant A","Survivant B"].map(name => call("join", { code:created.data.room.code, name })));
+  joined.forEach(result => assert.equal(result.response.status, 200, JSON.stringify(result.data)));
+  const [infected, survivorA, survivorB] = joined.map(result => ({ playerToken:result.data.playerToken, playerId:result.data.player.id }));
+  const assigned = await call("assign", { roomId, assignments:[
+    { id:infected.playerId, role:"infected" },
+    { id:survivorA.playerId, role:"survivor" },
+    { id:survivorB.playerId, role:"survivor" },
+  ] }, host);
+  assert.equal(assigned.response.status, 200);
+  for (const token of [infected,survivorA,survivorB]) {
+    const location = await call("location", { roomId, latitude:46.05, longitude:4.05, accuracy:5 }, token);
+    assert.equal(location.response.status, 200);
+    const ready = await call("ready", { roomId, ready:true }, token);
+    assert.equal(ready.response.status, 200);
+  }
+  const started = await call("start", { roomId }, host);
+  assert.equal(started.response.status, 200, JSON.stringify(started.data));
+  const contagion = await call("found", { roomId, playerId:survivorA.playerId }, infected);
+  assert.equal(contagion.response.status, 200, JSON.stringify(contagion.data));
+  assert.equal(contagion.data.infected, true);
+  const updatedPlayer = await call("poll", { roomId }, survivorA);
+  assert.equal(updatedPlayer.data.me.role, "infected");
+  assert.ok(updatedPlayer.data.me.foundAt);
+  const infectSecond = await call("found", { roomId, playerId:survivorB.playerId }, infected);
+  assert.equal(infectSecond.response.status, 200);
+  const finished = await call("poll", { roomId }, host);
+  assert.equal(finished.data.room.status, "finished");
+  assert.equal(finished.data.winner, "infected");
+});
