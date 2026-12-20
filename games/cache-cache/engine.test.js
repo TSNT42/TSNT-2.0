@@ -7,8 +7,9 @@ const square = [[4.0,46.0],[4.1,46.0],[4.1,46.1],[4.0,46.1]];
 
 test("répartition par équipes équilibrée", () => {
   const result = assignPlayers(players, { playStyle: "teams", teamCount: 3 });
-  const sizes = Object.groupBy(result, p => p.teamId);
-  assert.deepEqual(Object.values(sizes).map(x => x.length).sort(), [3,3,4]);
+  const sizes = new Map();
+  result.forEach(player => sizes.set(player.teamId, (sizes.get(player.teamId) || 0) + 1));
+  assert.deepEqual([...sizes.values()].sort(), [3,3,4]);
   assert.ok(result.every(p => p.role === "hider" || p.role === "hunter"));
 });
 
