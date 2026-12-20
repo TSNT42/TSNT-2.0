@@ -2,7 +2,7 @@ import { QUESTION_BANK, CATEGORIES, buildQuestions } from "./questions.js";
 const API = "https://btitquxwtprlpngzclnx.supabase.co/functions/v1/quiz-battle-api";
 const KEY = "sb_publishable_xLCKTso6eMPaMRrHlnAoRQ_29t_3CyG";
 const $ = s => document.querySelector(s);
-const state = { session:null, snapshot:null, poll:null, clock:null, sound:true, audio:null, publicMode:false, publicCode:null, submitted:false };
+const state = { session:null, snapshot:null, poll:null, clock:null, sound:true, audio:null, publicMode:false, publicCode:null, submitted:false, autoRevealFor:null };
 const colors = ["#ef4444","#2878e5","#16a36a","#9256d8","#f59e0b","#ec4899"];
 let customQuestions=[];
 try{customQuestions=JSON.parse(localStorage.getItem("tsnt-quiz-custom-questions")||"[]");if(!Array.isArray(customQuestions))customQuestions=[];}catch{customQuestions=[];}
@@ -155,12 +155,15 @@ function renderTimer(){
  if(s.room.status==="paused")seconds=Math.ceil(Number(s.room.pausedRemainingMs||0)/1000);
  else if(s.room.questionDeadline)seconds=Math.max(0,Math.ceil((new Date(s.room.questionDeadline).getTime()-Date.now())/1000));
  $("#timer").textContent=seconds;$("#timer").classList.toggle("danger",seconds<=5);
+ const q=s.question;
+ if(seconds===0&&state.session?.role==="organizer"&&s.room.status==="running"&&!s.room.revealed&&q&&state.autoRevealFor!==q.id&&!(q.type==="buzzer"&&s.room.buzzerTeamId)){state.autoRevealFor=q.id;action("reveal");}
 }
 function renderFinished(s){
  const sorted=s.teams.slice().sort((a,b)=>b.score-a.score);
  const winner=sorted[0];
- $("#winner-title").textContent=winner?"🏆 "+winner.name+" remporte la partie !":"Partie terminée";
- $("#winner-subtitle").textContent=winner?"Avec "+winner.score+" points. Bravo à toutes les équipes !":"Merci d'avoir joué !";
+ const tied=sorted.length>1&&sorted[0].score===sorted[1].score;
+ $("#winner-title").textContent=tied?"🤝 Égalité parfaite !":winner?"🏆 "+winner.name+" remporte la partie !":"Partie terminée";
+ $("#winner-subtitle").textContent=tied?"Plusieurs équipes terminent avec "+winner.score+" points.":"Avec "+(winner?.score||0)+" points. Bravo à toutes les équipes !";
  $("#final-ranking").innerHTML=sorted.map((t,i)=>'<div class="rank-row"><span>'+(i===0?"🥇":i===1?"🥈":i===2?"🥉":(i+1)+".")+' '+escapeHtml(t.name)+'</span><span>'+t.score+' pts</span></div>').join("");
  playTone(740,.2);setTimeout(()=>playTone(980,.25),180);
 }
