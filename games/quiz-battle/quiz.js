@@ -1,0 +1,176 @@
+import { QUESTION_BANK, CATEGORIES, buildQuestions } from "./questions.js";
+const API = "https://btitquxwtprlpngzclnx.supabase.co/functions/v1/quiz-battle-api";
+const KEY = "sb_publishable_xLCKTso6eMPaMRrHlnAoRQ_29t_3CyG";
+const $ = s => document.querySelector(s);
+const state = { session:null, snapshot:null, poll:null, clock:null, sound:true, audio:null, publicMode:false, publicCode:null, submitted:false };
+const colors = ["#ef4444","#2878e5","#16a36a","#9256d8","#f59e0b","#ec4899"];
+const typeLabels = {classic:"QUIZ CLASSIQUE",true_false:"VRAI OU FAUX",buzzer:"BUZZER",mystery:"QUESTION MYSTÈRE",final:"GRANDE FINALE"};
+function escapeHtml(v=""){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
+function playTone(freq=660,duration=.12){if(!state.sound)return;try{state.audio ||= new (window.AudioContext||window.webkitAudioContext)();const o=state.audio.createOscillator(),g=state.audio.createGain();o.frequency.value=freq;o.type="sine";g.gain.setValueAtTime(.08,state.audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,state.audio.currentTime+duration);o.connect(g);g.connect(state.audio.destination);o.start();o.stop(state.audio.currentTime+duration);}catch{}}
+async function api(action,body={},session=state.session){
+ const headers={"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+KEY};
+ if(session?.organizerToken)headers["x-organizer-token"]=session.organizerToken;
+ if(session?.playerToken)headers["x-player-token"]=session.playerToken;
+ const response=await fetch(API,{method:"POST",headers,body:JSON.stringify({action,...body})});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||"Le serveur ne répond pas.");
+ return data;
+}
+function showScreen(name){["home-screen","room-screen","public-screen"].forEach(id=>$("#"+id).classList.toggle("hidden",id!==name));}
+function categoryUI(){
+ $("#category-list").innerHTML=CATEGORIES.map((c,i)=>'<label class="category-chip"><input type="checkbox" value="'+escapeHtml(c)+'" '+(i<8?'checked':'')+'><span>'+escapeHtml(c)+'</span></label>').join("");
+}
+function sessionSave(s){state.session=s;sessionStorage.setItem("tsnt-quiz-session",JSON.stringify(s));}
+function stopPolling(){if(state.poll)clearInterval(state.poll);if(state.clock)clearInterval(state.clock);state.poll=null;state.clock=null;}
+function startPolling(){stopPolling();poll();state.poll=setInterval(poll,2300);state.clock=setInterval(renderTimer,500);}
+async function poll(){if(!state.session)return;try{const snap=await api("snapshot",{roomId:state.session.roomId});const old=state.snapshot?.room?.buzzerTeamId;state.snapshot=snap;renderRoom();if(snap.room.buzzerTeamId&&snap.room.buzzerTeamId!==old)playTone(980,.24);}catch(e){if(!state.snapshot)toast(e.message);}}
+function renderTeams(teams){
+ return (teams||[]).map(t=>'<div class="team-card" style="--team:'+t.color+'"><strong>'+escapeHtml(t.name)+'</strong><small>'+Number(t.score||0)+' points</small></div>').join("");
+}
+function renderLobby(s){
+ $("#lobby-teams").innerHTML=renderTeams(s.teams);
+ $("#player-total").textContent=s.players.length+" joueur"+(s.players.length>1?"s":"");
+ const manual=state.session.role==="organizer"&&state.session.teamMode==="manual";
+ $("#manual-hint").classList.toggle("hidden",!manual);
+ $("#lobby-players").innerHTML=s.players.map(p=>{
+  const team=s.teams.find(t=>t.id===p.teamId);
+  const control=state.session.role==="organizer"?'<select data-player="'+p.id+'" aria-label="Équipe de '+escapeHtml(p.name)+'">'+s.teams.map(t=>'<option value="'+t.id+'" '+(t.id===p.teamId?'selected':'')+'>'+escapeHtml(t.name)+'</option>').join("")+'</select>':'<small>'+escapeHtml(team?.name||"Sans équipe")+'</small>';
+  return '<div class="player-row"><span><b>'+escapeHtml(p.name)+'</b><small>'+(p.online?"🟢 Connecté":"⚪ Absent")+'</small></span>'+control+'</div>';
+ }).join("")||'<p class="form-note">En attente des joueurs…</p>';
+ $("#lobby-players").querySelectorAll("select[data-player]").forEach(sel=>sel.addEventListener("change",async()=>{try{await api("assign",{roomId:s.room.id,assignments:[{playerId:sel.dataset.player,teamId:sel.value}]});await poll();}catch(e){toast(e.message);}}));
+}
+function scoreBoard(s){
+ return '<div class="scoreboard">'+s.teams.slice().sort((a,b)=>b.score-a.score).map(t=>'<div class="score-card" style="--team:'+t.color+'"><small>'+escapeHtml(t.name)+'</small><strong>'+Number(t.score||0)+' pts</strong></div>').join("")+'</div>';
+}
+function renderRoom(){
+ const s=state.snapshot;if(!s)return;
+ $("#room-name").textContent=s.room.name;$("#room-code").textContent=s.room.code;
+ $("#lobby-panel").classList.toggle("hidden",s.room.status!=="lobby");
+ $("#game-panel").classList.toggle("hidden",!["running","paused"].includes(s.room.status));
+ $("#finished-panel").classList.toggle("hidden",s.room.status!=="finished");
+ if(s.room.status==="lobby")renderLobby(s);
+ if(["running","paused"].includes(s.room.status))renderGame(s);
+ if(s.room.status==="finished")renderFinished(s);
+}
+function renderGame(s){
+ const host=state.session.role==="organizer",q=s.question;
+ $("#scoreboard").innerHTML=scoreBoard(s);
+ $("#host-controls").classList.toggle("hidden",!host);$("#player-controls").classList.toggle("hidden",host);
+ if(!q){$("#question-text").textContent="La prochaine question arrive…";return;}
+ $("#round-type").textContent=typeLabels[q.type]||"MANCHE";
+ $("#question-category").textContent=q.category.toUpperCase();
+ $("#question-progress").textContent=(q.position+1)+" / "+s.questionCount;
+ $("#question-text").textContent=q.prompt;
+ $("#hints").innerHTML=(q.hints||[]).map((h,i)=>'<div class="hint">💡 Indice '+(i+1)+' : '+escapeHtml(h)+'</div>').join("");
+ $("#answer-feedback").textContent="";
+ const teamId=s.me?.teamId;
+ const answered=(s.answers||[]).some(a=>a.teamId===teamId);
+ if(q.type==="buzzer"){
+  $("#answer-options").innerHTML="";
+  if(host){
+   const team=s.teams.find(t=>t.id===s.room.buzzerTeamId);
+   $("#buzzer-controls").classList.toggle("hidden",!team||s.room.revealed);
+   $("#buzzer-team").textContent=team?"🔔 "+team.name+" a buzzé en premier !":"En attente du buzzer…";
+  }else{
+   const claimed=Boolean(s.room.buzzerTeamId)||s.room.revealed||s.room.status!=="running";
+   $("#answer-options").innerHTML='<button id="player-buzz" class="player-buzzer" '+(claimed?'disabled':'')+'>'+(claimed?"BUZZER BLOQUÉ":"🔔 BUZZER !")+'</button>';
+   $("#player-buzz")?.addEventListener("click",async()=>{try{await api("buzz",{roomId:s.room.id});playTone(880,.2);await poll();}catch(e){toast(e.message);}});
+  }
+ }else{
+  $("#buzzer-controls").classList.add("hidden");
+  if(q.options?.length){
+   $("#answer-options").innerHTML=q.options.map((o,i)=>'<button class="answer-btn" data-answer="'+escapeHtml(o)+'" '+(answered||s.room.revealed||s.room.status!=="running"?'disabled':'')+'><span>'+String.fromCharCode(65+i)+'</span>'+escapeHtml(o)+'</button>').join("");
+   $("#answer-options").querySelectorAll("[data-answer]").forEach(btn=>btn.addEventListener("click",async()=>{try{await api("answer",{roomId:s.room.id,answer:btn.dataset.answer});btn.classList.add("selected");$("#answer-feedback").textContent="Réponse envoyée à l'animateur !";playTone(560,.1);await poll();}catch(e){toast(e.message);}}));
+  }else $("#answer-options").innerHTML='<p class="form-note">Répondez oralement, l’animateur validera votre réponse.</p>';
+  if(answered&&!s.room.revealed)$("#answer-feedback").textContent="✓ Votre équipe a répondu. Patientez jusqu'à la révélation.";
+ }
+ if(s.room.revealed&&q.correctAnswer){
+  $("#answer-feedback").textContent="Bonne réponse : "+q.correctAnswer+(q.explanation?" — "+q.explanation:"");
+  $("#answer-options").querySelectorAll("[data-answer]").forEach(btn=>{btn.disabled=true;if(btn.dataset.answer===q.correctAnswer)btn.classList.add("correct");});
+ }
+ if(host){
+  $("#host-status").textContent=s.room.status==="paused"?"⏸ Partie en pause":s.room.revealed?"Réponse révélée. Prêt pour la suite ?":"Question en cours · surveille le chronomètre.";
+  $("#reveal-hint").classList.toggle("hidden",q.type!=="mystery"||s.room.revealed||(q.hints||[]).length===0);
+  $("#reveal-answer").classList.toggle("hidden",q.type==="buzzer"||s.room.revealed);
+  $("#pause-game").classList.toggle("hidden",s.room.revealed);
+  $("#pause-game").textContent=s.room.status==="paused"?"▶ Reprendre":"⏸ Mettre en pause";
+  $("#next-question").classList.toggle("hidden",!s.room.revealed);
+  $("#score-team").innerHTML=s.teams.map(t=>'<option value="'+t.id+'">'+escapeHtml(t.name)+'</option>').join("");
+ }else{
+  const team=s.teams.find(t=>t.id===teamId);$("#player-team").textContent=team?"Tu joues avec "+team.name:"Ton équipe";
+ }
+ renderTimer();
+}
+function renderTimer(){
+ const s=state.snapshot;if(!s?.room)return;
+ let seconds=0;
+ if(s.room.status==="paused")seconds=Math.ceil(Number(s.room.pausedRemainingMs||0)/1000);
+ else if(s.room.questionDeadline)seconds=Math.max(0,Math.ceil((new Date(s.room.questionDeadline).getTime()-Date.now())/1000));
+ $("#timer").textContent=seconds;$("#timer").classList.toggle("danger",seconds<=5);
+}
+function renderFinished(s){
+ const sorted=s.teams.slice().sort((a,b)=>b.score-a.score);
+ const winner=sorted[0];
+ $("#winner-title").textContent=winner?"🏆 "+winner.name+" remporte la partie !":"Partie terminée";
+ $("#winner-subtitle").textContent=winner?"Avec "+winner.score+" points. Bravo à toutes les équipes !":"Merci d'avoir joué !";
+ $("#final-ranking").innerHTML=sorted.map((t,i)=>'<div class="rank-row"><span>'+(i===0?"🥇":i===1?"🥈":i===2?"🥉":(i+1)+".")+' '+escapeHtml(t.name)+'</span><span>'+t.score+' pts</span></div>').join("");
+ playTone(740,.2);setTimeout(()=>playTone(980,.25),180);
+}
+async function action(name,body={}){try{await api(name,{roomId:state.session.roomId,...body});await poll();}catch(e){toast(e.message);}}
+function makeInvite(){
+ const link=location.origin+location.pathname+"?code="+state.session.code;
+ const publicLink=location.origin+location.pathname+"?public="+state.session.code;
+ $("#public-link").href=publicLink;$("#show-public").href=publicLink;
+ $("#invite-qr").innerHTML="";
+ if(window.QRCode)new QRCode($("#invite-qr"),{text:link,width:118,height:118,colorDark:"#26344a",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M});
+}
+async function createGame(e){
+ e.preventDefault();
+ const teamCount=Number($("#team-count").value),categories=[...$("#category-list").querySelectorAll("input:checked")].map(x=>x.value);
+ if(!categories.length){toast("Choisis au moins un thème.");return;}
+ const questions=buildQuestions(categories,Number($("#question-count").value));
+ const teams=Array.from({length:teamCount},(_,i)=>({name:i===0?"Les Rouges":i===1?"Les Bleus":"Équipe "+(i+1),color:colors[i]}));
+ const settings={secondsPerQuestion:Number($("#question-time").value),teamMode:$("#team-mode").value,maxPlayers:40};
+ try{
+  const result=await api("create",{name:$("#game-name").value,settings,teams,questions},null);
+  sessionSave({role:"organizer",roomId:result.roomId,code:result.code,organizerToken:result.organizerToken,teamMode:settings.teamMode});
+  enterRoom();toast("Salon créé ! Partage le code aux joueurs.");
+ }catch(err){toast(err.message);}
+}
+async function joinGame(e){
+ e.preventDefault();const code=$("#join-code").value.trim().toUpperCase(),name=$("#player-name").value.trim();
+ try{
+  const result=await api("join",{code,name},null);
+  sessionSave({role:"player",roomId:result.roomId,code:result.code,playerToken:result.playerToken,playerId:result.player.id});
+  enterRoom();toast("Bienvenue dans "+(result.player.name||"la partie")+" !");
+ }catch(err){toast(err.message);}
+}
+function enterRoom(){showScreen("room-screen");makeInvite();startPolling();}
+function initPublic(code){
+ state.publicMode=true;state.publicCode=code;showScreen("public-screen");
+ const pollPublic=async()=>{try{const s=await api("public_snapshot",{code},null);state.snapshot=s;$("#public-scores").innerHTML=scoreBoard(s);const q=s.question;if(q){$("#public-question").innerHTML='<span>'+escapeHtml(typeLabels[q.type]||"MANCHE")+' · '+escapeHtml(q.category)+'</span><h1>'+escapeHtml(q.prompt)+'</h1>'+(s.room.revealed&&q.correctAnswer?'<p>Bonne réponse : <b>'+escapeHtml(q.correctAnswer)+'</b></p>':"")+(q.options?.length?'<div class="answer-options">'+q.options.map((o,i)=>'<div class="answer-btn"><span>'+String.fromCharCode(65+i)+'</span>'+escapeHtml(o)+'</div>').join("")+'</div>':"");}else $("#public-question").innerHTML='<span>EN ATTENTE DE LA PROCHAINE QUESTION</span><h1>Que la meilleure équipe gagne !</h1>';const left=s.room.questionDeadline?Math.max(0,Math.ceil((new Date(s.room.questionDeadline).getTime()-Date.now())/1000)):0;$("#public-timer").textContent=s.room.status==="paused"?"PAUSE":s.room.status==="finished"?"FIN DE PARTIE":left+" s";}catch(e){$("#public-question").textContent=e.message;}};
+ pollPublic();state.poll=setInterval(pollPublic,2200);
+}
+$("#create-form").addEventListener("submit",createGame);
+$("#join-form").addEventListener("submit",joinGame);
+$("#sound-toggle").addEventListener("click",()=>{state.sound=!state.sound;$("#sound-toggle").textContent=state.sound?"🔊":"🔇";if(state.sound)playTone();});
+$("#copy-code").addEventListener("click",()=>navigator.clipboard?.writeText(state.session?.code||"").then(()=>toast("Code copié !")));
+$("#copy-invite").addEventListener("click",()=>navigator.clipboard?.writeText(location.origin+location.pathname+"?code="+state.session.code).then(()=>toast("Lien d'invitation copié !")));
+$("#start-game").addEventListener("click",()=>action("start"));
+$("#reveal-answer").addEventListener("click",()=>action("reveal"));
+$("#reveal-hint").addEventListener("click",()=>action("reveal_hint"));
+$("#next-question").addEventListener("click",()=>action("next"));
+$("#pause-game").addEventListener("click",()=>action(state.snapshot?.room.status==="paused"?"resume":"pause"));
+$("#buzzer-correct").addEventListener("click",()=>action("resolve_buzzer",{correct:true,points:10}));
+$("#buzzer-wrong").addEventListener("click",()=>action("resolve_buzzer",{correct:false,penalty:0}));
+$("#apply-score").addEventListener("click",()=>action("score_adjust",{teamId:$("#score-team").value,points:Number($("#score-points").value),reason:"Correction animateur"}));
+$("#back-home").addEventListener("click",()=>{stopPolling();sessionStorage.removeItem("tsnt-quiz-session");state.session=null;state.snapshot=null;showScreen("home-screen");});
+categoryUI();
+const params=new URLSearchParams(location.search);
+if(params.has("public"))initPublic(params.get("public").toUpperCase());
+else{
+ const saved=sessionStorage.getItem("tsnt-quiz-session");
+ if(saved){try{state.session=JSON.parse(saved);enterRoom();}catch{sessionStorage.removeItem("tsnt-quiz-session");}}
+ else if(params.has("code")){$("#join-code").value=params.get("code").toUpperCase();showScreen("home-screen");$("#player-name").focus();}
+}
