@@ -72,3 +72,11 @@ test("la sauvegarde conserve les options avancées de préparation", () => {
   assert.deepEqual(snapshot.comedianRoleIds, ["voyante", "renard", "corbeau"]);
   assert.deepEqual(snapshot.sectarianGroups, { Ana: "A", "Léo": "B" });
 });
+
+
+test("la sauvegarde conserve l’étape de distribution secrète", () => {
+  const snapshot = createSessionSnapshot({ ...state, distributionInProgress: true, distributionIndex: 3, distributionRevealed: true }, 1234);
+  assert.equal(snapshot.distributionInProgress, true);
+  assert.equal(snapshot.distributionIndex, 3);
+  assert.equal(snapshot.distributionRevealed, true);
+});
