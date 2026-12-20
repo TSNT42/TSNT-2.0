@@ -38,3 +38,78 @@
 .selection-count{margin:8px 0;color:var(--gold2);font-size:11px;text-align:center;font-weight:750}
 
 .sectarian-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;color:var(--ink);font-size:12px}.sectarian-row select{max-width:145px}
+
+
+/* Recentrage du plateau et de tous les écrans de jeu. */
+#werewolf-app{min-height:100dvh;display:flex;flex-direction:column;align-items:stretch}
+.game-shell{width:100%;max-width:1600px;margin:0 auto;padding-inline:clamp(10px,2vw,28px)}
+.game-topbar,.table-layout{width:100%;max-width:1380px;margin-inline:auto}
+.table-layout{grid-template-columns:minmax(0,1fr) minmax(280px,340px);align-items:stretch}
+.table-stage{width:100%;min-width:0;justify-content:center;align-items:center}
+.village-table{width:min(100%,760px,calc((100dvh - 130px)*1.45));height:auto;aspect-ratio:1.45/1;min-height:0;max-height:none;flex:none;margin-inline:auto}
+.control-panel{width:100%;min-width:0}
+@media(max-width:980px){
+  .game-shell{height:auto;min-height:100dvh;max-height:none;overflow:visible}
+  .table-layout{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .table-stage{min-height:clamp(280px,58vh,520px);overflow:visible}
+  .village-table{width:min(100%,760px,calc((100dvh - 150px)*1.45));}
+  .control-panel{width:min(100%,760px);margin-inline:auto}
+}
+@media(max-width:560px){
+  .game-shell{padding:7px 10px 18px}
+  .table-stage{min-height:300px}
+  .village-table{width:min(100%,calc((100dvh - 160px)*1.45));}
+  .player-seat{width:clamp(58px,16vw,76px);min-height:54px;padding:4px 2px}
+  .seat-name{font-size:clamp(8px,2.4vw,10px)}
+  .seat-role{font-size:7px}
+}
+
+/* Étape d'installation autour de la table. */
+.player-setup-shell,.distribution-shell{width:min(100% - 28px,920px);margin:0 auto;padding:24px 0 30px;min-height:100dvh;display:flex;flex-direction:column}
+.player-setup-heading{text-align:center;margin:10px auto 22px;max-width:680px}
+.player-setup-heading h2,.distribution-player h2{font:500 clamp(25px,4vw,38px) Georgia;margin:9px 0;color:var(--ink)}
+.player-setup-heading p,.distribution-player p{color:var(--muted);font-size:13px;line-height:1.55}
+.roster-table-card,.distribution-card{width:100%;max-width:760px;margin:0 auto;background:linear-gradient(145deg,#202a22,#171f19);border:1px solid var(--line);border-radius:22px;padding:clamp(16px,3vw,28px);box-shadow:0 24px 70px #0005}
+.roster-table-visual{position:relative;width:min(100%,540px);height:260px;margin:0 auto 20px;display:grid;place-items:center}
+.roster-round-table{width:clamp(150px,34vw,220px);aspect-ratio:1;border-radius:50%;border:10px solid #111812;outline:1px solid #a68a5b88;background:radial-gradient(circle,#40513c,#263628 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;box-shadow:inset 0 0 0 2px #c5a36b55,0 12px 35px #0008}
+.roster-round-table span{font:35px Georgia;color:var(--gold2)}
+.roster-round-table b{font:500 17px Georgia;letter-spacing:.13em}
+.roster-round-table small{font-size:8px;letter-spacing:.2em;color:var(--gold)}
+.roster-seat{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);max-width:120px;min-width:72px;padding:7px 9px;border:1px solid #c5a36b66;border-radius:12px;background:#111a14;display:grid;justify-items:center;gap:2px;box-shadow:0 5px 16px #0007}
+.roster-seat b{color:var(--gold2);font-size:10px}
+.roster-seat small{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:9px}
+.roster-list-heading{display:flex;align-items:center;justify-content:space-between;margin:10px 0;color:var(--gold2)}
+.roster-list-heading span{font-size:11px;color:var(--muted)}
+#roster-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.roster-row{display:flex;align-items:center;gap:8px;min-width:0}
+.roster-number{width:26px;flex:none;text-align:center;color:var(--gold);font:12px Georgia}
+.roster-row input{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#101712;color:var(--ink);font-size:13px}
+.roster-row input:focus{outline:1px solid var(--gold)}
+.roster-row .remove-role{width:24px;flex:none}
+.roster-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px}
+.roster-status{margin:12px 0 0;color:var(--muted);font-size:11px;text-align:center}
+.roster-status.error{color:#e99a91}
+.resume-hint{text-align:center;margin:16px}
+.distribution-card{max-width:620px;margin:auto;text-align:center}
+.distribution-progress{display:grid;gap:10px;text-align:left;color:var(--gold);font-size:10px;font-weight:850;letter-spacing:.15em}
+.distribution-progress>div{height:5px;border-radius:99px;background:#ffffff16;overflow:hidden}
+.distribution-progress i{display:block;height:100%;background:linear-gradient(90deg,#b58d50,#f0d7a4);border-radius:99px;transition:width .25s}
+.distribution-player{padding:34px 0 24px}
+.distribution-icon{width:66px;height:66px;margin:0 auto 16px;border:1px solid var(--gold);border-radius:50%;display:grid;place-items:center;color:var(--gold2);font:30px Georgia;background:#111a14}
+.distribution-role{padding:18px;margin:0 0 18px;border:1px solid #d8b77c55;border-radius:16px;background:radial-gradient(ellipse at center,#303b2b,#141c16)}
+.distribution-role .role-seal{margin:0 auto}
+.distribution-role small{display:block;color:var(--gold);letter-spacing:.16em;margin-top:12px;font-size:10px}
+.distribution-role h3{font:500 30px Georgia;margin:8px 0;color:var(--gold2)}
+.distribution-role p{font-size:13px;line-height:1.55;color:#e3ddcf}
+.distribution-privacy{margin:14px 0 0;color:var(--muted);font-size:10px}
+.distribution-finished{padding:36px 0 10px}
+.distribution-finished h2{font:500 29px Georgia}
+.distribution-finished p{color:var(--muted);font-size:13px;line-height:1.5}
+@media(max-width:560px){
+  .player-setup-shell,.distribution-shell{width:min(100% - 20px,920px);padding-top:12px}
+  .roster-table-visual{height:220px}
+  #roster-list{grid-template-columns:1fr}
+  .roster-actions{flex-direction:column}
+  .roster-actions button{width:100%}
+  .distribution-card{padding:18px}
+}
