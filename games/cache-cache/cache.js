@@ -141,7 +141,8 @@ function renderLiveMap(snapshot) {
     if (!p.location || p.status !== "connected") continue;
     visible.add(p.id);
     const latlng = [p.location.latitude, p.location.longitude];
-    const label = `${p.name} · ±${Math.round(p.accuracyM || 0)} m`;
+    const positionTime = p.locationUpdatedAt ? new Date(p.locationUpdatedAt).toLocaleTimeString("fr-FR", { hour:"2-digit", minute:"2-digit", second:"2-digit" }) : "heure inconnue";
+    const label = `${p.name} · ±${Math.round(p.accuracyM || 0)} m · position à ${positionTime}`;
     let marker = state.liveMarkers.get(p.id);
     if (!marker) {
       marker = L.marker(latlng).addTo(state.liveMap);
