@@ -549,6 +549,13 @@ export function resolveServanteChoice(source, takeRole) {
     servant.publiclyKnown = false;
     servant.modelId = null;
     servant.hunterShot = false;
+    servant.silenced = false;
+    servant.pyromaneUsed = false;
+    servant.singeUsed = false;
+    servant.singeHasStarted = false;
+    servant.singeSeenIds = [];
+    servant.puppetUsed = false;
+    servant.comedianUsedRoleIds = [];
     servant.roleResetPending = inherited.roleId !== "voleur";
     if (inherited.roleId === "sorciere") servant.potions = { save: true, kill: true };
     else delete servant.potions;
