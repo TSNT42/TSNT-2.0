@@ -43,6 +43,7 @@ test("partie multi-téléphones : création, GPS, rôles et lancement", async ({
     await playerPage.goto("/");
     await playerPage.locator("#join-code").fill(code.trim());
     await playerPage.locator("#join-name").fill(name);
+    await playerPage.locator("#location-consent").check();
     await playerPage.locator("#join-room").click();
     await expect(playerPage.locator("#room-panel")).toBeVisible();
     await playerPage.locator("#enable-gps").click();
