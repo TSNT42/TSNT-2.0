@@ -57,7 +57,7 @@ function nearBoundary(point: [number, number], polygon: number[][], margin: numb
   return polygon.some((a, i) => distanceToSegmentMeters(point, a, polygon[(i + 1) % polygon.length]) <= margin);
 }
 async function allowAttempt(req: Request, action: "create" | "join", limit: number, windowMs: number) {
-  const forwarded = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0] || "unknown";
+  const forwarded = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0] || req.headers.get("x-real-ip") || "unknown";
   const ipHash = await hash(forwarded.trim());
   const since = new Date(Date.now() - windowMs).toISOString();
   const { count, error } = await db.from("cache_api_attempts")
@@ -109,7 +109,7 @@ Deno.serve(async req => {
 
   try {
     if (action === "create") {
-      if (!await allowAttempt(req, "create", 5, 60 * 60 * 1000)) return fail("Trop de créations depuis cet appareil. Réessayez dans un moment.", 429);
+      if (!await allowAttempt(req, "create", 50, 60 * 60 * 1000)) return fail("Trop de créations depuis cet appareil. Réessayez dans un moment.", 429);
       await db.from("cache_rooms").delete().lt("expires_at", nowIso());
       await db.from("cache_api_attempts").delete().lt("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
       const name = String(body.name || "Cache-cache TSNT").trim().slice(0, 50);
@@ -133,7 +133,7 @@ Deno.serve(async req => {
     }
 
     if (action === "join") {
-      if (!await allowAttempt(req, "join", 25, 10 * 60 * 1000)) return fail("Trop de tentatives de connexion. Attendez quelques minutes.", 429);
+      if (!await allowAttempt(req, "join", 100, 10 * 60 * 1000)) return fail("Trop de tentatives de connexion. Attendez quelques minutes.", 429);
       const code = String(body.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
       const name = String(body.name || "").trim().slice(0, 30);
       if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code) || !name) return fail("Code ou prénom invalide.");
