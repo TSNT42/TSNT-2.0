@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ef4444"><meta name="description" content="Quiz Battle TSNT — le grand quiz en équipes.">
+<title>Quiz Battle — TSNT Games</title>
+<link rel="stylesheet" href="./quiz.css">
+</head>
+<body>
+<header class="qb-header"><a href="../../" class="back">← TSNT Games</a><a href="./" class="logo"><span class="logo-mark">QB</span><span>QUIZ <b>BATTLE</b><small>TSNT GAMES</small></span></a><button id="sound-toggle" class="icon-btn" type="button" aria-label="Activer ou couper les sons">🔊</button></header>
+<main id="app">
+<section id="home-screen" class="screen">
+ <div class="hero"><span class="eyebrow">LE GRAND JEU DES ÉQUIPES</span><h1>Prêts à faire<br><em>chauffer les buzzers ?</em></h1><p>Un téléphone par joueur, un seul objectif : gagner la Quiz Battle !</p><div class="hero-bubbles"><span>⚡</span><span>🏆</span><span>🎯</span></div></div>
+ <div class="home-grid">
+  <article class="setup-card host-card"><div class="card-icon red">🎤</div><h2>Créer une partie</h2><p>Lance ton quiz, compose les équipes et prends les commandes de l'émission.</p>
+   <form id="create-form">
+    <label>Nom de la partie<input id="game-name" maxlength="60" value="Quiz Battle TSNT" required></label>
+    <div class="field-row"><label>Nombre d'équipes<select id="team-count"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label><label>Temps par question<select id="question-time"><option value="15">15 sec</option><option value="20">20 sec</option><option value="25" selected>25 sec</option><option value="30">30 sec</option><option value="45">45 sec</option></select></label></div>
+    <label>Constitution des équipes<select id="team-mode"><option value="random">🎲 Répartition aléatoire équilibrée</option><option value="manual">✏️ Répartition manuelle par l'animateur</option></select></label>
+    <label>Nombre de questions<select id="question-count"><option value="10">10 questions</option><option value="15" selected>15 questions</option><option value="20">20 questions</option><option value="30">30 questions</option></select></label>
+    <div class="category-title">Thèmes du quiz</div><div id="category-list" class="category-list"></div>
+    <button class="primary-btn red-btn full" type="submit">🚀 Créer ma Quiz Battle</button><p class="form-note">Aucun compte nécessaire pour les joueurs.</p>
+   </form>
+  </article>
+  <article class="setup-card join-card"><div class="card-icon blue">🎮</div><h2>Rejoindre une partie</h2><p>Tu as reçu un code ? Entre-le ici pour rejoindre ton équipe.</p>
+   <form id="join-form"><label>Code de la partie<input id="join-code" maxlength="8" placeholder="ABCD2345" autocomplete="off" required></label><label>Ton prénom ou pseudo<input id="player-name" maxlength="30" placeholder="Ex. Alex" autocomplete="nickname" required></label><button class="primary-btn blue-btn full" type="submit">Rejoindre la bataille →</button></form>
+   <div class="join-help">💡 Le code est communiqué par l'organisateur.</div>
+  </article>
+ </div>
+ <div class="feature-strip"><span>⚡ Des manches variées</span><span>🔴🔵 Des équipes</span><span>🏆 Un classement en direct</span></div>
+</section>
+<section id="room-screen" class="screen hidden">
+ <div class="room-top"><div><span class="eyebrow">SALON DE JEU</span><h1 id="room-name">Quiz Battle</h1></div><div class="room-code"><small>CODE DE LA PARTIE</small><strong id="room-code">--------</strong><button id="copy-code" class="copy-btn">Copier</button></div></div>
+ <div id="lobby-panel" class="lobby-layout">
+  <section class="panel"><div class="panel-head"><h2>👥 Les équipes</h2><span class="live-pill">● EN DIRECT</span></div><div id="lobby-teams" class="team-grid"></div></section>
+  <section class="panel"><div class="panel-head"><h2>📱 Les joueurs</h2><span id="player-total" class="count-pill">0 joueur</span></div><div id="lobby-players" class="player-list"></div><div id="manual-hint" class="tip hidden">Tu peux changer l'équipe de chaque joueur avant de lancer.</div></section>
+  <section class="panel invite-panel"><h2>📣 Inviter les joueurs</h2><p>Partage ce code ou affiche le QR code.</p><div id="invite-qr" class="qr"></div><button id="copy-invite" class="secondary-btn full">Copier le lien d'invitation</button><a id="public-link" class="text-link" target="_blank" rel="noopener">Ouvrir l'écran géant ↗</a></section>
+ </div>
+ <section id="game-panel" class="hidden">
+  <div class="scoreboard" id="scoreboard"></div>
+  <div class="game-layout">
+   <article class="question-card"><div class="question-meta"><span id="round-type" class="round-chip">MANCHE 1</span><span id="question-category">CULTURE GÉNÉRALE</span><span id="question-progress">1 / 15</span></div><div class="timer-wrap"><div id="timer" class="timer">25</div><small>SECONDES</small></div><h2 id="question-text">La question apparaît ici</h2><div id="hints" class="hints"></div><div id="answer-options" class="answer-options"></div><div id="answer-feedback" class="answer-feedback"></div></article>
+   <aside class="control-card" id="host-controls"><div class="control-heading">🎛️ <b>Régie animateur</b></div><div id="host-status" class="host-status">En attente du départ…</div><button id="reveal-hint" class="secondary-btn full hidden">💡 Révéler un indice</button><button id="reveal-answer" class="primary-btn red-btn full hidden">Révéler la réponse</button><div id="buzzer-controls" class="hidden"><p id="buzzer-team" class="buzzer-team">En attente du buzzer…</p><button id="buzzer-correct" class="primary-btn green-btn full">Bonne réponse + points</button><button id="buzzer-wrong" class="secondary-btn full">Mauvaise réponse</button></div><button id="pause-game" class="secondary-btn full hidden">⏸ Mettre en pause</button><button id="next-question" class="primary-btn blue-btn full hidden">Question suivante →</button><div class="score-tools"><label>Correction de score<select id="score-team"></select></label><div class="field-row"><input id="score-points" type="number" value="5"><button id="apply-score" class="secondary-btn">Appliquer</button></div></div><a id="show-public" class="text-link" target="_blank" rel="noopener">📺 Écran géant</a></aside>
+   <aside id="player-controls" class="control-card hidden"><div class="control-heading">🎯 <b>À toi de jouer !</b></div><p id="player-team" class="player-team"></p><div id="player-action"></div><p class="tiny-note">Une seule réponse par équipe pour chaque question.</p></aside>
+  </div>
+ </section>
+ <section id="finished-panel" class="finished-panel hidden"><div class="winner-cup">🏆</div><span class="eyebrow">FIN DE LA PARTIE</span><h2 id="winner-title">Victoire !</h2><p id="winner-subtitle">Bravo à tous les participants.</p><div id="final-ranking" class="final-ranking"></div><button id="back-home" class="primary-btn red-btn">Retour à l'accueil</button></section>
+</section>
+<section id="public-screen" class="screen public-screen hidden"><div class="public-brand">🏆 QUIZ <b>BATTLE</b></div><div id="public-scores" class="scoreboard"></div><div id="public-question" class="public-question"><span>EN ATTENTE DE LA PROCHAINE QUESTION</span><h1>Que la meilleure équipe gagne !</h1></div><div id="public-timer" class="public-timer"></div></section>
+</main>
+<div id="toast" class="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script type="module" src="./quiz.js"></script>
+</body></html>
