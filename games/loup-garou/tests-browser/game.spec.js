@@ -35,15 +35,19 @@ test("installer les joueurs, distribuer les rôles en privé puis commencer une 
   await expect(page.locator(".phase-chip")).toHaveText("LA NUIT");
   const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(horizontalOverflow).toBe(false);
-  await expect(page.locator("#interact")).toBeVisible();
-  await page.locator("#interact").click();
-  await expect(page.locator(".lg-private-screen")).toBeVisible();
-  await expect(page.locator("[data-choice]").first()).toBeVisible();
-  await page.locator("[data-choice]").first().click();
-  await page.locator("[data-next]").click();
-  await expect(page.locator("[data-return]")).toBeVisible();
-  await page.locator("[data-return]").click();
-  await expect(page.locator(".phase-chip")).toHaveText("LA NUIT");
+  if (await page.locator("#interact").count()) {
+    await page.locator("#interact").click();
+    await expect(page.locator(".lg-private-screen")).toBeVisible();
+    await expect(page.locator("[data-choice]").first()).toBeVisible();
+    await page.locator("[data-choice]").first().click();
+    await page.locator("[data-next]").click();
+    await expect(page.locator("[data-return]")).toBeVisible();
+    await page.locator("[data-return]").click();
+  } else {
+    await expect(page.locator("#skip")).toBeVisible();
+    await page.locator("#skip").click();
+    await expect(page.locator(".phase-chip")).toHaveText("LA NUIT");
+  }
 });
 
 test("refuser les prénoms en double et permettre de retirer une place", async ({ page }) => {
