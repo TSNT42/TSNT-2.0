@@ -1127,3 +1127,23 @@ test("les trois rôles réservés au Comédien ne sont pas distribués aux joueu
   assert.equal(game.players.filter(player => player.roleId === "simple-villageois").length, 6);
   assert.deepEqual(game.comedianRoles.map(item => item.roleId), ["voyante", "renard", "corbeau"]);
 });
+
+
+test("après ses trois pouvoirs, le Comédien devient Simple Villageois et ne se réveille plus", () => {
+  let game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "comedien", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false, comedianRoleIds: ["voyante", "corbeau", "salvateur"] });
+  const actor = game.players.find(player => player.roleId === "comedien");
+  const targets = game.players.filter(player => player.id !== actor.id);
+  game = applyRoleAction(game, { roleId: "voyante", action: "reveal-role", targetId: targets[0].id }, actor.id);
+  game = applyRoleAction(game, { roleId: "corbeau", action: "mark-vote", targetId: targets[1].id }, actor.id);
+  game = applyRoleAction(game, { roleId: "salvateur", action: "protect", targetId: targets[2].id }, actor.id);
+  const transformed = game.players.find(player => player.id === actor.id);
+  assert.equal(transformed.roleId, "simple-villageois");
+  assert.equal(transformed.camp, "village");
+  assert.equal(game.comedianUsedRoleIds.length, 3);
+  const nextNight = startNight(game);
+  assert.equal(nextNight.nightQueue.some(action => action.roleId === "comedien"), false);
+});
