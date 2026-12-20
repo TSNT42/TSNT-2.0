@@ -32,7 +32,8 @@ Les navigateurs mobiles peuvent suspendre le GPS, les minuteries et l'audio lors
 - [x] Modes classique et infecté ; individuel et équipes équilibrées.
 - [x] Carte OpenStreetMap et périmètre ajustable.
 - [x] Backend de salons multi-téléphones avec codes, jetons et présence.
-- [x] Répartition des rôles et affichage privé du rôle du joueur.
+- [x] Répartition aléatoire équilibrée et composition manuelle (noms des équipes, affectation des joueurs et rôles).
+- [x] Affichage privé du rôle du joueur.
 - [x] Envoi GPS et visibilité des positions limitée aux chasseurs et à l'organisateur.
 - [x] Compte à rebours synchronisé et signal sonore au changement d'indice (application active).
 - [x] Tolérance de sortie de zone côté serveur et contamination.
