@@ -12,6 +12,7 @@ Module indépendant du Loup-Garou.
 - `api.test.js` : tests d’intégration contre le backend de test/projet.
 - `tests-browser/cache-cache.spec.js` : tests Playwright mobile et multi-téléphones.
 - `supabase/functions/cache-game-api/index.ts` : API serveur avec jetons de salon/joueur.
+- `supabase/migrations/` : historique SQL des trois migrations dédiées Cache-cache.
 
 ## Carte et terrain
 Leaflet + tuiles OpenStreetMap. Le périmètre est un polygone GPS, éditable avant la création du salon. Les positions des joueurs ne sont jamais lues directement depuis le Data API.
