@@ -250,6 +250,7 @@ Deno.serve(async req => {
       const allowed = room.mode === "infected" ? ["infected", "survivor"] : ["hunter", "hider"];
       for (const assignment of body.assignments) {
         if (!allowed.includes(assignment.role)) return fail("Rôle invalide pour ce mode.");
+        if (room.play_style === "teams" && !String(assignment.team || "").trim()) return fail("Chaque joueur doit être affecté à une équipe.");
         const { error } = await db.from("cache_players").update({
           role: assignment.role, team: assignment.team ? String(assignment.team).slice(0, 30) : null, ready: false,
         }).eq("id", assignment.id).eq("room_id", roomId);
