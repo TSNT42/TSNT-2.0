@@ -43,6 +43,12 @@ export function createGame(names, composition, options = {}) {
   const comedian = cards.some((card) => card.id === "comedien");
   const comedianRoles = [...new Set(options.comedianRoleIds || [])].filter((id) => ["voyante", "renard", "corbeau", "salvateur"].includes(id));
   if (comedian && comedianRoles.length !== 3) throw new Error("Le Comédien nécessite exactement trois rôles compatibles sélectionnés dans la préparation.");
+  if (comedian) {
+    for (const tokenId of comedianRoles) {
+      const reservedIndex = cards.findIndex((card) => card.id === tokenId);
+      if (reservedIndex >= 0) cards[reservedIndex] = role("simple-villageois");
+    }
+  }
   const expectedCards = cleanNames.length + (hasThief ? 2 : 0);
   if (cards.length !== expectedCards) {
     throw new Error(hasThief
