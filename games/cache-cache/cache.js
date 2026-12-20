@@ -348,6 +348,7 @@ $("#join-room").addEventListener("click", async () => {
   const code = $("#join-code").value.trim().toUpperCase();
   const name = $("#join-name").value.trim();
   if (code.length !== 8 || !name) return message("#join-message", "Renseigne le code à 8 caractères et ton prénom.");
+  if (!$("#location-consent").checked) return message("#join-message", "Tu dois accepter le partage de position avant de rejoindre la partie.");
   $("#join-room").disabled = true; message("#join-message", "Connexion au salon…");
   try {
     const result = await api("join", { code, name }, null);
