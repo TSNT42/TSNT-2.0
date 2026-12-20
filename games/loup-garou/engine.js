@@ -424,6 +424,21 @@ export function applyRoleAction(source, result, actorId) {
   return game;
 }
 
+function triggerChevalierSword(game, knight) {
+  if (!knight || knight.roleId !== "chevalier-epee-rouillee" || game.villagePowersDisabled) return;
+  const sorted = [...game.players].sort((a, b) => a.seat - b.seat);
+  const index = sorted.findIndex((player) => player.id === knight.id);
+  if (index < 0) return;
+  for (let step = 1; step < sorted.length; step += 1) {
+    const candidate = sorted[(index - step + sorted.length) % sorted.length];
+    if (candidate.alive && isWolf(candidate)) {
+      game.rustedWolfId = candidate.id;
+      game.history.push({ type: "rust-infection", day: game.day, text: "L’épée rouillée du Chevalier contamine " + candidate.name + " ; la maladie le rattrapera à la prochaine nuit." });
+      return;
+    }
+  }
+}
+
 function eliminate(game, playerId, cause) {
   const player = byId(game, playerId);
   if (!player || !player.alive) return [];
@@ -452,6 +467,7 @@ function eliminate(game, playerId, cause) {
     !candidate.servantePowerUsed &&
     !(game.lovers || []).includes(candidate.id)
   ) : null;
+  if (player.roleId === "chevalier-epee-rouillee" && !servant) triggerChevalierSword(game, player);
   if (servant) {
     game.pendingReactions = game.pendingReactions || [];
     game.pendingReactions.unshift({ type: "servante-choice", playerId: servant.id, victimId: player.id });
@@ -585,6 +601,7 @@ export function resolveServanteChoice(source, takeRole) {
     game.history.push({ type: "servante-take", day: game.day, text: "La Servante Dévouée a endossé secrètement le rôle de " + inherited.roleName + ". La carte révélée de la personne éliminée est celle de la Servante Dévouée." });
   } else {
     servant.servantePowerUsed = true;
+    if (victim.roleId === "chevalier-epee-rouillee") triggerChevalierSword(game, victim);
     game.history.push({ type: "servante-decline", day: game.day, text: "La Servante Dévouée conserve son identité. La carte de la personne éliminée peut être révélée." });
   }
   if (game.winner) return checkVictory(game);
@@ -699,20 +716,6 @@ export function resolveNight(source) {
           game.pendingReactions.unshift({ type: "colossus-choice", playerId: wolf.id, wolfIds: attackers });
         }
       }
-      if (wolf.roleId === "chevalier-epee-rouillee") {
-        const sorted = [...game.players].sort((a, b) => a.seat - b.seat);
-        const index = sorted.findIndex(player => player.id === wolf.id);
-        const attackers = new Set(game.night.wolfActorIds || []);
-        let infectedWolf = null;
-        for (let step = 1; step < sorted.length; step += 1) {
-          const candidate = sorted[(index - step + sorted.length) % sorted.length];
-          if (attackers.has(candidate.id) && candidate.alive && isWolf(candidate)) { infectedWolf = candidate; break; }
-        }
-        if (infectedWolf) {
-          game.rustedWolfId = infectedWolf.id;
-          game.history.push({ type: "rust-infection", day: game.day, text: "Un Loup-Garou a été contaminé par l’épée rouillée. La maladie le rattrapera à la prochaine nuit." });
-        }
-      }
     }
   }
   const extraWolf = byId(game, game.night.extraWolfVictimId);
@@ -732,20 +735,6 @@ export function resolveNight(source) {
         if (attackers.length) {
           game.pendingReactions = game.pendingReactions || [];
           game.pendingReactions.unshift({ type: "colossus-choice", playerId: extraWolf.id, wolfIds: attackers });
-        }
-      }
-      if (extraWolf.roleId === "chevalier-epee-rouillee") {
-        const sorted = [...game.players].sort((a, b) => a.seat - b.seat);
-        const index = sorted.findIndex((player) => player.id === extraWolf.id);
-        const attackers = new Set(game.night.wolfActorIds || []);
-        let infectedWolf = null;
-        for (let step = 1; step < sorted.length; step += 1) {
-          const candidate = sorted[(index - step + sorted.length) % sorted.length];
-          if (attackers.has(candidate.id) && candidate.alive && isWolf(candidate)) { infectedWolf = candidate; break; }
-        }
-        if (infectedWolf) {
-          game.rustedWolfId = infectedWolf.id;
-          game.history.push({ type: "rust-infection", day: game.day, text: "L’épée rouillée du Chevalier contamine un Loup-Garou après la seconde attaque." });
         }
       }
     }
