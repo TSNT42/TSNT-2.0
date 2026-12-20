@@ -212,3 +212,13 @@ Le plan de recette manuelle est dans [MANUAL_TEST_PLAN.md](./MANUAL_TEST_PLAN.md
 ## Vérification navigateur
 
 Le workflow GitHub Actions exécute les tests unitaires du moteur et de la sauvegarde, vérifie la syntaxe JavaScript, puis lance quatre scénarios Playwright sur Chromium ordinateur et mobile en paysage : préparation et action privée, rejet des prénoms en double, sauvegarde et reprise après actualisation, présence du point d’entrée TSNT Games dans l’application associative. Les résultats détaillés sont conservés comme artefact du workflow en cas d’échec.
+
+
+## Nouveau parcours de distribution (version 2)
+
+1. La première étape affiche une table centrale et des places numérotées. Les joueurs sont saisis dans l’ordre autour de la table ; les places peuvent être ajoutées ou retirées (5 à 24 joueurs).
+2. La deuxième étape propose une composition adaptée au nombre de prénoms saisis. Les rôles peuvent être ajustés avant validation.
+3. Le téléphone circule ensuite entre les joueurs : chacun voit son prénom, touche « Dévoiler mon rôle », lit le résumé privé, puis touche « Masquer et passer au joueur suivant ». Le rôle est masqué avant l’arrivée du joueur suivant.
+4. À la fin, le téléphone revient au maître du jeu qui démarre la première nuit.
+
+La progression de distribution et l’état de révélation sont sauvegardés localement pour permettre une reprise après actualisation. Les rôles non publiquement révélés ne sont plus affichés sur les places de la table pendant la partie.
