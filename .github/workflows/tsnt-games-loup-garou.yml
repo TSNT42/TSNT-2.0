@@ -34,3 +34,10 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run mobile browser acceptance tests
         run: npm run test:e2e
+      - name: Upload browser test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: loup-garou-browser-test-results
+          path: games/loup-garou/test-results/
+          if-no-files-found: ignore
