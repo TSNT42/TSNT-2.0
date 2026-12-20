@@ -265,3 +265,10 @@ body.local-duel-active .duel-status{font-size:10px}
  .duel-side{padding:8px;gap:6px}
  .duel-answer{font-size:clamp(10px,2.9vw,14px);padding:6px}
 }
+
+/* Verrouillage tactile limité au salon et à la partie. Le défilement vertical reste possible. */
+html.quiz-locked,html.quiz-locked body{overscroll-behavior-x:none;touch-action:pan-y;}
+html.quiz-locked #room-screen,html.quiz-locked #room-screen *{touch-action:pan-y;}
+html.quiz-locked button{ -webkit-tap-highlight-color:transparent; }
+html.quiz-locked #room-screen{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+html.quiz-locked #room-screen input,html.quiz-locked #room-screen textarea{-webkit-user-select:text;user-select:text;}
