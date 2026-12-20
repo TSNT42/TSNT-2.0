@@ -58,14 +58,22 @@ export function buildQuestions(categories, count, extras = []) {
   const types = ["classic","true_false","buzzer","mystery","classic","final"];
   return picked.map((q,i)=>{
     const type=types[i % types.length];
-    const answer=String(q.correctAnswer||"");
+    let answer=String(q.correctAnswer||"");
+    let prompt=q.prompt, options=q.options||[], explanation=q.explanation||"";
+    if(type==="true_false"){
+      const candidate=Math.random()<.5?answer:(q.options||[]).filter(option=>option!==answer)[Math.floor(Math.random()*Math.max(1,(q.options||[]).length-1))]||answer;
+      const isTrue=candidate===answer;
+      prompt="Vrai ou faux : « "+candidate+" » est la bonne réponse à la question : "+q.prompt;
+      options=["Vrai","Faux"];answer=isTrue?"Vrai":"Faux";
+      explanation="La réponse attendue à la question était : "+q.correctAnswer+".";
+    }
     const mysteryHints=type==="mystery"?[
       "La réponse comporte "+answer.replaceAll(" ","").length+" caractère(s).",
       "La réponse commence par la lettre « "+answer.charAt(0).toLocaleUpperCase("fr")+" ».",
       "Le thème de cette énigme est : "+q.category+"."
     ]:[];
     return {
-      ...q,type,options:q.options||[],
+      ...q,type,prompt,options,correctAnswer:answer,explanation,
       hints:mysteryHints,
       points:type==="final"||type==="mystery"?30:10,
     };
