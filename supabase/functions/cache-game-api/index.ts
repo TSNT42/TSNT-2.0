@@ -26,7 +26,7 @@ async function hash(value: string) {
 }
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function roomCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
   return Array.from(bytes, b => CODE_CHARS[b % CODE_CHARS.length]).join("");
 }
 function validPolygon(polygon: unknown): polygon is number[][] {
@@ -117,11 +117,13 @@ Deno.serve(async req => {
     }
 
     if (action === "join") {
-      const code = String(body.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      const code = String(body.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
       const name = String(body.name || "").trim().slice(0, 30);
-      if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code) || !name) return fail("Code ou prénom invalide.");
+      if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code) || !name) return fail("Code ou prénom invalide.");
       const { data: room } = await db.from("cache_rooms").select("id,code,name,status,mode,play_style").eq("code", code).maybeSingle();
       if (!room || room.status !== "lobby") return fail("Cette partie n'existe pas ou a déjà commencé.", 404);
+      const { count } = await db.from("cache_players").select("id", { count: "exact", head: true }).eq("room_id", room.id).eq("status", "connected");
+      if ((count || 0) >= 40) return fail("Cette partie a atteint sa limite de 40 joueurs.", 409);
       const playerToken = randomToken();
       const { data: player, error } = await db.from("cache_players").insert({
         room_id: room.id, name, token_hash: await hash(playerToken),
@@ -156,12 +158,27 @@ Deno.serve(async req => {
           } else currentRoom = await roomById(roomId) || room;
         }
       }
-      const { data: players = [] } = await db.from("cache_players").select("*").eq("room_id", roomId).order("created_at");
+      let { data: players = [] } = await db.from("cache_players").select("*").eq("room_id", roomId).order("created_at");
+      if (currentRoom.status === "running") {
+        const durationMs = Math.max(1, Number(currentRoom.settings?.durationMinutes || 15)) * 60000;
+        const elapsedMs = currentRoom.starts_at ? Date.now() - new Date(currentRoom.starts_at).getTime() - Number(currentRoom.paused_total_ms || 0) : 0;
+        const targetsRemain = players.some((p: any) => p.status === "connected" && (currentRoom.mode === "infected" ? p.role === "survivor" : p.role === "hider"));
+        if (!targetsRemain || elapsedMs >= durationMs) {
+          const reason = !targetsRemain ? "all_found" : "time";
+          const { data: finished } = await db.from("cache_rooms").update({ status: "finished", finished_reason: reason }).eq("id", roomId).eq("status", "running").select("*").maybeSingle();
+          if (finished) {
+            currentRoom = finished;
+            await event(roomId, "game_finished", null, { reason });
+          }
+        }
+      }
       const canSeeAll = actor === "organizer";
       const canHunt = actor === "player" && ["hunter", "infected"].includes(player.role);
       const visible = players.map((p: any) => {
         const showPosition = canSeeAll || (canHunt && (p.role === "hider" || p.role === "survivor") && p.status === "connected");
-        return publicPlayer(p, showPosition);
+        const safe = publicPlayer(p, showPosition);
+        if (actor === "player" && !canHunt && p.id !== player.id) safe.role = "unassigned";
+        return safe;
       });
       const { data: events = [] } = await db.from("cache_events").select("id,event_type,payload,created_at,player_id").eq("room_id", roomId).order("id", { ascending: false }).limit(30);
       return json({
@@ -169,7 +186,7 @@ Deno.serve(async req => {
           id: currentRoom.id, code: currentRoom.code, name: currentRoom.name, status: currentRoom.status,
           mode: currentRoom.mode, playStyle: currentRoom.play_style, settings: currentRoom.settings,
           polygon: currentRoom.polygon, startsAt: currentRoom.starts_at, nextHintAt: currentRoom.next_hint_at,
-          hintNumber: currentRoom.hint_number, expiresAt: currentRoom.expires_at,
+          hintNumber: currentRoom.hint_number, expiresAt: currentRoom.expires_at, finishedReason: currentRoom.finished_reason,
         },
         me: actor === "player" ? publicPlayer(player) : null,
         players: visible, events,
@@ -265,7 +282,7 @@ Deno.serve(async req => {
       const infected = room.mode === "infected";
       const patch = infected ? { role: "infected", found_at: nowIso(), found_reason: "Attrapé par un infecté" } :
         { status: "found", found_at: nowIso(), found_reason: "Trouvé par un chasseur" };
-      const { data: updated, error } = await db.from("cache_players").update(patch).eq("id", targetId).eq("status", "connected").select("id").maybeSingle();
+      const { data: updated, error } = await db.from("cache_players").update(patch).eq("id", targetId).eq("status", "connected").eq("role", target.role).select("id").maybeSingle();
       if (error) throw error;
       if (!updated) return fail("Ce joueur a déjà été trouvé.");
       await event(roomId, infected ? "player_infected" : "player_found", targetId, { reason: patch.found_reason });
@@ -284,7 +301,7 @@ Deno.serve(async req => {
           next_hint_at: room.next_hint_at ? new Date(new Date(room.next_hint_at).getTime() + pauseMs).toISOString() : null,
         }).eq("id", roomId);
       } else if (action === "finish") {
-        await db.from("cache_rooms").update({ status: "finished" }).eq("id", roomId);
+        await db.from("cache_rooms").update({ status: "finished", finished_reason: "manual" }).eq("id", roomId);
       } else return fail("Transition de partie impossible.");
       await event(roomId, "game_" + action);
       return json({ ok: true });
