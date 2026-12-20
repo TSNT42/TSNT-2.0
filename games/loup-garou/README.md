@@ -193,7 +193,7 @@ Le Pyromane peut désigner une maison une seule fois. Dans cette version numéri
 
 ## Gitane (sans philtre)
 
-La Gitane peut confier une carte Spiritisme physique à un joueur vivant désigné comme Spirite. Le module suit les cinq utilisations disponibles et mémorise le premier joueur éliminé, qui répond à la question par oui ou non. Les cartes Spiritisme officielles de l'extension Nouvelle Lune restent nécessaires : leur texte n'est pas reproduit dans l'application.
+La Gitane peut confier une carte Spiritisme physique à un joueur vivant désigné comme Spirite, une fois par nuit. Le module suit les cinq utilisations disponibles, conserve plusieurs séances en attente si nécessaire et mémorise le premier joueur éliminé, qui répond à chaque question par oui ou non. Les cartes Spiritisme officielles de l'extension Nouvelle Lune restent nécessaires : leur texte n'est pas reproduit dans l'application.
 
 
 ## Garde Champêtre
