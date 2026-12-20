@@ -36,7 +36,7 @@ test("installer les joueurs, distribuer les rôles en privé puis commencer une 
   const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(horizontalOverflow).toBe(false);
   // Après la distribution, seul le narrateur utilise le téléphone.
-  await expect(page.locator(".table-legend")).toContainText("Narrateur uniquement");
+  await expect(page.locator(".table-legend")).toContainText("Téléphone réservé au narrateur");
   if (await page.locator("#start-seer").count()) {
     await page.locator("#start-seer").click();
     const seerActorId = await page.evaluate(() => {
