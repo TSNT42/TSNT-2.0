@@ -990,14 +990,14 @@ test("la Gitane consomme une carte Spiritisme et le premier éliminé devient so
   const spirite = night.players.find(player => player.id !== gitane.id && player.camp === "village");
   night = applyRoleAction(night, { roleId: "gitane", action: "use-spiritism", targetId: spirite.id }, gitane.id);
   assert.equal(night.spiritismCardsRemaining, 4);
-  assert.equal(night.pendingSpiritism.spiriteId, spirite.id);
-  assert.equal(night.pendingSpiritism.answererId, null);
+  assert.equal(night.pendingSpiritisms[0].spiriteId, spirite.id);
+  assert.equal(night.pendingSpiritisms[0].answererId, null);
   const victim = night.players.find(player => player.camp === "village" && player.id !== spirite.id);
   night.night.wolfVictimId = victim.id;
   night.night.wolfActorIds = night.players.filter(player => player.camp === "loups").map(player => player.id);
   const morning = resolveNight(night);
   assert.equal(morning.firstEliminatedId, victim.id);
-  assert.equal(morning.pendingSpiritism.answererId, victim.id);
+  assert.equal(morning.pendingSpiritisms[0].answererId, victim.id);
 });
 
 test("la Gitane peut passer une nuit sans consommer de carte Spiritisme", () => {
@@ -1010,7 +1010,7 @@ test("la Gitane peut passer une nuit sans consommer de carte Spiritisme", () => 
   const gitane = night.players.find(player => player.roleId === "gitane");
   const passed = applyRoleAction(night, { roleId: "gitane", action: "pass" }, gitane.id);
   assert.equal(passed.spiritismCardsRemaining, 5);
-  assert.equal(passed.pendingSpiritism, null);
+  assert.equal(passed.pendingSpiritisms.length, 0);
 });
 
 
@@ -1063,7 +1063,7 @@ test("l'élimination du Garde Champêtre libère sa fonction", () => {
 });
 
 
-test("la Gitane ne peut pas écraser une séance de Spiritisme encore en attente", () => {
+test("la Gitane peut conserver plusieurs séances de Spiritisme en attente", () => {
   const game = createGame(names, [
     { roleId: "loup-garou", count: 1 },
     { roleId: "gitane", count: 1 },
@@ -1071,9 +1071,13 @@ test("la Gitane ne peut pas écraser une séance de Spiritisme encore en attente
   ], { captainEnabled: false });
   const night = startNight(game);
   const gitane = night.players.find(player => player.roleId === "gitane");
-  const spirite = night.players.find(player => player.id !== gitane.id);
-  const first = applyRoleAction(night, { roleId: "gitane", action: "use-spiritism", targetId: spirite.id }, gitane.id);
-  assert.throws(() => applyRoleAction(first, { roleId: "gitane", action: "use-spiritism", targetId: spirite.id }, gitane.id), /séance de Spiritisme en cours/);
+  const spirites = night.players.filter(player => player.id !== gitane.id).slice(0, 2);
+  let result = applyRoleAction(night, { roleId: "gitane", action: "use-spiritism", targetId: spirites[0].id }, gitane.id);
+  result = applyRoleAction(result, { roleId: "gitane", action: "use-spiritism", targetId: spirites[1].id }, gitane.id);
+  assert.equal(result.spiritismCardsRemaining, 3);
+  assert.equal(result.pendingSpiritisms.length, 2);
+  assert.equal(result.pendingSpiritisms[0].answererId, null);
+  assert.equal(result.pendingSpiritisms[1].answererId, null);
 });
 
 
