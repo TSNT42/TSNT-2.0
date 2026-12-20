@@ -26,7 +26,7 @@
     <section class="cache-panel" id="join-panel">
       <div class="cache-step-title"><span>↗</span><div><h2>Rejoindre une partie</h2><p>Chaque joueur rejoint depuis son propre téléphone.</p></div></div>
       <div class="cache-form-grid">
-        <label>Code de la partie<input id="join-code" maxlength="6" placeholder="ABC234" autocapitalize="characters" autocomplete="off"></label>
+        <label>Code de la partie<input id="join-code" maxlength="8" placeholder="ABC234DE" autocapitalize="characters" autocomplete="off"></label>
         <label>Ton prénom ou pseudo<input id="join-name" maxlength="30" placeholder="Ex. Alex" autocomplete="nickname"></label>
       </div>
       <button class="cache-button cache-button-primary" id="join-room" type="button">Rejoindre le salon</button>
@@ -42,6 +42,7 @@
         <label>Durée de la partie<select id="duration"><option value="10">10 minutes</option><option value="15" selected>15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 heure</option></select></label>
         <label id="hunter-count-wrap">Nombre de chasseurs<input id="hunter-count" type="number" min="1" max="20" value="2"></label>
         <label id="team-count-wrap" class="hidden">Nombre d'équipes<input id="team-count" type="number" min="2" max="10" value="2"></label>
+        <label id="hunter-team-count-wrap" class="hidden">Équipes de chasseurs<input id="hunter-team-count" type="number" min="1" max="9" value="1"></label>
         <label id="infected-count-wrap" class="hidden">Infectés au départ<input id="infected-count" type="number" min="1" max="20" value="1"></label>
         <label>Temps de préparation<select id="prep-time"><option value="30">30 secondes</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select></label>
         <label>Temps de tolérance hors zone<select id="grace-time"><option value="15">15 secondes</option><option value="30" selected>30 secondes</option><option value="45">45 secondes</option><option value="60">1 minute</option></select></label>
