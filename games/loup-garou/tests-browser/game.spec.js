@@ -31,3 +31,16 @@ test("refuser une composition avec des prénoms en double", async ({ page }) => 
   await expect(page.locator("#status")).toContainText("Chaque joueur doit avoir un prénom différent");
   await expect(page.locator(".setup-shell")).toBeVisible();
 });
+
+
+test("sauvegarder puis reprendre une partie après actualisation", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#start").click();
+  const saved = await page.evaluate(() => localStorage.getItem("tsnt-games-loup-garou-session"));
+  expect(saved).toBeTruthy();
+  await page.reload();
+  await expect(page.locator("#resume-game")).toBeVisible();
+  await page.locator("#resume-game").click();
+  await expect(page.locator(".phase-chip")).toHaveText("PRÉPARATION");
+  await expect(page.locator("#begin-night")).toBeVisible();
+});
