@@ -120,7 +120,7 @@ function setup() {
   status();
 }
 function renderPlayerSetup(savedSession = null) {
-  rosterSlots = Math.max(5, Math.min(24, rosterSlots, Math.max(5, names.length)));
+  rosterSlots = Math.max(5, Math.min(24, Math.max(rosterSlots, names.length)));
   root.innerHTML = '<section class="player-setup-shell">' +
     '<header class="brandline"><div class="brand-emblem">☾</div><div><span class="eyebrow">TSNT GAMES</span><h1>Le Loup-Garou</h1></div><span class="build-tag">ÉTAPE 1 SUR 2</span></header>' +
     '<div class="player-setup-heading"><span class="section-kicker">LE VILLAGE SE RASSEMBLE</span><h2>Installez les joueurs autour de la table</h2><p>Inscris les prénoms dans l’ordre où les joueurs sont assis. Tu peux ajouter ou retirer des places.</p></div>' +
@@ -148,7 +148,7 @@ function renderPlayerSetup(savedSession = null) {
     if (rosterSlots >= 24) return;
     rosterSlots += 1;
     setup();
-    const last = root.querySelector("#roster-list input:last-of-type");
+    const last = root.querySelector('[data-player-name="' + (rosterSlots - 1) + '"]');
     last?.focus();
   });
   $("#next-to-composition").addEventListener("click", () => {
@@ -244,7 +244,7 @@ function speakNarration() {
 function seat(player,index) {
   const a = -Math.PI/2 + index * Math.PI*2/game.players.length;
   const x = 50 + Math.cos(a)*43, y = 50 + Math.sin(a)*41;
-  return '<button class="player-seat ' + (!player.alive ? "is-dead" : player.camp === "loups" ? "is-wolf" : "") + '" data-player="' + player.id + '" style="--x:' + x + '%;--y:' + y + '%"><span class="seat-avatar">' + (!player.alive ? "†" : player.camp === "loups" ? "♟" : "♙") + '</span><span class="seat-name">' + esc(player.name) + '</span><span class="seat-role">' + esc(player.roleName) + '</span>' + (player.publiclyKnown ? '<span class="seat-votes">Identité connue</span>' : "") + (player.sectarianGroup ? '<span class="seat-votes">Groupe ' + player.sectarianGroup + '</span>' : "") + (player.silenced ? '<span class="seat-votes">Silencieux</span>' : "") + (player.vagabond ? '<span class="seat-votes">Vagabond</span>' : "") + (player.votes ? '<span class="seat-votes">' + (player.votes + (player.crowVotes||0)) + ' voix</span>' : "") + '</button>';
+  return '<button class="player-seat ' + (!player.alive ? "is-dead" : player.camp === "loups" ? "is-wolf" : "") + '" data-player="' + player.id + '" style="--x:' + x + '%;--y:' + y + '%"><span class="seat-avatar">' + (!player.alive ? "†" : player.camp === "loups" ? "♟" : "♙") + '</span><span class="seat-name">' + esc(player.name) + '</span><span class="seat-role">' + esc(player.publiclyKnown || !player.alive ? player.roleName : "Rôle secret") + '</span>' + (player.publiclyKnown ? '<span class="seat-votes">Identité connue</span>' : "") + (player.sectarianGroup ? '<span class="seat-votes">Groupe ' + player.sectarianGroup + '</span>' : "") + (player.silenced ? '<span class="seat-votes">Silencieux</span>' : "") + (player.vagabond ? '<span class="seat-votes">Vagabond</span>' : "") + (player.votes ? '<span class="seat-votes">' + (player.votes + (player.crowVotes||0)) + ' voix</span>' : "") + '</button>';
 }
 function isAllowedVoter(player) {
   if(player.canVote===false)return false;
