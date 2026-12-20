@@ -1055,3 +1055,17 @@ test("l'élimination du Garde Champêtre libère sa fonction", () => {
   assert.equal(result.players.find(player => player.id === holder.id).alive, false);
   assert.equal(result.gardeChampetreId, null);
 });
+
+
+test("la Gitane ne peut pas écraser une séance de Spiritisme encore en attente", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "gitane", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const night = startNight(game);
+  const gitane = night.players.find(player => player.roleId === "gitane");
+  const spirite = night.players.find(player => player.id !== gitane.id);
+  const first = applyRoleAction(night, { roleId: "gitane", action: "use-spiritism", targetId: spirite.id }, gitane.id);
+  assert.throws(() => applyRoleAction(first, { roleId: "gitane", action: "use-spiritism", targetId: spirite.id }, gitane.id), /séance de Spiritisme en cours/);
+});
