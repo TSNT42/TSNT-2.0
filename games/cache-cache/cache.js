@@ -1,7 +1,7 @@
 import { assignPlayers, makeId } from "./engine.js";
 
 const $ = selector => document.querySelector(selector);
-const state = { players: [], assigned: [], polygon: [], drawing: false, markers: [], polygonLayer: null };
+const state = { players: [], assigned: [], polygon: [], drawing: false, vertexMarkers: [], polygonLayer: null, myLocationMarker: null };
 const map = L.map("cache-map", { zoomControl: true }).setView([46.036, 4.066], 15);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -56,13 +56,28 @@ function addPlayer() {
   state.players.push({ id: makeId(), name });
   input.value = ""; state.assigned = []; renderPlayers(); renderAssignment(); input.focus();
 }
-function updatePolygon() {
+function updatePolygon(fit = false) {
   if (state.polygonLayer) map.removeLayer(state.polygonLayer);
+  state.vertexMarkers.forEach(marker => map.removeLayer(marker));
+  state.vertexMarkers = [];
   if (state.polygon.length >= 2) {
     state.polygonLayer = L.polygon(state.polygon.map(([lng, lat]) => [lat, lng]), {
       color: "#173b32", weight: 3, fillColor: "#b9e65a", fillOpacity: .2, dashArray: state.polygon.length < 3 ? "6 6" : null
     }).addTo(map);
-    if (state.polygon.length >= 3) map.fitBounds(state.polygonLayer.getBounds(), { padding: [24,24] });
+    state.vertexMarkers = state.polygon.map(([lng, lat], index) => {
+      const marker = L.marker([lat, lng], { draggable: true, title: `Déplacer le point ${index + 1}` }).addTo(map);
+      marker.bindTooltip(`Point ${index + 1} · déplacer pour ajuster`);
+      marker.on("drag", event => {
+        const point = event.target.getLatLng();
+        state.polygon[index] = [point.lng, point.lat];
+        if (state.polygonLayer) state.polygonLayer.setLatLngs(state.polygon.map(([x, y]) => [y, x]));
+      });
+      marker.on("dragend", () => setStatus(`Point ${index + 1} ajusté. Vous pouvez déplacer les autres points.`));
+      return marker;
+    });
+    if (fit && state.polygon.length >= 3) map.fitBounds(state.polygonLayer.getBounds(), { padding: [24,24] });
+  } else {
+    state.polygonLayer = null;
   }
 }
 function setStatus(message) { $("#map-status").textContent = message; }
@@ -95,7 +110,7 @@ $("#clear-zone").addEventListener("click", () => { state.polygon = []; updatePol
 map.on("click", event => {
   if (!state.drawing) return;
   state.polygon.push([event.latlng.lng, event.latlng.lat]);
-  updatePolygon(); setStatus(`${state.polygon.length} point(s) ajouté(s). Continuez ou terminez le tracé.`);
+  updatePolygon(false); setStatus(`${state.polygon.length} point(s) ajouté(s). Continuez ou terminez le tracé.`);
 });
 $("#locate-me").addEventListener("click", () => {
   if (!navigator.geolocation) return setStatus("La géolocalisation n'est pas disponible sur cet appareil.");
@@ -103,7 +118,8 @@ $("#locate-me").addEventListener("click", () => {
   navigator.geolocation.getCurrentPosition(position => {
     const { latitude, longitude, accuracy } = position.coords;
     map.setView([latitude, longitude], 17);
-    L.circleMarker([latitude, longitude], { radius: 9, color: "#fff", weight: 3, fillColor: "#2878d0", fillOpacity: 1 }).addTo(map).bindPopup(`Votre position · précision ±${Math.round(accuracy)} m`).openPopup();
+    if (state.myLocationMarker) map.removeLayer(state.myLocationMarker);
+    state.myLocationMarker = L.circleMarker([latitude, longitude], { radius: 9, color: "#fff", weight: 3, fillColor: "#2878d0", fillOpacity: 1 }).addTo(map).bindPopup(`Votre position · précision ±${Math.round(accuracy)} m`).openPopup();
     setStatus(`Position trouvée (précision annoncée ±${Math.round(accuracy)} m). Cette position n'est pas partagée.`);
   }, error => setStatus(error.code === 1 ? "Autorisez la localisation dans les réglages du navigateur." : "Position indisponible. Vérifiez le GPS et réessayez."), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
 });
