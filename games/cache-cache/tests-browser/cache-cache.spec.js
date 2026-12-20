@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test("interface mobile : réglages des deux modes et des équipes", async ({ page }) => {
   await page.setViewportSize({ width:390, height:844 });
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.getByRole("heading", { name:"Prêts à vous cacher ?" })).toBeVisible();
   await expect(page.locator("#cache-map")).toBeVisible();
   await page.locator("#game-mode").selectOption("infected");
@@ -19,7 +19,7 @@ test("interface mobile : réglages des deux modes et des équipes", async ({ pag
 test("partie multi-téléphones : création, GPS, rôles et lancement", async ({ browser, page }) => {
   const hostPage = page;
   await hostPage.setViewportSize({ width:1280, height:900 });
-  await hostPage.goto("/");
+  await hostPage.goto("./");
   await hostPage.locator("#draw-zone").click();
   const map = await hostPage.locator("#cache-map").boundingBox();
   const centerX = map.x + map.width / 2;
@@ -42,7 +42,7 @@ test("partie multi-téléphones : création, GPS, rôles et lancement", async ({
       geolocation:{ latitude:46.036, longitude:4.066, accuracy:5 },
     });
     const playerPage = await context.newPage();
-    await playerPage.goto("/");
+    await playerPage.goto("./");
     await playerPage.locator("#join-code").fill(code.trim());
     await playerPage.locator("#join-name").fill(name);
     await playerPage.locator("#location-consent").check();
