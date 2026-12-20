@@ -180,6 +180,7 @@ async function createGame(e){
  const teamCount=Number($("#team-count").value),categories=[...$("#category-list").querySelectorAll("input:checked")].map(x=>x.value);
  if(!categories.length){toast("Choisis au moins un thème.");return;}
  const questions=buildQuestions(categories,Number($("#question-count").value),customQuestions,$("#difficulty").value);
+ if(!questions.length){toast("Aucune question ne correspond à ces thèmes et à cette difficulté.");return;}
  const teams=Array.from({length:teamCount},(_,i)=>({name:i===0?"Les Rouges":i===1?"Les Bleus":"Équipe "+(i+1),color:colors[i]}));
  const settings={secondsPerQuestion:Number($("#question-time").value),teamMode:$("#team-mode").value,maxPlayers:Number($("#max-players").value)};
  try{
