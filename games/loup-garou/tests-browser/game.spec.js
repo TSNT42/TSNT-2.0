@@ -44,7 +44,6 @@ test("installer les joueurs, distribuer les rôles en privé puis commencer une 
       const action = saved?.game?.nightQueue?.[saved.game.nightIndex];
       return action?.actorIds?.[0] || null;
     });
-    const target = page.locator(".player-seat").filter({ has: page.locator(":not(:text-is(\"\") )") });
     await page.locator('.player-seat:not([data-player="' + seerActorId + '"])').first().click();
     await expect(page.locator(".info-modal")).toBeVisible();
     await expect(page.locator(".seer-private-note")).toContainText("uniquement à la Voyante");
