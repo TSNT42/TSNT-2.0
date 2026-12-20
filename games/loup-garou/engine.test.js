@@ -1322,3 +1322,22 @@ test("la Servante qui refuse le rôle du Chevalier déclenche son épée rouill�
   game = resolveServanteChoice(game, false);
   assert.equal(game.rustedWolfId, wolf.id);
 });
+
+
+test("la Servante qui hérite du Salvateur réinitialise sa dernière cible protégée", () => {
+  let game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "servante-devouee", count: 1 },
+    { roleId: "salvateur", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const servant = game.players.find(player => player.roleId === "servante-devouee");
+  const victim = game.players.find(player => player.roleId === "salvateur");
+  game.lastProtectedId = game.players.find(player => player.id !== servant.id && player.id !== victim.id).id;
+  victim.votes = 1;
+  game.phase = "day";
+  game = resolveVote(game);
+  game = resolveServanteChoice(game, true);
+  assert.equal(game.players.find(player => player.id === servant.id).roleId, "salvateur");
+  assert.equal(game.lastProtectedId, null);
+});
