@@ -62,7 +62,7 @@ export const ROLE_CATALOG = [
 
   // Nouvelle Lune — personnages de la compilation Le Pacte
   { id: "gitane", name: "Gitane (sans philtre)", camp: "village", edition: "nouvelle-lune", category: "special", count: 1, night: true, order: 75, difficulty: 3, summary: "Permet une interaction particulière avec les événements et les questions du meneur." },
-  { id: "garde-champetre", name: "Garde Champêtre", camp: "village", edition: "nouvelle-lune", category: "special", count: 1, night: false, difficulty: 2, summary: "Intervient dans la gestion des événements selon la variante utilisée." },
+  { id: "garde-champetre", name: "Garde Champêtre", camp: "village", edition: "nouvelle-lune", category: "office", count: 0, night: false, difficulty: 2, summary: "Fonction publique attribuée par le Capitaine, en supplément de la carte personnage ; utilise les cartes Événement physiques." },
 ];
 
 ROLE_CATALOG.push(...ANNIVERSARY_ROLES);
