@@ -6,6 +6,7 @@ on:
       - feature/tsnt-cache-cache
     paths:
       - "games/cache-cache/**"
+      - "supabase/functions/cache-game-api/**"
       - ".github/workflows/tsnt-games-cache-cache.yml"
   pull_request:
     paths:
