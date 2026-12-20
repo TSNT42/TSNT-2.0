@@ -59,7 +59,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Branche de développement créée depuis `main`.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
-- [ ] Catalogue des rôles vérifié et structuré.
+- [x] Catalogue des rôles du périmètre actuel structuré ; les fonctions et rôles nécessitant des cartes physiques sont signalés.
 - [x] Moteur local étendu ; 66 tests automatisés (61 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
@@ -81,9 +81,9 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Juge Bègue : second vote consécutif sans débat, déclenché par un signal secret.
 - [x] Juge Bègue : signal secret mémorisé la première nuit, activation par le maître du jeu pendant le premier vote, puis second vote immédiat sans débat ; pouvoir utilisable une seule fois.
 - [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
-- [ ] Synchronisation Supabase et règles RLS.
+- [x] Mode local sans Supabase retenu ; aucune synchronisation multi-appareils prévue.
 - [ ] Intégration dans le menu TSNT-2.0 après validation du prototype.
-- [ ] Tests multi-joueurs et validation avant fusion.
+- [ ] Tests manuels sur téléphone partagé, orientation paysage et scénarios complets avant fusion.
 
 
 ## Victoire des amoureux de camps opposés
