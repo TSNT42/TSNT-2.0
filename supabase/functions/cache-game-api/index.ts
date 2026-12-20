@@ -269,7 +269,7 @@ Deno.serve(async req => {
       const hunters = players.filter((p: any) => ["hunter", "infected"].includes(p.role)).length;
       const hiders = players.filter((p: any) => ["hider", "survivor"].includes(p.role)).length;
       if (!hunters || !hiders) return fail("Il faut au moins un chasseur et un joueur caché.");
-      const prep = Math.max(0, Math.min(600, Number(room.settings?.preparationSeconds || 60)));
+      const prep = Math.max(0, Math.min(600, Number(room.settings?.preparationSeconds ?? 60)));
       const startAt = new Date(Date.now() + prep * 1000);
       const { error } = await db.from("cache_rooms").update({
         status: "running", starts_at: startAt.toISOString(),
