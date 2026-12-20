@@ -142,7 +142,7 @@ function renderLiveMap(snapshot) {
   setTimeout(() => state.liveMap?.invalidateSize(), 50);
 }
 function roleLabel(role) {
-  return ({ hunter:"Chasseur", hider:"Joueur caché", infected:"Infecté", survivor:"Survivant", unassigned:"Rôle à attribuer" })[role] || role;
+  return ({ hunter:"Chasseur", hider:"Joueur caché", infected:"Infecté", survivor:"Survivant", unassigned:"Participant" })[role] || role;
 }
 function renderRoom(snapshot) {
   state.snapshot = snapshot;
@@ -154,8 +154,8 @@ function renderRoom(snapshot) {
     snapshot.room.status === "running" ? "🏃 Partie en cours" : snapshot.room.status === "paused" ? "⏸️ Partie en pause" : "🏁 Partie terminée";
   $("#players-count").textContent = String(players.filter(p => p.status === "connected").length);
   $("#room-players").innerHTML = players.map(p => {
-    const readiness = p.ready ? "✅ Prêt" : p.locationAllowed ? "📍 GPS activé" : "⌛ GPS à activer";
-    return `<div class="cache-player"><span><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(roleLabel(p.role))}${p.team ? " · "+escapeHtml(p.team) : ""} · ${readiness}</small></span>${state.session.role === "organizer" && ["hider","survivor"].includes(p.role) && p.status === "connected" ? `<button type="button" data-find="${p.id}">Trouvé</button>` : `<small>${p.status === "found" ? "Trouvé" : p.status === "left" ? "Parti" : ""}</small>`}</div>`;
+    const readiness = p.online === false ? "⚫ Hors ligne" : p.ready ? "✅ Prêt" : p.locationAllowed ? "📍 GPS activé" : "⌛ GPS à activer";
+    return `<div class="cache-player"><span><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(roleLabel(p.role))}${p.team ? " · "+escapeHtml(p.team) : ""} · ${readiness}</small></span>${(state.session.role === "organizer" || ["hunter","infected"].includes(me?.role)) && ["hider","survivor"].includes(p.role) && p.status === "connected" ? `<button type="button" data-find="${p.id}">Trouvé</button>` : `<small>${p.status === "found" ? "Trouvé" : p.status === "left" ? "Parti" : ""}</small>`}</div>`;
   }).join("") || '<p class="cache-empty">En attente du premier joueur…</p>';
   $("#room-players").querySelectorAll("[data-find]").forEach(button => button.addEventListener("click", async () => {
     const target = players.find(p => p.id === button.dataset.find);
