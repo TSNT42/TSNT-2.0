@@ -113,7 +113,7 @@ function renderGame(s){
  $("#question-progress").textContent=(q.position+1)+" / "+s.questionCount;
  $("#question-text").textContent=q.prompt;
  $("#hints").innerHTML=(q.hints||[]).slice(0,state.session.localMode?(s.room.hintsShown||0):(q.hints||[]).length).map((h,i)=>'<div class="hint">💡 Indice '+(i+1)+' : '+escapeHtml(h)+'</div>').join("");
- $("#answer-feedback").textContent="";
+ if(state.session.localMode){$("#answer-feedback").textContent=state.localFeedback||"";}else{$("#answer-feedback").textContent="";}
  const teamId=s.me?.teamId,answered=(s.answers||[]).some(a=>a.teamId===teamId);
  if(state.session.localMode){
   const teams=s.teams.slice(0,2),attempted=state.localAttemptedTeams||[],opts=q.options||[];
@@ -134,16 +134,16 @@ function renderGame(s){
    if(!team||s.room.revealed||attempted.includes(id))return;
    if(btn.dataset.duelAnswer===q.correctAnswer){
     team.score+=Number(q.points)||10;s.room.revealed=true;s.room.questionDeadline=null;
-    $("#answer-feedback").textContent="🏆 "+team.name+" gagne "+(Number(q.points)||10)+" points !";playTone(880,.2);
+    state.localFeedback="🏆 "+team.name+" gagne "+(Number(q.points)||10)+" points ! ";$("#answer-feedback").textContent=state.localFeedback;playTone(880,.2);
    }else{
     state.localAttemptedTeams.push(id);
-    $("#answer-feedback").textContent="Raté pour "+team.name+" ! À l’autre équipe de jouer.";
-    if(teams.every(t=>state.localAttemptedTeams.includes(t.id))){s.room.revealed=true;s.room.questionDeadline=null;$("#answer-feedback").textContent="Personne n’a trouvé ! La bonne réponse était : "+q.correctAnswer;}
+    state.localFeedback="Raté pour "+team.name+" ! À l’autre équipe de jouer.";$("#answer-feedback").textContent=state.localFeedback;
+    if(teams.every(t=>state.localAttemptedTeams.includes(t.id))){s.room.revealed=true;s.room.questionDeadline=null;state.localFeedback="Personne n’a trouvé ! ";$("#answer-feedback").textContent=state.localFeedback+"La bonne réponse était : "+q.correctAnswer;}
     playTone(220,.2);
    }
    renderRoom();
   }));
-  if(s.room.revealed&&q.correctAnswer)$("#answer-feedback").textContent+=(q.explanation?" — "+q.explanation:"");
+  if(s.room.revealed&&q.correctAnswer){if(!state.localFeedback)$("#answer-feedback").textContent="Temps écoulé ! Bonne réponse : "+q.correctAnswer;else $("#answer-feedback").textContent=state.localFeedback+" Bonne réponse : "+q.correctAnswer; if(q.explanation)$("#answer-feedback").textContent+=" — "+q.explanation;}
  }else{
   $("#game-panel").classList.remove("single-device-game");$("#room-screen .room-top").classList.remove("hidden");$("#scoreboard").classList.remove("hidden");
   $("#scoreboard").innerHTML=scoreBoard(s);
@@ -206,13 +206,13 @@ function renderFinished(s){
 async function action(name,body={}){
  if(state.session?.localMode){
   const s=state.snapshot,r=s.room;
-  if(name==="start"){state.localIndex=0;state.localBuzzTeamId=null;state.localAttemptedTeams=[];r.status="running";r.revealed=false;r.hintsShown=0;s.question={...state.localQuestions[0],position:0};r.questionDeadline=new Date(Date.now()+Number(r.secondsPerQuestion)*1000).toISOString();}
+  if(name==="start"){state.localIndex=0;state.localFeedback="";state.localBuzzTeamId=null;state.localAttemptedTeams=[];r.status="running";r.revealed=false;r.hintsShown=0;s.question={...state.localQuestions[0],position:0};r.questionDeadline=new Date(Date.now()+Number(r.secondsPerQuestion)*1000).toISOString();}
   else if(name==="reveal"){r.revealed=true;r.questionDeadline=null;}
   else if(name==="reveal_hint"){r.hintsShown=Math.min((s.question?.hints||[]).length,(r.hintsShown||0)+1);}
   else if(name==="pause"){r.pausedRemainingMs=Math.max(0,new Date(r.questionDeadline).getTime()-Date.now());r.status="paused";r.questionDeadline=null;}
   else if(name==="resume"){r.status="running";r.questionDeadline=new Date(Date.now()+Number(r.pausedRemainingMs||0)).toISOString();}
   else if(name==="next"){
-   state.localBuzzTeamId=null;state.localAttemptedTeams=[];
+   state.localBuzzTeamId=null;state.localFeedback="";state.localAttemptedTeams=[];
    if(state.localIndex>=state.localQuestions.length-1){r.status="finished";r.revealed=true;r.questionDeadline=null;}
    else{state.localIndex++;s.question={...state.localQuestions[state.localIndex],position:state.localIndex};r.revealed=false;r.hintsShown=0;r.buzzerTeamId=null;r.questionDeadline=new Date(Date.now()+Number(r.secondsPerQuestion)*1000).toISOString();}
   }else if(name==="score_adjust"){const t=s.teams.find(x=>x.id===body.teamId);if(t)t.score+=Number(body.points)||0;}
