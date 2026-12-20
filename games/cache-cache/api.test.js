@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const url = "https://btitquxwtprlpngzclnx.supabase.co";
+const key = "sb_publishable_xLCKTso6eMPaMRrHlnAoRQ_29t_3CyG";
+const endpoint = url + "/functions/v1/cache-game-api";
+async function call(action, body = {}, tokens = {}) {
+  const headers = { "Content-Type":"application/json", apikey:key, Authorization:"Bearer "+key };
+  if (tokens.organizerToken) headers["x-organizer-token"] = tokens.organizerToken;
+  if (tokens.playerToken) headers["x-player-token"] = tokens.playerToken;
+  const response = await fetch(endpoint, { method:"POST", headers, body:JSON.stringify({ action, ...body }) });
+  const data = await response.json();
+  return { response, data };
+}
+
+test("salon distant : création, accès privé, rôles, GPS et joueur trouvé", async () => {
+  const polygon = [[4,46],[4.1,46],[4.1,46.1],[4,46.1]];
+  const created = await call("create", {
+    name:"Test automatisé Cache-cache",
+    mode:"classic", playStyle:"individual", polygon,
+    settings:{ hunterCount:1, durationMinutes:15, preparationSeconds:0, graceSeconds:30 }
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.data));
+  const roomId = created.data.room.id;
+  const roomCode = created.data.room.code;
+  const host = { organizerToken:created.data.organizerToken };
+  assert.equal(roomCode.length, 8);
+
+  const joined = await Promise.all(["Chasseur test","Cachette A","Cachette B"].map(name => call("join", { code:roomCode, name })));
+  joined.forEach(result => assert.equal(result.response.status, 200, JSON.stringify(result.data)));
+  const [hunter, hiderA, hiderB] = joined.map(result => ({ playerToken:result.data.playerToken, playerId:result.data.player.id }));
+
+  const denied = await call("poll", { roomId });
+  assert.equal(denied.response.status, 403, "Un visiteur sans jeton ne doit pas lire le salon.");
+
+  const assignments = [
+    { id:hunter.playerId, role:"hunter", team:null },
+    { id:hiderA.playerId, role:"hider", team:null },
+    { id:hiderB.playerId, role:"hider", team:null },
+  ];
+  const assigned = await call("assign", { roomId, assignments }, host);
+  assert.equal(assigned.response.status, 200, JSON.stringify(assigned.data));
+
+  for (const token of [hunter,hiderA,hiderB]) {
+    const location = await call("location", { roomId, latitude:46.05, longitude:4.05, accuracy:6 }, token);
+    assert.equal(location.response.status, 200, JSON.stringify(location.data));
+    const ready = await call("ready", { roomId, ready:true }, token);
+    assert.equal(ready.response.status, 200, JSON.stringify(ready.data));
+  }
+  const started = await call("start", { roomId }, host);
+  assert.equal(started.response.status, 200, JSON.stringify(started.data));
+
+  const hiddenView = await call("poll", { roomId }, hiderA);
+  assert.equal(hiddenView.response.status, 200);
+  assert.equal(hiddenView.data.me.role, "hider");
+  assert.equal(hiddenView.data.players.find(p => p.id === hiderB.playerId).role, "unassigned");
+  assert.equal(hiddenView.data.players.find(p => p.id === hiderB.playerId).location, undefined,
+    "Un joueur caché ne doit pas recevoir la position d'un autre joueur.");
+
+  const hunterView = await call("poll", { roomId }, hunter);
+  assert.equal(hunterView.response.status, 200);
+  assert.ok(hunterView.data.players.find(p => p.id === hiderA.playerId).location,
+    "Le chasseur doit recevoir les positions des joueurs cachés.");
+
+  const found = await call("found", { roomId, playerId:hiderA.playerId }, hunter);
+  assert.equal(found.response.status, 200, JSON.stringify(found.data));
+  const duplicate = await call("found", { roomId, playerId:hiderA.playerId }, hunter);
+  assert.equal(duplicate.response.status, 400, "Un joueur ne doit pas être trouvé deux fois.");
+
+  const directRead = await fetch(url + "/rest/v1/cache_players?select=id", {
+    headers:{ apikey:key, Authorization:"Bearer "+key }
+  });
+  assert.ok([401,403].includes(directRead.status),
+    "Les tables de localisation ne doivent pas être lisibles directement depuis le navigateur.");
+
+  await call("finish", { roomId }, host);
+});
