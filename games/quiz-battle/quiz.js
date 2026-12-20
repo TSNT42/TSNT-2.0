@@ -117,7 +117,7 @@ function renderGame(s){
  const teamId=s.me?.teamId,answered=(s.answers||[]).some(a=>a.teamId===teamId);
  if(state.session.localMode){
   const teams=s.teams.slice(0,2),attempted=state.localAttemptedTeams||[],opts=q.options||[];
-  $("#game-panel").classList.add("single-device-game");
+  $("#game-panel").classList.add("single-device-game");$("#room-screen .room-top").classList.add("hidden");
   $("#scoreboard").classList.add("hidden");$("#host-controls").classList.add("hidden");$("#player-controls").classList.add("hidden");
   const cards=teams.map((team,index)=>{
    const done=attempted.includes(team.id),disabled=done||s.room.revealed||s.room.status!=="running";
@@ -145,7 +145,7 @@ function renderGame(s){
   }));
   if(s.room.revealed&&q.correctAnswer)$("#answer-feedback").textContent+=(q.explanation?" — "+q.explanation:"");
  }else{
-  $("#game-panel").classList.remove("single-device-game");$("#scoreboard").classList.remove("hidden");
+  $("#game-panel").classList.remove("single-device-game");$("#room-screen .room-top").classList.remove("hidden");$("#scoreboard").classList.remove("hidden");
   $("#scoreboard").innerHTML=scoreBoard(s);
   $("#host-controls").classList.toggle("hidden",!host);$("#player-controls").classList.toggle("hidden",host);
   if(q.type==="buzzer"){
@@ -230,7 +230,7 @@ function makeInvite(){
 }
 async function createGame(e){
  e.preventDefault();
- const teamCount=Number($("#team-count").value),categories=[...$("#category-list").querySelectorAll("input:checked")].map(x=>x.value);
+ const teamCount=$("#play-mode").value==="single"?2:Number($("#team-count").value),categories=[...$("#category-list").querySelectorAll("input:checked")].map(x=>x.value);
  if(!categories.length){toast("Choisis au moins un thème.");return;}
  const questions=buildQuestions(categories,Number($("#question-count").value),customQuestions,$("#difficulty").value);
  if(!questions.length){toast("Aucune question ne correspond à ces thèmes et à cette difficulté.");return;}
@@ -283,7 +283,7 @@ $("#apply-score").addEventListener("click",()=>action("score_adjust",{teamId:$("
 $("#back-home").addEventListener("click",()=>{stopPolling();sessionStorage.removeItem("tsnt-quiz-session");state.session=null;state.snapshot=null;state.localQuestions=[];showScreen("home-screen");});
 $("#play-mode").addEventListener("change",()=>{
  const local=$("#play-mode").value==="single";
- $("#play-mode-help").textContent=local?"Un seul téléphone : pas de code, pas de connexion joueur. Les équipes répondent à voix haute et l’animateur pilote la partie.":"Les joueurs rejoignent avec le code et répondent depuis leur téléphone.";
+ $("#play-mode-help").textContent=local?"Un seul téléphone posé entre les deux équipes : chacune voit ses réponses de son côté, face à face.":"Les joueurs rejoignent avec le code et répondent depuis leur téléphone.";
  $("#join-form").closest(".join-card").classList.toggle("hidden",local);
  $("#team-mode").disabled=local;
 });
