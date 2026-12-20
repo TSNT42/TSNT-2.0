@@ -142,3 +142,43 @@ test("mode équipes : noms personnalisés et affectation manuelle", async () => 
   assert.equal(roster.data.players.filter(p => p.team === "Les bleus" && p.role === "hider").length, 2);
   await call("finish", { roomId }, host);
 });
+
+test("sortie de zone : tolérance, retour et alerte organisateur", async () => {
+  const polygon = [[4,46],[4.1,46],[4.1,46.1],[4,46.1]];
+  const created = await call("create", {
+    name:"Test API géofence",
+    mode:"classic", playStyle:"individual", polygon,
+    settings:{ hunterCount:1, durationMinutes:15, preparationSeconds:0, graceSeconds:10 }
+  });
+  assert.equal(created.response.status, 200);
+  const roomId = created.data.room.id;
+  const host = { organizerToken:created.data.organizerToken };
+  const joined = await Promise.all(["Gardien zone","Sortie test","Retour test"].map(name => call("join", { code:created.data.room.code, name })));
+  joined.forEach(result => assert.equal(result.response.status, 200));
+  const [hunter, hiderA, hiderB] = joined.map(result => ({ playerToken:result.data.playerToken, playerId:result.data.player.id }));
+  const assigned = await call("assign", { roomId, assignments:[
+    { id:hunter.playerId, role:"hunter" },
+    { id:hiderA.playerId, role:"hider" },
+    { id:hiderB.playerId, role:"hider" },
+  ] }, host);
+  assert.equal(assigned.response.status, 200);
+  for (const token of [hunter,hiderA,hiderB]) {
+    assert.equal((await call("location", { roomId, latitude:46.05, longitude:4.05, accuracy:5 }, token)).response.status, 200);
+    assert.equal((await call("ready", { roomId, ready:true }, token)).response.status, 200);
+  }
+  assert.equal((await call("start", { roomId }, host)).response.status, 200);
+  const firstExit = await call("location", { roomId, latitude:46.05, longitude:4.2, accuracy:5 }, hiderA);
+  assert.equal(firstExit.data.outsideWarning, true);
+  const secondExit = await call("location", { roomId, latitude:46.05, longitude:4.2, accuracy:5 }, hiderB);
+  assert.equal(secondExit.data.outsideWarning, true);
+  const returned = await call("location", { roomId, latitude:46.05, longitude:4.05, accuracy:5 }, hiderB);
+  assert.equal(returned.data.outsideWarning, false);
+  await new Promise(resolve => setTimeout(resolve, 10500));
+  const expired = await call("location", { roomId, latitude:46.05, longitude:4.2, accuracy:5 }, hiderA);
+  assert.equal(expired.data.found, true);
+  const hostView = await call("poll", { roomId }, host);
+  assert.ok(hostView.data.events.some(item => item.event_type === "player_outside_zone" && item.player_id === hiderA.playerId));
+  assert.ok(hostView.data.events.some(item => item.event_type === "player_returned_zone" && item.player_id === hiderB.playerId));
+  assert.ok(hostView.data.events.some(item => item.event_type === "player_found" && item.player_id === hiderA.playerId));
+  await call("finish", { roomId }, host);
+});
