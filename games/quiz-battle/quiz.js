@@ -66,8 +66,8 @@ function renderTeams(teams){
 }
 function renderLobby(s){
  $("#start-panel").classList.toggle("hidden",state.session.role!=="organizer");
- $("#start-game").disabled=s.players.length<2||s.players.some(p=>!p.teamId);
- $("#start-game").textContent=s.players.length<2?"En attente de 2 joueurs minimum":s.players.some(p=>!p.teamId)?"Affecte tous les joueurs aux équipes":"🚀 Lancer la Quiz Battle";
+ $("#start-game").disabled=s.players.length<1||s.players.some(p=>!p.teamId);
+ $("#start-game").textContent=s.players.length<1?"En attente du premier joueur":s.players.some(p=>!p.teamId)?"Affecte tous les joueurs aux équipes":"🚀 Lancer la Quiz Battle";
  const host=state.session.role==="organizer";
  $("#manual-hint").classList.toggle("hidden",!host||state.session.teamMode!=="manual");
  $("#lobby-teams").innerHTML=host?s.teams.map(t=>'<div class="team-card team-edit" style="--team:'+t.color+'"><input data-team-name="'+t.id+'" aria-label="Nom de l’équipe" value="'+escapeHtml(t.name)+'"><div class="team-edit-bottom"><small>'+Number(t.score||0)+' points</small><select data-team-color="'+t.id+'" aria-label="Couleur de l’équipe">'+colors.map(c=>'<option value="'+c+'" '+(c===t.color?'selected':'')+'>'+c+'</option>').join("")+'</select></div></div>').join(""):renderTeams(s.teams);
