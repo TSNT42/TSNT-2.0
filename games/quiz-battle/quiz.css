@@ -251,3 +251,17 @@ body.local-duel-active .duel-status{font-size:10px}
  body.local-duel-active .duel-answer{font-size:clamp(9px,1.5vw,12px)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Correctifs de lisibilité mobile : les énoncés longs ne doivent jamais être coupés */
+.question-card{overflow:visible}
+.question-card h2{max-width:100%;overflow-wrap:anywhere;word-break:normal;hyphens:auto}
+.duel-side{overflow-y:auto;overflow-x:hidden;justify-content:flex-start}
+.duel-question{flex:0 0 auto;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;hyphens:auto;line-height:1.2;padding:3px 0}
+.duel-answers{flex:0 0 auto;width:100%}
+.duel-answer{min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.2}
+@media(max-width:520px){
+ .question-card h2{font-size:clamp(21px,6vw,27px);line-height:1.22}
+ .duel-question{font-size:clamp(13px,3.8vw,19px);line-height:1.2}
+ .duel-side{padding:8px;gap:6px}
+ .duel-answer{font-size:clamp(10px,2.9vw,14px);padding:6px}
+}
