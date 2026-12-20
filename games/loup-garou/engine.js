@@ -13,7 +13,7 @@ const role = (id) => ROLE_CATALOG.find((item) => item.id === id);
 
 export function suggestComposition(playerCount) {
   const count = Math.max(5, Math.min(24, Number(playerCount) || 8));
-  const wolves = Math.max(1, Math.floor((count - 1) / 4));
+  const wolves = count <= 7 ? 1 : count <= 11 ? 2 : count <= 18 ? 3 : count <= 22 ? 4 : 5;
   const result = [{ roleId: "loup-garou", count: wolves }];
   if (count >= 6) result.push({ roleId: "voyante", count: 1 });
   if (count >= 8) result.push({ roleId: "sorciere", count: 1 });
