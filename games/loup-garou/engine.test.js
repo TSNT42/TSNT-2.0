@@ -1083,3 +1083,34 @@ test("la composition conseillée respecte les seuils officiels de Loups-Garous",
     assert.equal(composition.find(item => item.roleId === "loup-garou").count, wolves, "joueurs : " + players);
   }
 });
+
+
+test("la Servante réinitialise les pouvoirs uniques lorsqu'elle hérite d'un rôle", () => {
+  let game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "servante-devouee", count: 1 },
+    { roleId: "pyromane", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const servant = game.players.find(player => player.roleId === "servante-devouee");
+  const victim = game.players.find(player => player.roleId === "pyromane");
+  servant.pyromaneUsed = true;
+  servant.singeUsed = true;
+  servant.puppetUsed = true;
+  servant.silenced = true;
+  servant.comedianUsedRoleIds = ["corbeau"];
+  game.phase = "day";
+  game.day = 1;
+  victim.votes = 1;
+  game = resolveVote(game);
+  game = resolveServanteChoice(game, true);
+  const inherited = game.players.find(player => player.id === servant.id);
+  assert.equal(inherited.roleId, "pyromane");
+  assert.equal(inherited.pyromaneUsed, false);
+  assert.equal(inherited.singeUsed, false);
+  assert.equal(inherited.puppetUsed, false);
+  assert.equal(inherited.silenced, false);
+  assert.deepEqual(inherited.comedianUsedRoleIds, []);
+  const nextNight = startNight(game);
+  assert.ok(nextNight.nightQueue.some(action => action.roleId === "pyromane" && action.actorIds.includes(servant.id)));
+});
