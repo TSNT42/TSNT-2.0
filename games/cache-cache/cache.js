@@ -85,6 +85,7 @@ function saveSession(session) {
 function clearSession() {
   if (state.locationWatch !== null) navigator.geolocation?.clearWatch(state.locationWatch);
   if (state.locationTimer) clearInterval(state.locationTimer);
+  state.locationWatch = null; state.locationTimer = null; state.lastLocationSent = 0;
   if (state.liveMap) {
     if (state.livePolygon) { state.liveMap.removeLayer(state.livePolygon); state.livePolygon = null; }
     for (const marker of state.liveMarkers.values()) state.liveMap.removeLayer(marker);
@@ -233,13 +234,24 @@ function renderRoom(snapshot) {
   $("#manual-assignment").classList.toggle("hidden", !canEdit);
   $("#save-manual-assignment").classList.toggle("hidden", !canEdit);
   if (canEdit) renderManualAssignment(players, snapshot.room);
-  $("#start-game").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3 || (expectedCount > 0 && connectedCount !== expectedCount) || players.some(p => !p.ready || p.role === "unassigned" || p.online === false || !p.locationAllowed || Number(p.accuracyM) > 35));
+  const startButton = $("#start-game");
+  const connected = players.filter(p => p.status === "connected");
+  const blockers = [];
+  if (connected.length < 3) blockers.push("au moins 3 joueurs");
+  if (expectedCount && connected.length !== expectedCount) blockers.push("joueurs " + connected.length + "/" + expectedCount);
+  if (connected.some(p => p.role === "unassigned")) blockers.push("distribuer les rôles");
+  if (connected.some(p => !p.locationAllowed || p.online === false || Number(p.accuracyM) > 35 || !p.ready)) blockers.push("GPS et joueurs prêts");
+  startButton.classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby");
+  startButton.disabled = blockers.length > 0;
+  startButton.textContent = blockers.length ? "Lancer la partie · en attente" : "▶ Lancer la partie";
+  startButton.title = blockers.join(" · ");
+  if (isHost && snapshot.room.status === "lobby") message("#start-help", blockers.length ? "Avant le départ : " + blockers.join(" · ") : "Tout est prêt : lance la partie.");
   $("#pause-game").textContent = snapshot.room.status === "paused" ? "Reprendre la partie" : "Mettre en pause";
   $("#pause-game").classList.toggle("hidden", !isHost || !["running","paused"].includes(snapshot.room.status));
   $("#finish-game").classList.toggle("hidden", !isHost || snapshot.room.status === "finished");
   $("#enable-gps").classList.toggle("hidden", isHost || snapshot.room.status === "finished");
   $("#ready-toggle").classList.toggle("hidden", isHost || snapshot.room.status !== "lobby" || !me?.locationAllowed || me?.role === "unassigned");
-  $("#enable-sound").classList.toggle("hidden", isHost || !["hider","survivor"].includes(me?.role));
+  $("#enable-sound").classList.toggle("hidden", isHost || !["hunter","infected","hider","survivor"].includes(me?.role));
   $("#enable-sound").textContent = state.soundEnabled ? "🔔 Son activé" : "🔔 Activer le son";
   $("#sound-volume").value = String(Math.round(state.soundVolume * 100));
   if (snapshot.room.status === "running") {
@@ -264,6 +276,11 @@ function renderClocks() {
   const seconds = hintAt ? Math.max(0, Math.ceil((hintAt - clockNow) / 1000)) : null;
   $("#hint-countdown").textContent = seconds === null ? "--:--" : `${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;
   if (snapshot.room.startsAt) {
+    const prepRemaining = Math.max(0, Math.ceil((new Date(snapshot.room.startsAt).getTime() - clockNow) / 1000));
+    if (prepRemaining > 0 && snapshot.room.status === "running") {
+      $("#game-countdown").textContent = "Départ dans " + prepRemaining + " s";
+      return;
+    }
     const duration = Number(snapshot.room.settings?.durationMinutes || 15) * 60000;
     const elapsed = Math.max(0, clockNow - new Date(snapshot.room.startsAt).getTime() - Number(snapshot.room.pausedTotalMs || 0));
     const remaining = Math.max(0, duration - elapsed);
@@ -294,9 +311,9 @@ async function pollRoom() {
     const snapshot = await api("poll", { roomId: state.session.roomId });
     const hint = Number(snapshot.room.hintNumber || 0);
     if (state.lastHintNumber !== null && hint > state.lastHintNumber && state.session.role === "player" &&
-      ["hider","survivor"].includes(snapshot.me?.role)) {
+      ["hunter","infected"].includes(snapshot.me?.role)) {
       beep();
-      message("#gps-warning", "🔔 Nouvel indice envoyé aux chasseurs ! Reste discret et change éventuellement de cachette.");
+      message("#gps-warning", "🔔 Nouvel indice GPS disponible sur la carte !");
     }
     state.lastHintNumber = hint;
     renderRoom(snapshot);
@@ -313,6 +330,7 @@ function requestLocation() {
   message("#gps-warning", "Autorisez la localisation précise lorsque le navigateur le demande.");
   if (state.locationWatch !== null) navigator.geolocation.clearWatch(state.locationWatch);
   if (state.locationTimer) clearInterval(state.locationTimer);
+  state.lastLocationSent = 0;
   const onPosition = async position => {
     const now = Date.now();
     if (now - state.lastLocationSent < 4500) return;
@@ -405,8 +423,9 @@ $("#enable-sound").addEventListener("click", async () => {
   if (state.soundEnabled) {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) { state.audioContext = new AudioCtx(); await state.audioContext.resume(); beep(); }
-    } catch { state.soundEnabled = false; }
+      if (!AudioCtx) throw new Error("Audio indisponible");
+      state.audioContext ||= new AudioCtx(); await state.audioContext.resume(); beep();
+    } catch { state.soundEnabled = false; message("#gps-warning", "Son indisponible : vérifie les réglages audio du navigateur."); }
   }
   sessionStorage.setItem("tsnt-cache-sound", state.soundEnabled ? "1" : "0");
   $("#enable-sound").textContent = state.soundEnabled ? "🔔 Son activé" : "🔔 Activer le son";
