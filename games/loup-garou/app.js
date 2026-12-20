@@ -13,6 +13,7 @@ let lastSpoken = "";
 let interactionHandle = null;
 let exchangeDurationSeconds = 60;
 let captainEnabled = true;
+let gardeChampetreEnabled = false;
 let exchangeTimerInterval = null;
 let exchangeEndsAt = null;
 let exchangeUnlocked = true;
@@ -52,7 +53,7 @@ function setup() {
     '<section class="setup-shell">',
     '<header class="brandline"><div class="brand-emblem">☾</div><div><span class="eyebrow">TSNT GAMES</span><h1>Le Loup-Garou</h1></div><span class="build-tag">MODE MAÎTRE DU JEU</span></header>',
     '<div class="setup-grid">',
-    '<section class="setup-card"><div class="section-kicker">01 — LE VILLAGE</div><h2>Qui joue ce soir ?</h2><p>Un prénom par ligne, dans l’ordre autour de la table.</p><textarea id="names" rows="10">' + esc(names.join("\n")) + '</textarea><div class="player-count-line"><span>Joueurs inscrits</span><b id="player-count">' + names.length + '</b></div><div class="exchange-setup"><label><input id="captain-enabled" type="checkbox" checked> Élection d’un Capitaine (voix double et succession)</label><small>Élection publique au premier jour ; le Capitaine départage les égalités.</small><label for="exchange-duration">Temps d’échange avant le vote</label><select id="exchange-duration"><option value="0">Sans minuterie</option><option value="30">30 secondes</option><option value="60" selected>1 minute (par défaut)</option><option value="90">1 min 30</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select><small>Ce temps démarre automatiquement au réveil du village, chaque journée.</small></div></section>',
+    '<section class="setup-card"><div class="section-kicker">01 — LE VILLAGE</div><h2>Qui joue ce soir ?</h2><p>Un prénom par ligne, dans l’ordre autour de la table.</p><textarea id="names" rows="10">' + esc(names.join("\n")) + '</textarea><div class="player-count-line"><span>Joueurs inscrits</span><b id="player-count">' + names.length + '</b></div><div class="exchange-setup"><label><input id="captain-enabled" type="checkbox" checked> Élection d’un Capitaine (voix double et succession)</label><small>Élection publique au premier jour ; le Capitaine départage les égalités.</small><label><input id="garde-champetre-enabled" type="checkbox"> Activer le Garde Champêtre (cartes Événement physiques)</label><small>Le Capitaine nomme un joueur vivant différent de lui ; le rôle nécessite les cartes Nouvelle Lune.</small><label for="exchange-duration">Temps d’échange avant le vote</label><select id="exchange-duration"><option value="0">Sans minuterie</option><option value="30">30 secondes</option><option value="60" selected>1 minute (par défaut)</option><option value="90">1 min 30</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select><small>Ce temps démarre automatiquement au réveil du village, chaque journée.</small></div></section>',
     '<section class="setup-card"><div class="section-kicker">02 — LES PERSONNAGES</div><h2>Composer la partie</h2><p>La composition est suggérée selon le nombre de joueurs. Tu peux modifier les cartes.</p>',
     '<div class="composition-tools"><button id="auto" class="soft-button">↻ Composition conseillée</button><b id="card-count">' + totalCards() + ' / ' + requiredCards() + '</b></div>',
     '<div id="composition">' + compositionRows() + '</div>' + (composition.some((item) => item.roleId === "comedien" && item.count > 0) ? '<div class="exchange-setup"><label for="comedian-roles">Les 3 rôles proposés au Comédien</label><select id="comedian-roles" multiple size="4">' + COMEDIAN_ROLE_OPTIONS.map((id) => '<option value="' + id + '" ' + (comedianRoleIds.includes(id) ? 'selected' : '') + '>' + esc(role(id).name) + '</option>').join('') + '</select><small>Choisis exactement trois jetons de pouvoirs compatibles. Chaque pouvoir pourra être utilisé une fois.</small></div>' : '') + (composition.some((item) => item.roleId === "abominable-sectaire" && item.count > 0) ? sectarianSetupRows() : '') + '<div class="composition-footer"><span id="status"></span><button id="add-role" class="soft-button">＋ Ajouter un rôle</button></div></section>',
@@ -62,7 +63,10 @@ function setup() {
   $("#resume-game")?.addEventListener("click", resumeSavedGame);
   $("#exchange-duration").value = String(exchangeDurationSeconds);
   $("#captain-enabled").checked = captainEnabled;
-  $("#captain-enabled").addEventListener("change", (e) => { captainEnabled = e.target.checked; });
+  $("#garde-champetre-enabled").checked = gardeChampetreEnabled;
+  $("#garde-champetre-enabled").disabled = !captainEnabled;
+  $("#captain-enabled").addEventListener("change", (e) => { captainEnabled = e.target.checked; if (!captainEnabled) gardeChampetreEnabled = false; $("#garde-champetre-enabled").checked = gardeChampetreEnabled; $("#garde-champetre-enabled").disabled = !captainEnabled; });
+  $("#garde-champetre-enabled").addEventListener("change", (e) => { gardeChampetreEnabled = e.target.checked; });
   $("#exchange-duration").addEventListener("change", (e) => { exchangeDurationSeconds = Number(e.target.value); });
   $("#names").addEventListener("input", (e) => {
     names = e.target.value.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
@@ -73,7 +77,7 @@ function setup() {
   });
   $("#auto").onclick = () => { composition = suggestComposition(names.length); setup(); };
   $("#add-role").onclick = () => {
-    const next = ROLE_CATALOG.find((r) => r.id !== "simple-villageois" && !composition.some((x) => x.roleId === r.id));
+    const next = ROLE_CATALOG.find((r) => r.id !== "simple-villageois" && r.category !== "office" && !composition.some((x) => x.roleId === r.id));
     if (next) { composition.push({roleId:next.id,count:1}); setup(); }
   };
   $("#comedian-roles")?.addEventListener("change", (e) => { comedianRoleIds = [...e.target.selectedOptions].map((option) => option.value); status(); });
@@ -99,7 +103,7 @@ function setup() {
     }
   });
   $("#start").onclick = () => {
-    try { game = createGame(names, composition, { captainEnabled, comedianRoleIds, sectarianGroups: names.map((name,index) => sectarianGroups[name] || (index % 2 === 0 ? "A" : "B")) }); game.phase = "setup"; renderGame(); }
+    try { game = createGame(names, composition, { captainEnabled, gardeChampetreEnabled, comedianRoleIds, sectarianGroups: names.map((name,index) => sectarianGroups[name] || (index % 2 === 0 ? "A" : "B")) }); game.phase = "setup"; renderGame(); }
     catch (e) { $("#status").textContent = e.message; $("#status").classList.add("error"); }
   };
   status();
@@ -116,7 +120,7 @@ function sectarianSetupRows() {
 }
 function compositionRows() {
   return composition.map((item,i) => '<div class="composition-row" data-index="' + i + '"><select>' +
-    ROLE_CATALOG.map((r) => '<option value="' + r.id + '"' + (r.id === item.roleId ? " selected" : "") + '>' + esc(r.name) + '</option>').join("") +
+    ROLE_CATALOG.filter((r) => r.category !== "office").map((r) => '<option value="' + r.id + '"' + (r.id === item.roleId ? " selected" : "") + '>' + esc(r.name) + '</option>').join("") +
     '</select><div class="stepper"><button type="button" data-step="-1">−</button><input type="number" min="0" max="24" value="' + item.count + '"><button type="button" data-step="1">＋</button></div><button type="button" data-remove class="remove-role">×</button></div>').join("");
 }
 function status() {
@@ -181,7 +185,11 @@ function controls() {
     const restricted = game.scapegoatRestriction?.day === game.day || Boolean(game.captainId && game.players.find(p=>p.id===game.captainId)?.alive);
     const voterHint = secondRound ? "Second vote immédiat : aucun débat supplémentaire. Votez parmi les joueurs encore en vie." : restricted ? (selectedVoterId ? "Votant sélectionné : " + (game.players.find(p=>p.id===selectedVoterId)?.name || "") + ". Touche maintenant la personne visée." : "Touche d’abord le votant, puis la personne qu’il désigne. Le vote du Capitaine compte double.") : "Le village discute avant de passer au vote. Tu peux écourter le temps si tout le monde est prêt.";
     const spiritismCard = game.pendingSpiritism ? '<div class="selection-count">Spiritisme : le Spirite ' + esc(game.players.find(p => p.id === game.pendingSpiritism.spiriteId)?.name || "inconnu") + ' pose la question de la carte physique. ' + (game.pendingSpiritism.answererId ? "Le premier joueur éliminé, " + esc(game.players.find(p => p.id === game.pendingSpiritism.answererId)?.name || "") + ", répond par oui ou non." : "En attente du premier joueur éliminé pour répondre.") + '<button class="soft-button full-width" data-spiritism-done ' + (!game.pendingSpiritism.answererId ? "disabled" : "") + '>Confirmer la réponse et terminer le Spiritisme</button></div>' : "";
-    return '<div class="action-card">' + spiritismCard + (secondRound ? '<div class="selection-count">Le Juge Bègue a demandé un second vote. Pas de nouveau débat.</div>' : '<div class="exchange-clock-card"><span>TEMPS D’ÉCHANGE</span><strong id="exchange-clock">' + formatExchangeTime(exchangeRemaining()) + '</strong><small id="exchange-status">' + (exchangeUnlocked ? "Le village peut voter" : "Le village discute…") + '</small></div>') + '<div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>' + voterHint + '</p>' + (game.scapegoatRestriction?.day === game.day ? '<p class="selection-count">Restriction du Bouc Émissaire active : ' + (game.scapegoatRestriction.mode === "allow" ? "seuls les joueurs désignés peuvent voter." : "les joueurs désignés ne peuvent pas voter.") + '</p>' : game.captainId ? '<p class="selection-count">Le Capitaine dispose d’une voix double.</p>' : '') + (!secondRound ? '<button class="soft-button full-width" id="judge-signal" ' + (game.judgeSecondVoteRequested ? "disabled" : "") + '>' + (game.judgeSecondVoteRequested ? "✓ Signal secret enregistré" : "Enregistrer un signal secret") + '</button>' : '') + '<button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : secondRound ? "Activer le second vote" : exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote" ' + (voteMode ? '' : 'disabled') + '>' + (secondRound ? "Terminer le second vote →" : "Terminer le vote →") + '</button></div>';
+    const gardeHolder = game.players.find((p) => p.id === game.gardeChampetreId && p.alive);
+    const gardeChampetreCard = !game.gardeChampetreEnabled ? "" : gardeHolder
+      ? '<div class="selection-count">Garde Champêtre : ' + esc(gardeHolder.name) + (game.day > (game.gardeChampetreAppointedDay || 0) ? '<button class="soft-button full-width" id="garde-announce">Annoncer une carte Événement</button>' : '<small>Il pourra annoncer une carte à partir du prochain jour.</small>') + '<button class="soft-button full-width" id="garde-revoke">Révoquer le Garde Champêtre</button></div>'
+      : '<div class="selection-count">Le Capitaine doit nommer un Garde Champêtre.</div>' + living().filter((p) => p.id !== game.captainId).map((p) => '<button class="soft-button full-width" data-garde-appoint="' + p.id + '">Nommer ' + esc(p.name) + '</button>').join("");
+    return '<div class="action-card">' + spiritismCard + gardeChampetreCard + (secondRound ? '<div class="selection-count">Le Juge Bègue a demandé un second vote. Pas de nouveau débat.</div>' : '<div class="exchange-clock-card"><span>TEMPS D’ÉCHANGE</span><strong id="exchange-clock">' + formatExchangeTime(exchangeRemaining()) + '</strong><small id="exchange-status">' + (exchangeUnlocked ? "Le village peut voter" : "Le village discute…") + '</small></div>') + '<div class="vote-total"><span>Voix enregistrées</span><b>' + total + '</b></div><p>' + voterHint + '</p>' + (game.scapegoatRestriction?.day === game.day ? '<p class="selection-count">Restriction du Bouc Émissaire active : ' + (game.scapegoatRestriction.mode === "allow" ? "seuls les joueurs désignés peuvent voter." : "les joueurs désignés ne peuvent pas voter.") + '</p>' : game.captainId ? '<p class="selection-count">Le Capitaine dispose d’une voix double.</p>' : '') + (!secondRound ? '<button class="soft-button full-width" id="judge-signal" ' + (game.judgeSecondVoteRequested ? "disabled" : "") + '>' + (game.judgeSecondVoteRequested ? "✓ Signal secret enregistré" : "Enregistrer un signal secret") + '</button>' : '') + '<button class="' + (voteMode ? "gold-button" : "soft-button") + ' full-width" id="vote-mode">' + (voteMode ? "✓ Mode vote activé" : secondRound ? "Activer le second vote" : exchangeUnlocked ? "Activer le mode vote" : "Passer au vote maintenant") + '</button><div class="vote-actions"><button class="soft-button" id="undo">Annuler une voix</button><button class="soft-button" id="clear">Effacer</button></div><button class="gold-button full-width" id="resolve-vote" ' + (voteMode ? '' : 'disabled') + '>' + (secondRound ? "Terminer le second vote →" : "Terminer le vote →") + '</button></div>';
   }
   if (game.phase === "death-reaction") {
     const reaction = currentDeathReaction(game);
@@ -220,6 +228,9 @@ function bindGame() {
   $("#resolve-vote")?.addEventListener("click",()=>{stopExchangeTimer();game=resolveVote(game);voteMode=false;selectedVoterId=null;if(game.phase==="second-vote")exchangeUnlocked=true;renderGame();});
   $("#judge-signal")?.addEventListener("click",()=>{try{game=requestJudgeSecondVote(game);renderGame();}catch(e){alert(e.message);}});
   $("[data-spiritism-done]")?.addEventListener("click",()=>{if(game.pendingSpiritism?.answererId){game.history.push({type:"spiritism-result",day:game.day,text:"La séance de Spiritisme est terminée."});game.pendingSpiritism=null;renderGame();}});
+  root.querySelectorAll("[data-garde-appoint]").forEach((b)=>b.addEventListener("click",()=>{game.gardeChampetreId=b.dataset.gardeAppoint;game.gardeChampetreAppointedDay=game.day;game.history.push({type:"garde-champetre-appointed",day:game.day,text:(game.players.find(p=>p.id===game.gardeChampetreId)?.name||"Un joueur")+" devient Garde Champêtre."});renderGame();}));
+  $("#garde-revoke")?.addEventListener("click",()=>{game.history.push({type:"garde-champetre-revoked",day:game.day,text:"Le Capitaine révoque le Garde Champêtre."});game.gardeChampetreId=null;game.gardeChampetreAppointedDay=null;renderGame();});
+  $("#garde-announce")?.addEventListener("click",()=>{const text=prompt("Nom ou effet de la carte Événement physique annoncée (laisse vide si tu lis la carte directement).");game.history.push({type:"garde-champetre-event",day:game.day,text:text?.trim()?"Événement du Garde Champêtre : "+text.trim():"Le Garde Champêtre a annoncé une carte Événement physique."});renderGame();});
   $("#voice-toggle")?.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;lastSpoken="";if(!voiceEnabled&&("speechSynthesis" in window))window.speechSynthesis.cancel();renderGame();});
   $("#restart")?.addEventListener("click",restart);
   $("#new-game")?.addEventListener("click",restart);
@@ -289,13 +300,13 @@ function modal(title,body,html=false) {
 
 function persistGame() {
   if (!game) return;
-  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled, comedianRoleIds, sectarianGroups });
+  saveSession(window.localStorage, { game, names, composition, voteMode, exchangeDurationSeconds, exchangeUnlocked, exchangeRemainingSeconds: exchangeRemaining(), captainEnabled, gardeChampetreEnabled, comedianRoleIds, sectarianGroups });
 }
 function resumeSavedGame() {
   const saved = loadSession(window.localStorage);
   if (!saved) { alert("Aucune sauvegarde valide n’a été trouvée sur cet appareil."); setup(); return; }
   game = saved.game; names = saved.names; composition = saved.composition; voteMode = saved.voteMode;
-  exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled; comedianRoleIds = saved.comedianRoleIds || comedianRoleIds; sectarianGroups = saved.sectarianGroups || sectarianGroups;
+  exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled; gardeChampetreEnabled = saved.gardeChampetreEnabled ?? saved.game.gardeChampetreEnabled ?? false; comedianRoleIds = saved.comedianRoleIds || comedianRoleIds; sectarianGroups = saved.sectarianGroups || sectarianGroups;
   selectedScapegoatIds = []; selectedVoterId = null;
   renderGame();
   if (game.phase === "day" && !exchangeUnlocked && saved.exchangeRemainingSeconds > 0) startExchangeTimer(saved.exchangeRemainingSeconds);
