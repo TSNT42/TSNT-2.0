@@ -26,7 +26,7 @@ test("préparer une partie et réaliser une interaction privée", async ({ page 
 
 test("refuser une composition avec des prénoms en double", async ({ page }) => {
   await page.goto("/");
-  await page.locator("#names").fill("Alex\nAlex\nCamille\nLéo\nManon");
+  await page.locator("#names").fill("Alex\nAlex\nCamille\nLéo\nManon\nSarah\nTom\nZoé");
   await page.locator("#start").click();
   await expect(page.locator("#status")).toContainText("Chaque joueur doit avoir un prénom différent");
   await expect(page.locator(".setup-shell")).toBeVisible();
