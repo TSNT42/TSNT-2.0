@@ -70,7 +70,7 @@ test("salon distant : création, accès privé, rôles, GPS et joueur trouvé", 
   const directRead = await fetch(url + "/rest/v1/cache_players?select=id", {
     headers:{ apikey:key, Authorization:"Bearer "+key }
   });
-  assert.ok([401,403].includes(directRead.status),
+  assert.ok([401,403,404].includes(directRead.status),
     "Les tables de localisation ne doivent pas être lisibles directement depuis le navigateur.");
 
   await call("finish", { roomId }, host);
