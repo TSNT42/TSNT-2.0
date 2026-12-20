@@ -8,6 +8,7 @@ on:
       - fix/tsnt-games-player-table-private-deal
     paths:
       - "games/loup-garou/**"
+      - "games/cache-cache/**"
       - ".github/workflows/tsnt-games-loup-garou.yml"
   pull_request:
     paths:
@@ -42,3 +43,17 @@ jobs:
           name: loup-garou-browser-test-results
           path: games/loup-garou/test-results/
           if-no-files-found: ignore
+
+  cache-cache-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: games/cache-cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
+      - run: node --check cache.js
+      - run: node --check engine.js
