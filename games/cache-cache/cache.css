@@ -46,3 +46,11 @@
 
 .cache-consent{display:flex;align-items:flex-start;gap:9px;margin:14px 0;color:#526158;font-size:12px;line-height:1.5}
 .cache-consent input{flex:none;width:18px;height:18px;margin-top:1px;accent-color:var(--cache-green)}
+
+.cache-history{margin-top:20px;padding-top:14px;border-top:1px solid var(--cache-line)}
+.cache-history h3{margin:0 0 10px;color:var(--cache-green);font-size:15px}
+.cache-history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #edf1ed}
+.cache-history-row span{display:grid;gap:3px}
+.cache-history-row strong{font-size:12px;color:var(--cache-green)}
+.cache-history-row small{font-size:11px;color:var(--cache-muted)}
+.cache-history-row time{flex:none;font-size:10px;color:var(--cache-muted);font-variant-numeric:tabular-nums}
