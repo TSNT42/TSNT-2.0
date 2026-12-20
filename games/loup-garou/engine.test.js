@@ -1078,6 +1078,12 @@ test("la Gitane peut conserver plusieurs séances de Spiritisme en attente", () 
   assert.equal(result.pendingSpiritisms.length, 2);
   assert.equal(result.pendingSpiritisms[0].answererId, null);
   assert.equal(result.pendingSpiritisms[1].answererId, null);
+  const victim = result.players.find(player => player.camp === "village" && !spirites.some(spirite => spirite.id === player.id));
+  result.night.wolfVictimId = victim.id;
+  result.night.wolfActorIds = result.players.filter(player => player.camp === "loups").map(player => player.id);
+  const morning = resolveNight(result);
+  assert.equal(morning.pendingSpiritisms[0].answererId, victim.id);
+  assert.equal(morning.pendingSpiritisms[1].answererId, victim.id);
 });
 
 
