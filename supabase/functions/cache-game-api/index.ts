@@ -219,7 +219,15 @@ Deno.serve(async req => {
           safe.accuracyM = p.hint_accuracy_m;
           safe.locationUpdatedAt = p.hint_location_updated_at;
         }
-        if (actor === "player" && !canHunt && p.id !== player.id) safe.role = "unassigned";
+        if (canHunt && isHiddenTarget) {
+          safe.accuracyM = hintLocation ? p.hint_accuracy_m : null;
+          safe.locationUpdatedAt = hintLocation ? p.hint_location_updated_at : null;
+        }
+        if (actor === "player" && !canHunt && p.id !== player.id) {
+          safe.role = "unassigned";
+          safe.accuracyM = null;
+          safe.locationUpdatedAt = null;
+        }
         return safe;
       });
       let { data: events = [] } = await db.from("cache_events").select("id,event_type,payload,created_at,player_id").eq("room_id", roomId).order("id", { ascending: false }).limit(30);
