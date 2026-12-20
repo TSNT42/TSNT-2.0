@@ -10,6 +10,8 @@ on:
       - feature/tsnt-cache-cache
     paths:
       - "games/cache-cache/**"
+      - "index.html"
+      - "sw.js"
       - "supabase/functions/cache-game-api/**"
       - "supabase/migrations/**"
       - ".github/workflows/tsnt-games-cache-cache.yml"
