@@ -144,6 +144,7 @@ function renderGame() {
   ].join("");
   bindGame();
   updateExchangeDisplay();
+  persistGame();
   speakNarration();
 }
 function speakNarration() {
@@ -318,8 +319,8 @@ function resumeSavedGame() {
   names = saved.names; composition = saved.composition; voteMode = saved.voteMode;
   exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled; gardeChampetreEnabled = saved.gardeChampetreEnabled ?? saved.game.gardeChampetreEnabled ?? false; comedianRoleIds = saved.comedianRoleIds || comedianRoleIds; sectarianGroups = saved.sectarianGroups || sectarianGroups;
   selectedScapegoatIds = []; selectedVoterId = null;
-  renderGame();
   if (game.phase === "day" && !exchangeUnlocked && saved.exchangeRemainingSeconds > 0) startExchangeTimer(saved.exchangeRemainingSeconds);
+  renderGame();
 }
 function formatExchangeTime(seconds) {
   const safe = Math.max(0, Math.ceil(seconds));
