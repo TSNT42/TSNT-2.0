@@ -58,3 +58,6 @@
 .cache-contaminated{animation:cache-infection .75s ease-out 1}
 @keyframes cache-infection{0%{transform:scale(.94);filter:brightness(.7)}45%{transform:scale(1.035);filter:brightness(1.45);box-shadow:0 0 0 8px #d8f36a66}100%{transform:scale(1);filter:brightness(1);box-shadow:none}}
 @media(prefers-reduced-motion:reduce){.cache-contaminated{animation:none}}
+
+.cache-volume{display:grid;align-content:center;gap:5px;flex:1 1 155px;min-width:130px;padding:8px 12px;border:1px solid var(--cache-line);border-radius:10px;color:var(--cache-muted);font-size:11px}
+.cache-volume input{width:100%;accent-color:var(--cache-green)}
