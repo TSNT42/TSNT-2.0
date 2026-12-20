@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/tsnt-games-loup-garou
+      - fix/tsnt-games-player-table-private-deal
     paths:
       - "games/loup-garou/**"
       - ".github/workflows/tsnt-games-loup-garou.yml"
