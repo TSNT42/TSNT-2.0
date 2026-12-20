@@ -116,12 +116,15 @@ Deno.serve(async req => {
       const mode = body.mode === "infected" ? "infected" : "classic";
       const playStyle = body.playStyle === "teams" ? "teams" : "individual";
       if (!validPolygon(body.polygon)) return fail("Le périmètre doit contenir au moins trois points GPS valides.");
+      const settings = body.settings && typeof body.settings === "object" ? body.settings : {};
+      const expectedPlayers = Number(settings.expectedPlayers || 0);
+      if (expectedPlayers && (expectedPlayers < 3 || expectedPlayers > 40 || !Number.isInteger(expectedPlayers))) return fail("Le nombre de joueurs doit être compris entre 3 et 40.");
       const organizerToken = randomToken();
       let created: any = null;
       for (let attempt = 0; attempt < 5 && !created; attempt++) {
         const { data, error } = await db.from("cache_rooms").insert({
           code: roomCode(), name, mode, play_style: playStyle,
-          settings: body.settings && typeof body.settings === "object" ? body.settings : {},
+          settings,
           polygon: body.polygon, organizer_token_hash: await hash(organizerToken),
         }).select("id,code,name,status,mode,play_style,created_at").single();
         if (!error) created = data;
@@ -140,8 +143,8 @@ Deno.serve(async req => {
       const { data: room } = await db.from("cache_rooms").select("id,code,name,status,mode,play_style,settings").eq("code", code).maybeSingle();
       if (!room || room.status !== "lobby") return fail("Cette partie n'existe pas ou a déjà commencé.", 404);
       const { count } = await db.from("cache_players").select("id", { count: "exact", head: true }).eq("room_id", room.id).eq("status", "connected");
-      const expectedPlayers = Number(room.settings?.expectedPlayers || 0);
-      if ((count || 0) >= (expectedPlayers || 40)) return fail("Cette partie est complète : le nombre de joueurs prévu est atteint.", 409);
+      const expectedPlayers = Math.min(40, Number(room.settings?.expectedPlayers || 40));
+      if ((count || 0) >= expectedPlayers) return fail("Cette partie est complète : le nombre de joueurs prévu est atteint.", 409);
       const playerToken = randomToken();
       const { data: player, error } = await db.from("cache_players").insert({
         room_id: room.id, name, token_hash: await hash(playerToken),
