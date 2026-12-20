@@ -1,19 +1,41 @@
 import { test, expect } from "@playwright/test";
 
-test("préparer une partie et réaliser une interaction privée", async ({ page }) => {
+async function enterComposition(page, players = ["Alex", "Camille", "Léo", "Manon", "Noah", "Sarah", "Tom", "Zoé"]) {
   await page.goto("/games/loup-garou/");
-  await expect(page.getByRole("heading", { name: "Le Loup-Garou" })).toBeVisible();
-  await expect(page.locator("#player-count")).toHaveText("8");
-  await expect(page.locator("#exchange-duration")).toHaveValue("60");
+  await expect(page.locator("#next-to-composition")).toBeVisible();
+  for (let i = 0; i < players.length; i++) {
+    if (i >= 5) await page.locator("#add-player").click();
+    await page.locator('[data-player-name="' + i + '"]').fill(players[i]);
+  }
+  await page.locator("#next-to-composition").click();
+}
 
+test("installer les joueurs, distribuer les rôles en privé puis commencer une interaction", async ({ page }) => {
+  await enterComposition(page);
+  await expect(page.getByRole("heading", { name: "Composer la partie" })).toBeVisible();
+  await expect(page.locator("#exchange-duration")).toHaveValue("60");
   await page.locator("#start").click();
+  await expect(page.locator(".distribution-shell")).toBeVisible();
+  await expect(page.locator(".distribution-player h2")).toHaveText("Alex");
+  await expect(page.locator("#reveal-role")).toHaveText("Dévoiler mon rôle");
+  await page.locator("#reveal-role").click();
+  await expect(page.locator(".distribution-role h3")).toBeVisible();
+  await expect(page.locator("#hide-and-next")).toBeVisible();
+  await page.locator("#hide-and-next").click();
+  await expect(page.locator(".distribution-player h2")).toHaveText("Camille");
+  await expect(page.locator(".distribution-role")).toHaveCount(0);
+  for (let i = 1; i < 8; i++) {
+    await page.locator("#reveal-role").click();
+    await page.locator("#hide-and-next").click();
+  }
+  await expect(page.locator("#finish-distribution")).toBeVisible();
+  await page.locator("#finish-distribution").click();
   await expect(page.locator(".phase-chip")).toHaveText("PRÉPARATION");
   await page.locator("#begin-night").click();
   await expect(page.locator(".phase-chip")).toHaveText("LA NUIT");
   const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(horizontalOverflow).toBe(false);
   await expect(page.locator("#interact")).toBeVisible();
-
   await page.locator("#interact").click();
   await expect(page.locator(".lg-private-screen")).toBeVisible();
   await expect(page.locator("[data-choice]").first()).toBeVisible();
@@ -21,32 +43,35 @@ test("préparer une partie et réaliser une interaction privée", async ({ page 
   await page.locator("[data-next]").click();
   await expect(page.locator("[data-return]")).toBeVisible();
   await page.locator("[data-return]").click();
-
   await expect(page.locator(".phase-chip")).toHaveText("LA NUIT");
-  await expect(page.locator("#werewolf-app")).toContainText("MAÎTRE DU JEU");
 });
 
-test("refuser une composition avec des prénoms en double", async ({ page }) => {
+test("refuser les prénoms en double et permettre de retirer une place", async ({ page }) => {
   await page.goto("/games/loup-garou/");
-  await page.locator("#names").fill("Alex\nAlex\nCamille\nLéo\nManon\nSarah\nTom\nZoé");
-  await page.locator("#start").click();
-  await expect(page.locator("#status")).toContainText("Chaque joueur doit avoir un prénom différent");
-  await expect(page.locator(".setup-shell")).toBeVisible();
+  await page.locator('[data-player-name="0"]').fill("Alex");
+  await page.locator('[data-player-name="1"]').fill("Alex");
+  await page.locator('[data-player-name="2"]').fill("Camille");
+  await page.locator('[data-player-name="3"]').fill("Léo");
+  await page.locator('[data-player-name="4"]').fill("Manon");
+  await page.locator("#next-to-composition").click();
+  await expect(page.locator("#roster-status")).toContainText("Chaque joueur doit avoir un prénom différent");
+  await page.locator('[data-player-name="1"]').fill("Baptiste");
+  await page.locator("#next-to-composition").click();
+  await expect(page.locator("#start")).toBeEnabled();
 });
 
-
-test("sauvegarder puis reprendre une partie après actualisation", async ({ page }) => {
-  await page.goto("/games/loup-garou/");
+test("sauvegarder puis reprendre une partie après actualisation pendant la distribution", async ({ page }) => {
+  await enterComposition(page);
   await page.locator("#start").click();
-  const saved = await page.evaluate(() => localStorage.getItem("tsnt-games-loup-garou-session"));
-  expect(saved).toBeTruthy();
+  await page.locator("#reveal-role").click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("tsnt-games-loup-garou-session")));
+  expect(saved.distributionInProgress).toBe(true);
+  expect(saved.distributionRevealed).toBe(true);
   await page.reload();
   await expect(page.locator("#resume-game")).toBeVisible();
   await page.locator("#resume-game").click();
-  await expect(page.locator(".phase-chip")).toHaveText("PRÉPARATION");
-  await expect(page.locator("#begin-night")).toBeVisible();
+  await expect(page.locator(".distribution-role h3")).toBeVisible();
 });
-
 
 test("la navigation TSNT-2.0 expose le lancement de TSNT Games", async ({ page }) => {
   await page.goto("/", { waitUntil: "commit" });
