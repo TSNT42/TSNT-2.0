@@ -35,9 +35,23 @@ test("installer les joueurs, distribuer les rôles en privé puis commencer une 
   await expect(page.locator(".phase-chip")).toHaveText("LA NUIT");
   const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(horizontalOverflow).toBe(false);
-  if (await page.locator("#interact").count()) {
+  // Après la distribution, seul le narrateur utilise le téléphone.
+  await expect(page.locator(".table-legend")).toContainText("Narrateur uniquement");
+  if (await page.locator("#start-seer").count()) {
+    await page.locator("#start-seer").click();
+    const target = page.locator(".player-seat").filter({ hasNotText: "Alex" }).first();
+    await target.click();
+    await expect(page.locator(".info-modal")).toBeVisible();
+    await expect(page.locator(".seer-private-note")).toContainText("uniquement à la Voyante");
+    await page.locator(".close-modal").click();
+  } else if (await page.locator("#witch-yes").count()) {
+    await page.locator("#witch-yes").click();
+    await expect(page.locator("#witch-save, #witch-kill, #witch-finish").first()).toBeVisible();
+    await page.locator("#witch-finish").click();
+  } else if (await page.locator("#interact").count()) {
     await page.locator("#interact").click();
     await expect(page.locator(".lg-private-screen")).toBeVisible();
+    await expect(page.locator(".lg-private-intro")).toContainText("sélectionne son choix ici");
     await expect(page.locator("[data-choice]").first()).toBeVisible();
     await page.locator("[data-choice]").first().click();
     await page.locator("[data-next]").click();
