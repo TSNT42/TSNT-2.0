@@ -130,7 +130,8 @@ function renderGame(s){
     '<div class="duel-answers">'+opts.map((o,i)=>'<button class="duel-answer" data-duel-team="'+team.id+'" data-duel-answer="'+escapeHtml(o)+'" '+(disabled?'disabled':'')+'><b>'+String.fromCharCode(65+i)+'</b><span>'+escapeHtml(o)+'</span></button>').join("")+'</div>'+
     (done&&!s.room.revealed?'<p class="duel-status">Réponse déjà tentée</p>':'')+'</section>';
   }).join("");
-  $("#answer-options").innerHTML='<div class="duel-board">'+cards+'</div>';
+  $("#answer-options").innerHTML='<div class="duel-board">'+cards+'</div>'+(s.room.revealed?'<button id="local-next-question" class="primary-btn blue-btn full local-next-question">'+(state.localIndex>=state.localQuestions.length-1?"Voir les résultats":"Question suivante →")+'</button>':"");
+  $("#local-next-question")?.addEventListener("click",()=>action("next"));
   $("#answer-options").querySelectorAll("[data-duel-answer]").forEach(btn=>btn.addEventListener("click",()=>{
    const id=btn.dataset.duelTeam,team=teams.find(t=>t.id===id);
    if(!team||s.room.revealed||attempted.includes(id))return;
