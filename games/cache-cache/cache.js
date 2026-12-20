@@ -199,6 +199,13 @@ function renderRoom(snapshot) {
     $("#ready-toggle").textContent = me.ready ? "✓ Prêt (annuler)" : "Je suis prêt";
     $("#enable-gps").textContent = me.locationAllowed ? "✓ Localisation activée" : "◎ Activer ma localisation";
   } else $("#role-card").classList.add("hidden");
+  const historyEvents = (snapshot.events || []).filter(item => ["player_found","player_infected","player_outside_zone","player_returned_zone"].includes(item.event_type));
+  $("#game-history").innerHTML = historyEvents.length ? historyEvents.map(item => {
+    const affected = players.find(p => p.id === item.player_id);
+    const label = item.event_type === "player_found" ? "🔎 Trouvé" : item.event_type === "player_infected" ? "🧟 Contaminé" : item.event_type === "player_outside_zone" ? "⚠️ Sortie de zone" : "✅ Retour dans la zone";
+    const detail = item.payload?.reason ? " · " + escapeHtml(item.payload.reason) : "";
+    return '<div class="cache-history-row"><span><strong>' + label + '</strong><small>' + escapeHtml(affected?.name || "Joueur") + detail + '</small></span><time>' + new Date(item.created_at).toLocaleTimeString("fr-FR", { hour:"2-digit", minute:"2-digit", second:"2-digit" }) + '</time></div>';
+  }).join("") : '<p class="cache-empty">Aucune action enregistrée pour le moment.</p>';
   const isHost = state.session.role === "organizer";
   const events = snapshot.events || [];
   const maxEventId = events.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
