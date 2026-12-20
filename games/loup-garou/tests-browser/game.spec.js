@@ -39,15 +39,9 @@ test("installer les joueurs, distribuer les rôles en privé puis commencer une 
   await expect(page.locator(".table-legend")).toContainText("Téléphone réservé au narrateur");
   if (await page.locator("#start-seer").count()) {
     await page.locator("#start-seer").click();
-    const seerActorId = await page.evaluate(() => {
-      const saved = JSON.parse(localStorage.getItem("tsnt-games-loup-garou-session"));
-      const action = saved?.game?.nightQueue?.[saved.game.nightIndex];
-      return action?.actorIds?.[0] || null;
-    });
-    await page.locator('.player-seat:not([data-player="' + seerActorId + '"])').first().click();
-    await expect(page.locator(".info-modal")).toBeVisible();
-    await expect(page.locator(".seer-private-note")).toContainText("uniquement à la Voyante");
-    await page.locator(".close-modal").click();
+    await expect(page.getByRole("heading", { name: "Touche le joueur désigné" })).toBeVisible();
+    await expect(page.locator("#cancel-seer")).toBeVisible();
+    await page.locator("#cancel-seer").click();
   } else if (await page.locator("#witch-yes").count()) {
     await page.locator("#witch-yes").click();
     await expect(page.locator("#witch-save, #witch-kill, #witch-finish").first()).toBeVisible();
