@@ -256,12 +256,15 @@ function renderClocks() {
   const snapshot = state.snapshot;
   if (!snapshot) return;
   const now = Date.now() - state.serverOffset;
+  const clockNow = snapshot.room.status === "paused" && snapshot.room.pausedAt
+    ? new Date(snapshot.room.pausedAt).getTime() : now;
   const hintAt = snapshot.room.nextHintAt ? new Date(snapshot.room.nextHintAt).getTime() : null;
-  const seconds = hintAt ? Math.max(0, Math.ceil((hintAt - now) / 1000)) : null;
+  const seconds = hintAt ? Math.max(0, Math.ceil((hintAt - clockNow) / 1000)) : null;
   $("#hint-countdown").textContent = seconds === null ? "--:--" : `${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;
   if (snapshot.room.startsAt) {
     const duration = Number(snapshot.room.settings?.durationMinutes || 15) * 60000;
-    const remaining = Math.max(0, duration - (now - new Date(snapshot.room.startsAt).getTime()));
+    const elapsed = Math.max(0, clockNow - new Date(snapshot.room.startsAt).getTime() - Number(snapshot.room.pausedTotalMs || 0));
+    const remaining = Math.max(0, duration - elapsed);
     $("#game-countdown").textContent = `${String(Math.floor(remaining/60000)).padStart(2,"0")}:${String(Math.floor(remaining/1000)%60).padStart(2,"0")}`;
   }
 }
