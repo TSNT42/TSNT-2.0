@@ -31,6 +31,7 @@ Les navigateurs mobiles peuvent suspendre le GPS, les minuteries et l'audio lors
 
 ## État
 - [x] Module séparé créé sur une branche dédiée.
+- [x] Nombre de joueurs attendu configuré au lancement, avec blocage des inscriptions et du départ au bon seuil.
 - [x] Modes classique et infecté ; individuel et équipes équilibrées.
 - [x] Carte OpenStreetMap et périmètre ajustable.
 - [x] Backend de salons multi-téléphones avec codes, jetons et présence.
