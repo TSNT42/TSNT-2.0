@@ -258,12 +258,12 @@ Deno.serve(async req => {
         Math.abs(lat) > 90 || Math.abs(lng) > 180 || accuracy < 0 || accuracy > 10000) return fail("Position GPS invalide.");
       const point: [number, number] = [lng, lat];
       const accurate = accuracy <= 25;
-      const outside = accurate && !inside(point, room.polygon) && !nearBoundary(point, room.polygon, Math.max(15, accuracy + 10));
+      const outside = room.status === "running" && accurate && !inside(point, room.polygon) && !nearBoundary(point, room.polygon, Math.max(15, accuracy + 10));
       const stamp = nowIso();
       const patch: any = {
         location: { latitude: lat, longitude: lng }, accuracy_m: accuracy,
         location_updated_at: stamp, location_allowed: true, last_seen_at: stamp,
-        outside_since: outside ? (player.outside_since || stamp) : null,
+        outside_since: room.status === "running" && outside ? (player.outside_since || stamp) : null,
       };
       let updatedRole = player.role, updatedStatus = player.status, reason = null;
       const grace = Math.max(10, Math.min(180, Number(room.settings?.graceSeconds || 30)));
@@ -276,8 +276,8 @@ Deno.serve(async req => {
       }
       const { error } = await db.from("cache_players").update(patch).eq("id", player.id);
       if (error) throw error;
-      if (outside && !player.outside_since) await event(roomId, "player_outside_zone", player.id, { accuracyM: accuracy, startedAt: stamp });
-      if (!outside && player.outside_since) await event(roomId, "player_returned_zone", player.id);
+      if (room.status === "running" && outside && !player.outside_since) await event(roomId, "player_outside_zone", player.id, { accuracyM: accuracy, startedAt: stamp });
+      if (room.status === "running" && !outside && player.outside_since) await event(roomId, "player_returned_zone", player.id);
       if (reason) await event(roomId, room.mode === "infected" ? "player_infected" : "player_found", player.id, { reason });
       return json({ ok: true, outsideWarning: outside, found: Boolean(reason), reason, serverNow: stamp });
     }
