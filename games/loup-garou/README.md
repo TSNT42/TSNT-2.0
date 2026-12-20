@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [x] Catalogue des rôles du périmètre actuel structuré ; les fonctions et rôles nécessitant des cartes physiques sont signalés.
-- [x] Moteur local étendu ; 85 tests automatisés (80 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est réussi.
+- [x] Moteur local étendu ; 86 tests unitaires (80 moteur + 6 sauvegarde) et 6 passages de recette navigateur (3 scénarios sur ordinateur et mobile paysage) ; contrôle CI à valider.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -83,7 +83,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [ ] Finaliser les pouvoirs avancés et vérifier les variantes officielles avec les règles choisies par l’association.
 - [x] Mode local sans Supabase retenu ; aucune synchronisation multi-appareils prévue.
 - [ ] Intégration dans le menu TSNT-2.0 après validation du prototype.
-- [ ] Exécuter le plan de recette manuelle sur téléphone partagé : `MANUAL_TEST_PLAN.md`.
+- [ ] Exécuter le plan de recette manuelle sur un vrai téléphone partagé : `MANUAL_TEST_PLAN.md` (la recette automatisée navigateur ne remplace pas ce test réel).
 
 
 ## Victoire des amoureux de camps opposés
@@ -207,3 +207,8 @@ Le module couvre les cartes personnages listées dans le catalogue et les pouvoi
 
 
 Le plan de recette manuelle est dans [MANUAL_TEST_PLAN.md](./MANUAL_TEST_PLAN.md). Il reste à exécuter sur un vrai téléphone avant toute intégration en production.
+
+
+## Vérification navigateur
+
+Le workflow GitHub Actions exécute les tests unitaires du moteur et de la sauvegarde, vérifie la syntaxe JavaScript, puis lance trois scénarios Playwright sur Chromium ordinateur et mobile en paysage : préparation et action privée, rejet des prénoms en double, sauvegarde et reprise après actualisation. Les résultats détaillés sont conservés comme artefact du workflow en cas d’échec.
