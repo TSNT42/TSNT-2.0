@@ -35,3 +35,115 @@
 .duel-status{text-align:center;margin:0;color:var(--team);font-size:12px;font-weight:900}
 @media(min-width:700px){.duel-board{max-width:760px;margin:0 auto;min-height:calc(100dvh - 90px)}}
 @media(max-height:650px){.duel-board{min-height:calc(100dvh - 68px);gap:5px;padding:5px}.duel-side{gap:4px;padding:7px}.duel-answer{min-height:34px}.duel-team-head{font-size:15px}.duel-question{font-size:15px}}
+
+
+/* Refonte lisibilité, confort tactile et adaptation multi-écrans */
+:root{color-scheme:light;scrollbar-gutter:stable}
+body{overflow-x:hidden}
+button{ -webkit-tap-highlight-color:transparent; touch-action:manipulation}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #78aef7;outline-offset:3px}
+.qb-header{padding-left:max(16px,calc((100vw - 1180px)/2));padding-right:max(16px,calc((100vw - 1180px)/2))}
+.setup-card,.panel,.question-card,.control-card{box-shadow:0 10px 28px #25344b0c}
+.setup-card label{line-height:1.35}
+.setup-card input,.setup-card select,.score-tools select,.score-tools input{font-size:16px;min-height:48px}
+.primary-btn,.secondary-btn{min-height:50px}
+.primary-btn:disabled,.secondary-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.category-chip span{min-height:35px;align-items:center}
+.room-top{padding:4px 0 8px}
+.room-code{min-width:215px}
+.question-card{min-width:0}
+.question-card h2{overflow-wrap:anywhere}
+.answer-btn{min-width:0;line-height:1.3}
+.answer-btn:focus-visible,.duel-answer:focus-visible{outline-offset:2px}
+.control-card{position:sticky;top:88px}
+.player-buzzer{min-height:150px;touch-action:manipulation}
+.finished-panel{border:1px solid var(--line)}
+.public-screen{width:min(100%,1500px)}
+.public-question{border:1px solid var(--line)}
+.public-question .answer-options{max-width:900px;margin:22px auto 0}
+.toast{max-width:calc(100vw - 28px);text-align:center;bottom:max(18px,env(safe-area-inset-bottom))}
+
+/* Mode téléphone partagé : écran entier, deux camps bien séparés */
+body.local-duel-active{background:#f4f6fb;overflow:hidden}
+body.local-duel-active .qb-header{display:none}
+body.local-duel-active #room-screen{width:100%;max-width:none;height:100svh;min-height:100svh;margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+body.local-duel-active #game-panel{height:100%;min-height:0}
+body.local-duel-active .single-device-game .game-layout{height:100%;min-height:0}
+body.local-duel-active .single-device-game .question-card{height:100%;min-height:0;display:flex;flex-direction:column}
+body.local-duel-active .single-device-game #answer-options{height:100%;min-height:0;display:flex;flex-direction:column}
+body.local-duel-active .duel-board{height:100%;min-height:0;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:7px;padding:7px}
+body.local-duel-active .duel-side{min-height:0;padding:clamp(7px,1.5vh,16px);gap:clamp(4px,1vh,9px);border-width:2px;border-radius:17px}
+body.local-duel-active .duel-team-head{font-size:clamp(15px,2.4vh,23px)}
+body.local-duel-active .duel-team-head span{font-size:clamp(12px,1.8vh,17px)}
+body.local-duel-active .duel-timer{width:clamp(35px,5.8vh,54px);height:clamp(35px,5.8vh,54px);font-size:clamp(17px,3vh,25px)}
+body.local-duel-active .duel-question{font-size:clamp(14px,2.2vh,21px);line-height:1.15;max-height:2.5em;overflow:hidden}
+body.local-duel-active .duel-answers{flex:1;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:6px}
+body.local-duel-active .duel-answer{min-height:0;height:100%;padding:6px 8px;font-size:clamp(10px,1.7vh,15px);border-width:1.5px;border-radius:10px;overflow-wrap:anywhere}
+body.local-duel-active .duel-answer b{flex-basis:21px;width:21px;height:21px;font-size:10px}
+body.local-duel-active #answer-feedback{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 2px);transform:translateX(-50%);width:max-content;max-width:94vw;margin:0;padding:7px 12px;border-radius:999px;background:#17243bdc;color:#fff;font-size:clamp(10px,1.5vh,13px);box-shadow:0 4px 18px #17243b30;pointer-events:none}
+body.local-duel-active .duel-status{font-size:10px}
+
+/* Tablettes et écrans larges */
+@media(min-width:900px){
+ .home-grid{grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:24px}
+ .setup-card{padding:30px}
+ .game-layout{grid-template-columns:minmax(0,1fr) 300px;gap:20px}
+ .question-card{padding:30px}
+ .lobby-layout{grid-template-columns:1.15fr 1fr .85fr}
+ .start-panel{grid-column:1/-1}
+}
+@media(max-width:899px){
+ .control-card{position:static}
+ .lobby-layout{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .invite-panel{grid-column:1/-1}
+ .start-panel{grid-column:1/-1}
+}
+@media(max-width:650px){
+ .screen{padding:16px 12px 30px}
+ .hero{padding:24px 8px 26px}
+ .hero h1{font-size:clamp(35px,10vw,44px)}
+ .hero p{max-width:430px;margin:0 auto;line-height:1.5}
+ .hero-bubbles{opacity:.55}
+ .home-grid{gap:13px}
+ .setup-card{border-radius:18px;padding:17px}
+ .setup-card h2{font-size:22px}
+ .field-row{gap:8px}
+ .field-row label{min-width:0}
+ .setup-card label{font-size:11px}
+ .category-list{gap:6px}
+ .category-chip span{font-size:10px;padding:7px 9px}
+ .feature-strip{padding:18px 4px;line-height:1.4}
+ .lobby-layout{grid-template-columns:minmax(0,1fr)}
+ .invite-panel,.start-panel{grid-column:auto}
+ .room-top{gap:10px}
+ .room-code{min-width:0}
+ .game-layout{gap:12px}
+ .question-card{border-radius:18px;padding:17px}
+ .question-card h2{font-size:clamp(22px,6vw,29px);line-height:1.2}
+ .answer-options{grid-template-columns:1fr}
+ .answer-btn{min-height:54px}
+ .scoreboard{gap:7px}
+ .score-card{min-width:100px;padding:10px}
+ .score-card strong{font-size:22px}
+ .control-card{border-radius:17px}
+ .public-question{padding:30px 16px}
+}
+@media(max-width:380px){
+ .qb-header{padding:0 10px}
+ .back{font-size:10px}
+ .logo{font-size:13px;gap:7px}
+ .logo-mark{width:31px;height:31px}
+ .field-row{grid-template-columns:1fr}
+ .duel-team-head{gap:4px}
+ body.local-duel-active .duel-side{padding:6px;gap:4px}
+ body.local-duel-active .duel-question{font-size:13px}
+ body.local-duel-active .duel-answer{font-size:10px;padding:4px}
+}
+@media(max-height:560px) and (orientation:landscape){
+ body.local-duel-active .duel-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr}
+ body.local-duel-active .duel-top{transform:rotate(180deg)}
+ body.local-duel-active .duel-side{padding:5px;gap:4px}
+ body.local-duel-active .duel-question{font-size:clamp(12px,2.5vw,17px)}
+ body.local-duel-active .duel-answers{gap:4px}
+ body.local-duel-active .duel-answer{font-size:clamp(9px,1.6vw,12px)}
+}
