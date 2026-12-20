@@ -1011,3 +1011,47 @@ test("la Gitane peut passer une nuit sans consommer de carte Spiritisme", () => 
   assert.equal(passed.spiritismCardsRemaining, 5);
   assert.equal(passed.pendingSpiritism, null);
 });
+
+
+test("le Garde Champêtre est une fonction publique qui nécessite le Capitaine", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "simple-villageois", count: 7 },
+  ], { captainEnabled: true, gardeChampetreEnabled: true });
+  assert.equal(game.gardeChampetreEnabled, true);
+  assert.equal(game.gardeChampetreId, null);
+  assert.throws(() => createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "simple-villageois", count: 7 },
+  ], { captainEnabled: false, gardeChampetreEnabled: true }), /nécessite l’élection d’un Capitaine/);
+});
+
+test("un joueur nommé Capitaine ne peut pas conserver la fonction de Garde Champêtre", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "simple-villageois", count: 7 },
+  ], { captainEnabled: true, gardeChampetreEnabled: true });
+  const chosen = game.players[0];
+  game.phase = "captain-election";
+  game.gardeChampetreId = chosen.id;
+  game.gardeChampetreAppointedDay = 1;
+  const result = electCaptain(game, chosen.id);
+  assert.equal(result.captainId, chosen.id);
+  assert.equal(result.gardeChampetreId, null);
+});
+
+test("l'élimination du Garde Champêtre libère sa fonction", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "simple-villageois", count: 7 },
+  ], { captainEnabled: true, gardeChampetreEnabled: true });
+  const holder = game.players.find(player => player.camp === "village");
+  game.gardeChampetreId = holder.id;
+  game.gardeChampetreAppointedDay = 1;
+  game.captainId = game.players.find(player => player.id !== holder.id && player.alive).id;
+  game.phase = "day";
+  holder.votes = 2;
+  const result = resolveVote(game);
+  assert.equal(result.players.find(player => player.id === holder.id).alive, false);
+  assert.equal(result.gardeChampetreId, null);
+});
