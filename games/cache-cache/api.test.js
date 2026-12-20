@@ -18,7 +18,7 @@ test("salon distant : création, accès privé, rôles, GPS et joueur trouvé", 
   const created = await call("create", {
     name:"Test automatisé Cache-cache",
     mode:"classic", playStyle:"individual", polygon,
-    settings:{ hunterCount:1, durationMinutes:15, preparationSeconds:0, graceSeconds:30 }
+    settings:{ expectedPlayers:3, hunterCount:1, durationMinutes:15, preparationSeconds:0, graceSeconds:30 }
   });
   assert.equal(created.response.status, 200, JSON.stringify(created.data));
   const roomId = created.data.room.id;
@@ -29,6 +29,8 @@ test("salon distant : création, accès privé, rôles, GPS et joueur trouvé", 
   const joined = await Promise.all(["Chasseur test","Cachette A","Cachette B"].map(name => call("join", { code:roomCode, name })));
   joined.forEach(result => assert.equal(result.response.status, 200, JSON.stringify(result.data)));
   const [hunter, hiderA, hiderB] = joined.map(result => ({ playerToken:result.data.playerToken, playerId:result.data.player.id }));
+  const overCapacity = await call("join", { code:roomCode, name:"Joueur en trop" });
+  assert.equal(overCapacity.response.status, 409, "Le salon doit refuser les inscriptions au-delà du nombre prévu.");
 
   const denied = await call("poll", { roomId });
   assert.equal(denied.response.status, 403, "Un visiteur sans jeton ne doit pas lire le salon.");
