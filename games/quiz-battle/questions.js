@@ -51,8 +51,8 @@ export const QUESTION_BANK = [
 {category:"Internet",difficulty:"facile",prompt:"Quel symbole est utilisé dans une adresse e-mail ?",options:["#","@","&","%"],correctAnswer:"@"}
 ];
 export const CATEGORIES = [...new Set(QUESTION_BANK.map(q => q.category))].sort((a,b)=>a.localeCompare(b,"fr"));
-export function buildQuestions(categories, count) {
-  const pool = QUESTION_BANK.filter(q => !categories.length || categories.includes(q.category));
+export function buildQuestions(categories, count, extras = []) {
+  const pool = [...QUESTION_BANK, ...extras].filter(q => !categories.length || categories.includes(q.category));
   const shuffled = [...pool].sort(() => Math.random() - .5);
   const picked = Array.from({length:Math.min(count,shuffled.length)},(_,i)=>({...shuffled[i]}));
   const types = ["classic","true_false","buzzer","mystery","classic","final"];
