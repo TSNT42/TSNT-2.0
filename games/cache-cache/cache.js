@@ -6,7 +6,7 @@ const state = {
   polygon: [], drawing: false, polygonLayer: null, vertexMarkers: [], myLocationMarker: null,
   session: null, snapshot: null, liveMap: null, livePolygon: null, liveMarkers: new Map(),
   locationWatch: null, locationTimer: null, lastLocationSent: 0, soundEnabled: false, audioContext: null,
-  lastHintNumber: null, serverOffset: 0, polling: false, pollTimer: null, clockTimer: null,
+  lastHintNumber: null, manualAssignmentOpen: false, serverOffset: 0, polling: false, pollTimer: null, clockTimer: null,
 };
 const map = L.map("cache-map", { zoomControl: true }).setView([46.036, 4.066], 15);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -156,6 +156,27 @@ function renderLiveMap(snapshot) {
 function roleLabel(role) {
   return ({ hunter:"Chasseur", hider:"Joueur caché", infected:"Infecté", survivor:"Survivant", unassigned:"Participant" })[role] || role;
 }
+function renderManualAssignment(players, room) {
+  const panel = $("#manual-assignment");
+  const roles = room.mode === "infected"
+    ? [["infected","Infecté"],["survivor","Survivant"]]
+    : [["hunter","Chasseur"],["hider","Joueur caché"]];
+  const teamCount = Math.max(2, Number(room.settings?.teamCount || 2));
+  const teams = Array.from({ length: teamCount }, (_, index) => "Équipe " + (index + 1));
+  const roleOptions = role => roles.map(([value,label]) =>
+    '<option value="' + value + '"' + (role === value ? " selected" : "") + '>' + label + '</option>'
+  ).join("");
+  const teamOptions = team => '<option value="">Sans équipe</option>' + teams.map(name =>
+    '<option value="' + name + '"' + (team === name ? " selected" : "") + '>' + name + '</option>'
+  ).join("");
+  panel.innerHTML = '<strong>Répartition personnalisée</strong>' +
+    players.map(player => '<div class="cache-manual-row"><span><strong>' + escapeHtml(player.name) + '</strong></span>' +
+      '<select aria-label="Rôle de ' + escapeHtml(player.name) + '" data-manual-role="' + player.id + '">' +
+      roleOptions(player.role === "unassigned" ? roles[1][0] : player.role) + '</select>' +
+      (room.playStyle === "teams" ? '<select aria-label="Équipe de ' + escapeHtml(player.name) + '" data-manual-team="' + player.id + '">' + teamOptions(player.team) + '</select>' : '') +
+      '</div>').join("") +
+    '<p class="cache-map-status">Choisissez le rôle de chaque joueur et, en mode équipes, son équipe. Les changements ne sont appliqués qu’après enregistrement.</p>';
+}
 function renderRoom(snapshot) {
   state.snapshot = snapshot;
   state.serverOffset = Date.now() - new Date(snapshot.serverNow).getTime();
@@ -185,6 +206,11 @@ function renderRoom(snapshot) {
   } else $("#role-card").classList.add("hidden");
   const isHost = state.session.role === "organizer";
   $("#assign-online").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3);
+  $("#edit-assignments").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3);
+  const canEdit = isHost && state.manualAssignmentOpen && snapshot.room.status === "lobby" && players.length >= 3;
+  $("#manual-assignment").classList.toggle("hidden", !canEdit);
+  $("#save-manual-assignment").classList.toggle("hidden", !canEdit);
+  if (canEdit) renderManualAssignment(players, snapshot.room);
   $("#start-game").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3 || players.some(p => !p.ready || p.role === "unassigned" || p.online === false || !p.locationAllowed || Number(p.accuracyM) > 35));
   $("#pause-game").textContent = snapshot.room.status === "paused" ? "Reprendre la partie" : "Mettre en pause";
   $("#pause-game").classList.toggle("hidden", !isHost || !["running","paused"].includes(snapshot.room.status));
@@ -353,6 +379,28 @@ $("#enable-sound").addEventListener("click", async () => {
   }
   sessionStorage.setItem("tsnt-cache-sound", state.soundEnabled ? "1" : "0");
   $("#enable-sound").textContent = state.soundEnabled ? "🔔 Son activé" : "🔔 Activer le son";
+});
+$("#edit-assignments").addEventListener("click", () => {
+  state.manualAssignmentOpen = !state.manualAssignmentOpen;
+  $("#edit-assignments").textContent = state.manualAssignmentOpen ? "Fermer la modification" : "✏️ Modifier les équipes / rôles";
+  if (state.snapshot) renderRoom(state.snapshot);
+});
+$("#save-manual-assignment").addEventListener("click", async () => {
+  const players = state.snapshot?.players?.filter(p => p.status === "connected") || [];
+  const room = state.snapshot?.room;
+  if (!room || players.length < 3) return;
+  const assignments = players.map(player => ({
+    id: player.id,
+    role: $("#manual-assignment").querySelector('[data-manual-role="' + player.id + '"]')?.value,
+    team: $("#manual-assignment").querySelector('[data-manual-team="' + player.id + '"]')?.value || null,
+  }));
+  try {
+    await api("assign", { roomId: room.id, assignments });
+    state.manualAssignmentOpen = false;
+    $("#edit-assignments").textContent = "✏️ Modifier les équipes / rôles";
+    message("#gps-warning", "Composition enregistrée.");
+    await pollRoom();
+  } catch (error) { message("#gps-warning", error.message); }
 });
 $("#assign-online").addEventListener("click", async () => {
   const players = state.snapshot?.players?.filter(p => p.status === "connected") || [];
