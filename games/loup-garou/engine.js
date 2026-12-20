@@ -706,7 +706,7 @@ export function resolveNight(source) {
         let infectedWolf = null;
         for (let step = 1; step < sorted.length; step += 1) {
           const candidate = sorted[(index - step + sorted.length) % sorted.length];
-          if (attackers.has(candidate.id) && isWolf(candidate)) { infectedWolf = candidate; break; }
+          if (attackers.has(candidate.id) && candidate.alive && isWolf(candidate)) { infectedWolf = candidate; break; }
         }
         if (infectedWolf) {
           game.rustedWolfId = infectedWolf.id;
@@ -741,7 +741,7 @@ export function resolveNight(source) {
         let infectedWolf = null;
         for (let step = 1; step < sorted.length; step += 1) {
           const candidate = sorted[(index - step + sorted.length) % sorted.length];
-          if (attackers.has(candidate.id) && isWolf(candidate)) { infectedWolf = candidate; break; }
+          if (attackers.has(candidate.id) && candidate.alive && isWolf(candidate)) { infectedWolf = candidate; break; }
         }
         if (infectedWolf) {
           game.rustedWolfId = infectedWolf.id;
