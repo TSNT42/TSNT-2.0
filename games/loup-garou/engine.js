@@ -105,6 +105,7 @@ export function createGame(names, composition, options = {}) {
     players,
     hiddenCards,
     comedianRoles: comedianRoles.map((id) => ({ roleId: id, roleName: role(id).name })),
+    comedianUsedRoleIds: [],
     phase: "setup",
     day: 0,
     nightQueue: [],
@@ -220,7 +221,7 @@ export function buildInteractionContext(game, action) {
     alreadyCharmedIds: game.players.filter((player) => player.charmed).map((player) => player.id),
     forbiddenTargetIds: actor?.roleId === "salvateur" && game.lastProtectedId ? [game.lastProtectedId] : [],
     maxTargets: 2,
-    comedianRoles: (game.comedianRoles || []).filter((item) => !((actor?.comedianUsedRoleIds || []).includes(item.roleId))),
+    comedianRoles: (game.comedianRoles || []).filter((item) => !((game.comedianUsedRoleIds || []).includes(item.roleId))),
     singeHasStarted: Boolean(actor?.singeHasStarted),
     singeSeenIds: actor?.singeSeenIds || [],
     spiritismCardsRemaining: game.spiritismCardsRemaining || 0,
@@ -236,7 +237,7 @@ export function buildInteractionContext(game, action) {
 }
 
 function contextlessComedianRole(game, actor, roleId) {
-  return actor.roleId === "comedien" && (game.comedianRoles || []).some((item) => item.roleId === roleId) && !(actor.comedianUsedRoleIds || []).includes(roleId);
+  return actor.roleId === "comedien" && (game.comedianRoles || []).some((item) => item.roleId === roleId) && !(game.comedianUsedRoleIds || []).includes(roleId);
 }
 
 export function applyRoleAction(source, result, actorId) {
@@ -246,7 +247,14 @@ export function applyRoleAction(source, result, actorId) {
   const action = result.action;
   if (actor.roleId === "comedien" && result.roleId !== "comedien") {
     if (!contextlessComedianRole(game, actor, result.roleId)) throw new Error("Ce pouvoir du Comédien n’est pas disponible.");
-    actor.comedianUsedRoleIds = [...(actor.comedianUsedRoleIds || []), result.roleId];
+    game.comedianUsedRoleIds = [...(game.comedianUsedRoleIds || []), result.roleId];
+    actor.comedianUsedRoleIds = [...game.comedianUsedRoleIds];
+    if (game.comedianUsedRoleIds.length >= (game.comedianRoles || []).length) {
+      actor.roleId = "simple-villageois";
+      actor.roleName = role("simple-villageois").name + (actor.infected ? " (infecté)" : "");
+      actor.camp = actor.infected ? "loups" : "village";
+      game.history.push({ type: "comedian-finished", day: game.day, text: actor.name + " a utilisé ses trois jetons et devient Simple Villageois." });
+    }
   }
   if (result.roleId === "comedien" && action === "choose-temporary-role") {
     if (!contextlessComedianRole(game, actor, result.temporaryRoleId)) throw new Error("Le rôle temporaire choisi n’est pas disponible.");
