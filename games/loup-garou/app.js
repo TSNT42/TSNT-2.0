@@ -313,7 +313,9 @@ function persistGame() {
 function resumeSavedGame() {
   const saved = loadSession(window.localStorage);
   if (!saved) { alert("Aucune sauvegarde valide n’a été trouvée sur cet appareil."); setup(); return; }
-  game = saved.game;\n  if (!Array.isArray(game.pendingSpiritisms)) { game.pendingSpiritisms = game.pendingSpiritism ? [game.pendingSpiritism] : []; delete game.pendingSpiritism; }\n  names = saved.names; composition = saved.composition; voteMode = saved.voteMode;
+  game = saved.game;
+  if (!Array.isArray(game.pendingSpiritisms)) { game.pendingSpiritisms = game.pendingSpiritism ? [game.pendingSpiritism] : []; delete game.pendingSpiritism; }
+  names = saved.names; composition = saved.composition; voteMode = saved.voteMode;
   exchangeDurationSeconds = saved.exchangeDurationSeconds; exchangeUnlocked = saved.exchangeUnlocked; captainEnabled = saved.captainEnabled; gardeChampetreEnabled = saved.gardeChampetreEnabled ?? saved.game.gardeChampetreEnabled ?? false; comedianRoleIds = saved.comedianRoleIds || comedianRoleIds; sectarianGroups = saved.sectarianGroups || sectarianGroups;
   selectedScapegoatIds = []; selectedVoterId = null;
   renderGame();
