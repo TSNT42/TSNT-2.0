@@ -175,7 +175,7 @@ export function startNight(source) {
     } else if (entry.id === "puissante-mere-des-loups") {
       if (game.day <= 2) for (const player of living(game).filter((candidate) => candidate.roleId === entry.id)) queue.push({ roleId: entry.id, actorIds: [player.id] });
     } else if (entry.id === "loup-garou-blanc") {
-      if (game.day % 2 === 0) for (const player of living(game).filter((candidate) => candidate.roleId === entry.id)) queue.push({ roleId: entry.id, actorIds: [player.id] });
+      if (game.day % 2 === 0) for (const player of living(game).filter((candidate) => candidate.roleId === entry.id && living(game).some((other) => other.id !== candidate.id && isWolf(other)))) queue.push({ roleId: entry.id, actorIds: [player.id] });
     } else if (entry.id === "deux-soeurs" || entry.id === "trois-freres") {
       const siblings = living(game).filter((player) => player.roleId === entry.id);
       if (siblings.length) queue.push({ roleId: entry.id, actorIds: siblings.map((player) => player.id) });
@@ -183,6 +183,15 @@ export function startNight(source) {
       for (const player of living(game).filter((candidate) => candidate.roleId === entry.id)) {
         queue.push({ roleId: entry.id, actorIds: [player.id] });
       }
+    }
+  }
+  if (!queue.some((entry) => entry.roleId === "loup-garou")) {
+    const wolfActors = living(game).filter(isWolf).map((player) => player.id);
+    if (wolfActors.length) {
+      const insertAt = queue.findIndex((entry) => (role(entry.roleId)?.order ?? 999) > 50);
+      const packActions = [{ roleId: "loup-garou", actorIds: wolfActors }];
+      if (littleGirl && !game.villagePowersDisabled) packActions.push({ roleId: "petite-fille-detection", actorIds: [littleGirl.id] });
+      queue.splice(insertAt < 0 ? queue.length : insertAt, 0, ...packActions);
     }
   }
   game.nightQueue = queue;
