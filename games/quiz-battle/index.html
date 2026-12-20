@@ -19,6 +19,20 @@
     <label>Constitution des équipes<select id="team-mode"><option value="random">🎲 Répartition aléatoire équilibrée</option><option value="manual">✏️ Répartition manuelle par l'animateur</option></select></label>
     <label>Nombre de questions<select id="question-count"><option value="10">10 questions</option><option value="15" selected>15 questions</option><option value="20">20 questions</option><option value="30">30 questions</option></select></label>
     <div class="category-title">Thèmes du quiz</div><div id="category-list" class="category-list"></div>
+    <details class="custom-builder"><summary>✏️ Ajouter et conserver mes propres questions</summary>
+      <p>Les questions ajoutées sont conservées sur cet appareil et peuvent être exportées pour les réutiliser.</p>
+      <form id="custom-question-form">
+       <label>Question<input id="custom-prompt" maxlength="500" required placeholder="Ex. Quel est le surnom de notre association ?"></label>
+       <div class="field-row"><label>Catégorie<input id="custom-category" maxlength="40" value="Personnalisé" required></label><label>Difficulté<select id="custom-difficulty"><option value="facile">Facile</option><option value="normal" selected>Normale</option><option value="difficile">Difficile</option></select></label></div>
+       <div class="field-row"><label>Réponse A<input id="custom-a" required></label><label>Réponse B<input id="custom-b" required></label></div>
+       <div class="field-row"><label>Réponse C<input id="custom-c" required></label><label>Réponse D<input id="custom-d" required></label></div>
+       <label>Bonne réponse<select id="custom-correct" required><option value="0">Réponse A</option><option value="1">Réponse B</option><option value="2">Réponse C</option><option value="3">Réponse D</option></select></label>
+       <label>Explication facultative<input id="custom-explanation" maxlength="500"></label>
+       <button class="secondary-btn" type="submit">＋ Ajouter cette question</button>
+      </form>
+      <div class="custom-tools"><span id="custom-count">0 question personnelle</span><label class="file-import">Importer JSON<input id="custom-import" type="file" accept=".json,application/json"></label><button id="custom-export" type="button" class="secondary-btn">Exporter mes questions</button></div>
+      <div id="custom-question-list" class="custom-question-list"></div>
+    </details>
     <button class="primary-btn red-btn full" type="submit">🚀 Créer ma Quiz Battle</button><p class="form-note">Aucun compte nécessaire pour les joueurs.</p>
    </form>
   </article>
