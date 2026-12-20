@@ -320,7 +320,7 @@ Deno.serve(async req => {
       const { data: players = [] } = await db.from("cache_players").select("id,role,ready,location_allowed,location_updated_at,last_seen_at").eq("room_id", roomId).eq("status", "connected");
       const expectedPlayers = Number(room.settings?.expectedPlayers || 0);
       if (players.length < 3 || (expectedPlayers > 0 && players.length !== expectedPlayers) || players.some((p: any) => !p.ready || !p.location_allowed ||
-        !p.location_updated_at || Date.now() - new Date(p.location_updated_at).getTime() > 120000 || !p.last_seen_at || Date.now() - new Date(p.last_seen_at).getTime() > 30000 ||
+        !p.location_updated_at || Date.now() - new Date(p.location_updated_at).getTime() > 120000 || !p.last_seen_at || Date.now() - new Date(p.last_seen_at).getTime() > 30000 || Number(p.accuracy_m) > 35 ||
         !["hunter", "hider", "infected", "survivor"].includes(p.role))) {
         return fail(expectedPlayers > 0 && players.length !== expectedPlayers ? "Tous les joueurs prévus doivent avoir rejoint la partie." : "Tous les joueurs doivent avoir un rôle, autoriser le GPS et être prêts.");
       }
