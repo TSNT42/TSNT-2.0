@@ -1,0 +1,9 @@
+{
+  "name": "tsnt-games-cache-cache",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test engine.test.js",
+    "test:api": "node --test api.test.js"
+  }
+}

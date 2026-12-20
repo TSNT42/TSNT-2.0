@@ -1,5 +1,5 @@
-const CACHE="tsnt-app-v44";
-const CORE=["./","./index.html","./style.css","./app.js","./accounting.js","./accounting.css","./manifest.webmanifest","./assets/icon.svg","./assets/logo.png","./assets/apple-touch-icon.png","./games/loup-garou/","./games/loup-garou/index.html","./games/loup-garou/game.css","./games/loup-garou/interaction.css","./games/loup-garou/app.js","./games/loup-garou/engine.js","./games/loup-garou/roles.js","./games/loup-garou/roles-anniversary.js","./games/loup-garou/interactions.js","./games/loup-garou/interaction-ui.js","./games/loup-garou/seating.js","./games/loup-garou/session-store.js"];
+const CACHE="tsnt-app-v49";
+const CORE=["./","./index.html","./style.css","./app.js","./accounting.js","./accounting.css","./manifest.webmanifest","./assets/icon.svg","./assets/logo.png","./assets/apple-touch-icon.png","./games/loup-garou/","./games/loup-garou/index.html","./games/loup-garou/game.css","./games/loup-garou/interaction.css","./games/loup-garou/app.js","./games/loup-garou/engine.js","./games/loup-garou/roles.js","./games/loup-garou/roles-anniversary.js","./games/loup-garou/interactions.js","./games/loup-garou/interaction-ui.js","./games/loup-garou/seating.js","./games/loup-garou/session-store.js","./games/cache-cache/","./games/cache-cache/index.html","./games/cache-cache/cache.css","./games/cache-cache/cache.js","./games/cache-cache/config.js","./games/cache-cache/engine.js"];
 
 self.addEventListener("install",event=>{
   event.waitUntil((async()=>{

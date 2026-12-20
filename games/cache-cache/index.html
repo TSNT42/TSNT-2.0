@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173b32">
+  <meta name="description" content="Prépare et joue au Cache-cache avec TSNT Games.">
+  <title>Cache-cache — TSNT Games</title>
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="./cache.css">
+</head>
+<body class="cache-page">
+  <header class="cache-header">
+    <a href="../../" class="cache-brand">← TSNT Games</a>
+    <div><span class="cache-mark">📍</span><strong>CACHE-CACHE</strong></div>
+    <span class="cache-version">BÊTA</span>
+  </header>
+  <main class="cache-main">
+    <section class="cache-intro">
+      <div class="eyebrow">TSNT GAMES · JEU EN PLEIN AIR</div>
+      <h1>Prêts à vous cacher ?</h1>
+      <p>Créez un salon, invitez les joueurs avec un code et jouez chacun sur votre téléphone.</p>
+    </section>
+
+    <section class="cache-panel" id="join-panel">
+      <div class="cache-step-title"><span>↗</span><div><h2>Rejoindre une partie</h2><p>Chaque joueur rejoint depuis son propre téléphone.</p></div></div>
+      <div class="cache-form-grid">
+        <label>Code de la partie<input id="join-code" maxlength="8" placeholder="ABC234DE" autocapitalize="characters" autocomplete="off"></label>
+        <label>Ton prénom ou pseudo<input id="join-name" maxlength="30" placeholder="Ex. Alex" autocomplete="nickname"></label>
+      </div>
+      <label class="cache-consent"><input id="location-consent" type="checkbox"> J’accepte de partager ma position uniquement avec l’organisateur et les chasseurs pendant la partie. Elle sera supprimée à la fin. Si je suis mineur, j’ai l’accord de mon responsable légal.</label>
+      <button class="cache-button cache-button-primary" id="join-room" type="button">Rejoindre le salon</button>
+      <p id="join-message" class="cache-message" role="status"></p>
+    </section>
+
+    <section class="cache-panel" id="setup-panel">
+      <div class="cache-step-title"><span>1</span><div><h2>Créer une partie</h2><p>L'organisateur configure le terrain et les règles.</p></div></div>
+      <div class="cache-form-grid">
+        <label>Nom de la partie<input id="game-name" maxlength="50" value="Cache-cache TSNT"></label>
+        <label>Mode de jeu<select id="game-mode"><option value="classic">🏃 Classique</option><option value="infected">🧟 Infecté</option></select></label>
+        <label>Organisation<select id="play-style"><option value="individual">Joueurs individuels</option><option value="teams">Par équipes</option></select></label>
+        <label>Nombre de joueurs attendus<input id="expected-players" type="number" min="3" max="40" value="6"></label>
+        <label>Durée de la partie<select id="duration"><option value="10">10 minutes</option><option value="15" selected>15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 heure</option></select></label>
+        <label id="hunter-count-wrap">Nombre de chasseurs<input id="hunter-count" type="number" min="1" max="20" value="2"></label>
+        <label id="team-count-wrap" class="hidden">Nombre d'équipes<input id="team-count" type="number" min="2" max="10" value="2"></label>
+        <label id="hunter-team-count-wrap" class="hidden">Équipes de chasseurs<input id="hunter-team-count" type="number" min="1" max="9" value="1"></label>
+        <label id="infected-count-wrap" class="hidden">Infectés au départ<input id="infected-count" type="number" min="1" max="20" value="1"></label>
+        <label>Temps de préparation<select id="prep-time"><option value="30">30 secondes</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select></label>
+        <label>Temps de tolérance hors zone<select id="grace-time"><option value="15">15 secondes</option><option value="30" selected>30 secondes</option><option value="45">45 secondes</option><option value="60">1 minute</option></select></label>
+      </div>
+      <div class="cache-step-title cache-player-heading"><span>2</span><div><h2>Définir le terrain</h2><p>Déplacez la carte sur votre lieu de jeu, puis dessinez le périmètre autorisé.</p></div></div>
+      <div class="cache-map-toolbar"><button class="cache-button cache-button-light" id="locate-me" type="button">◎ Me localiser</button><button class="cache-button cache-button-light" id="draw-zone" type="button">✏️ Dessiner la zone</button><button class="cache-button cache-button-light" id="undo-point" type="button">↶ Annuler point</button><button class="cache-button cache-button-danger" id="clear-zone" type="button">Effacer</button></div>
+      <div id="cache-map" role="application" aria-label="Carte pour définir le terrain de jeu"></div>
+      <p id="map-status" class="cache-map-status">Carte OpenStreetMap · Dessinez au moins trois points pour délimiter le terrain.</p>
+      <div class="cache-note"><strong>⚠️ Sécurité :</strong> choisissez uniquement un espace où les participants peuvent circuler sans danger. Évitez les routes, parkings ouverts, cours d'eau et propriétés privées. La carte ne remplace pas la surveillance d'un adulte.</div>
+      <button class="cache-button cache-button-primary cache-create-button" id="create-room" type="button">Créer le salon et obtenir un code</button>
+      <p id="setup-message" class="cache-message" role="status"></p>
+    </section>
+
+    <section class="cache-panel hidden" id="room-panel" aria-live="polite">
+      <div class="cache-room-heading"><div><div class="eyebrow">SALON DE JEU</div><h2 id="room-title">Partie Cache-cache</h2></div><div class="cache-room-code"><small>CODE À PARTAGER</small><strong id="room-code">------</strong></div></div>
+      <p id="room-status" class="cache-map-status">En attente des joueurs…</p>
+      <div id="role-card" class="cache-role-card hidden"></div>
+      <div class="cache-game-info">
+        <div><small>Prochain indice</small><strong id="hint-countdown">--:--</strong></div>
+        <div><small>Temps de partie</small><strong id="game-countdown">--:--</strong></div>
+        <div><small>Joueurs en jeu</small><strong id="players-count">0</strong></div>
+      </div>
+      <div class="cache-room-actions">
+        <button class="cache-button cache-button-light hidden" id="enable-gps" type="button">◎ Activer ma localisation</button>
+        <button class="cache-button cache-button-light hidden" id="enable-sound" type="button">🔔 Activer le son</button>
+        <label id="sound-volume-wrap" class="cache-volume hidden">Volume du signal <input id="sound-volume" type="range" min="0" max="100" step="5" value="65"></label>
+        <button class="cache-button cache-button-secondary hidden" id="ready-toggle" type="button">Je suis prêt</button>
+        <button class="cache-button cache-button-secondary hidden" id="assign-online" type="button">🎲 Répartir au hasard</button>
+        <button class="cache-button cache-button-light hidden" id="edit-assignments" type="button">✏️ Modifier les équipes / rôles</button>
+        <button class="cache-button cache-button-primary hidden" id="start-game" type="button">Lancer la partie</button>
+        <button class="cache-button cache-button-light hidden" id="pause-game" type="button">Mettre en pause</button>
+        <button class="cache-button cache-button-danger hidden" id="finish-game" type="button">Terminer la partie</button>
+        <button class="cache-button cache-button-light" id="refresh-room" type="button">Actualiser</button>
+        <button class="cache-button cache-button-danger" id="leave-room" type="button">Quitter le salon</button>
+      </div>
+      <div id="manual-assignment" class="cache-preview hidden"></div>
+      <button class="cache-button cache-button-primary hidden" id="save-manual-assignment" type="button">Enregistrer la composition</button>
+      <div id="room-players" class="cache-player-list"></div>
+      <section class="cache-history"><h3>Historique de la partie</h3><div id="game-history"><p class="cache-empty">Aucune action enregistrée pour le moment.</p></div></section>
+      <div id="hunter-list" class="cache-player-list"></div>
+      <div id="live-map-wrap" class="hidden"><h3>Carte des joueurs recherchés</h3><div id="live-map"></div></div>
+      <p id="gps-warning" class="cache-message" role="status"></p>
+      <p class="cache-note">La localisation fonctionne lorsque le navigateur autorise le GPS et reste actif. En arrière-plan ou écran verrouillé, iOS et Android peuvent suspendre les mises à jour et les sons.</p>
+    </section>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script type="module" src="./cache.js"></script>
+</body>
+</html>
