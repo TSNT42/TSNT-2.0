@@ -25,6 +25,7 @@ function settings() {
     hunterCount: $("#play-style").value === "teams" ? Math.max(1, Number($("#hunter-team-count").value) || 1) : Math.max(1, Number($("#hunter-count").value) || 1),
     teamCount: Math.max(2, Number($("#team-count").value) || 2),
     initialInfected: Math.max(1, Number($("#infected-count").value) || 1),
+    expectedPlayers: Math.max(3, Math.min(40, Number($("#expected-players").value) || 6)),
     durationMinutes: Number($("#duration").value),
     preparationSeconds: Number($("#prep-time").value),
     graceSeconds: Number($("#grace-time").value),
@@ -181,7 +182,9 @@ function renderRoom(snapshot) {
   $("#room-title").textContent = snapshot.room.name;
   $("#room-status").textContent = snapshot.room.status === "lobby" ? "🟢 Salon ouvert · en attente des joueurs" :
     snapshot.room.status === "running" ? "🏃 Partie en cours" : snapshot.room.status === "paused" ? "⏸️ Partie en pause" : "🏁 Partie terminée";
-  $("#players-count").textContent = String(players.filter(p => p.status === "connected").length);
+  const connectedCount = players.filter(p => p.status === "connected").length;
+  const expectedCount = Number(snapshot.room.settings?.expectedPlayers || 0);
+  $("#players-count").textContent = expectedCount ? connectedCount + "/" + expectedCount : String(connectedCount);
   $("#room-players").innerHTML = players.map(p => {
     const ageSeconds = p.locationUpdatedAt ? Math.max(0, Math.round((Date.now() - new Date(p.locationUpdatedAt).getTime()) / 1000)) : null;
     const readiness = p.online === false ? "⚫ Hors ligne" : ageSeconds !== null && ageSeconds > 20 ? "📡 Position ancienne" : Number(p.accuracyM) > 35 ? "⚠️ GPS imprécis" : p.ready ? "✅ Prêt" : p.locationAllowed ? "📍 GPS activé" : "⌛ GPS à activer";
@@ -229,7 +232,7 @@ function renderRoom(snapshot) {
   $("#manual-assignment").classList.toggle("hidden", !canEdit);
   $("#save-manual-assignment").classList.toggle("hidden", !canEdit);
   if (canEdit) renderManualAssignment(players, snapshot.room);
-  $("#start-game").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3 || players.some(p => !p.ready || p.role === "unassigned" || p.online === false || !p.locationAllowed || Number(p.accuracyM) > 35));
+  $("#start-game").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3 || (expectedCount > 0 && connectedCount !== expectedCount) || players.some(p => !p.ready || p.role === "unassigned" || p.online === false || !p.locationAllowed || Number(p.accuracyM) > 35));
   $("#pause-game").textContent = snapshot.room.status === "paused" ? "Reprendre la partie" : "Mettre en pause";
   $("#pause-game").classList.toggle("hidden", !isHost || !["running","paused"].includes(snapshot.room.status));
   $("#finish-game").classList.toggle("hidden", !isHost || snapshot.room.status === "finished");
