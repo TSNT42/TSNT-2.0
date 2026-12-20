@@ -1341,3 +1341,31 @@ test("la Servante qui hérite du Salvateur réinitialise sa dernière cible prot
   assert.equal(game.players.find(player => player.id === servant.id).roleId, "salvateur");
   assert.equal(game.lastProtectedId, null);
 });
+
+
+test("le Loup-Garou Blanc seul peut encore participer à l'attaque collective", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou-blanc", count: 1 },
+    { roleId: "simple-villageois", count: 7 },
+  ], { captainEnabled: false });
+  const whiteWolf = game.players.find(player => player.roleId === "loup-garou-blanc");
+  const night = startNight(game);
+  const packAction = night.nightQueue.find(action => action.roleId === "loup-garou");
+  assert.ok(packAction);
+  assert.ok(packAction.actorIds.includes(whiteWolf.id));
+  const target = night.players.find(player => player.id !== whiteWolf.id && player.alive);
+  const result = applyRoleAction(night, { roleId: "loup-garou", action: "wolf-attack", targetId: target.id }, whiteWolf.id);
+  assert.equal(result.night.wolfVictimId, target.id);
+});
+
+test("le Loup-Garou Blanc seul ne reçoit pas une attaque solo sans autre loup à éliminer", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou-blanc", count: 1 },
+    { roleId: "simple-villageois", count: 7 },
+  ], { captainEnabled: false });
+  game.day = 1;
+  const night = startNight(game);
+  assert.equal(night.day, 2);
+  assert.equal(night.nightQueue.some(action => action.roleId === "loup-garou-blanc"), false);
+  assert.ok(night.nightQueue.some(action => action.roleId === "loup-garou"));
+});
