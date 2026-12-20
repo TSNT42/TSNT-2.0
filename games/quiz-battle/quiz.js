@@ -2,7 +2,7 @@ import { QUESTION_BANK, CATEGORIES, buildQuestions } from "./questions.js";
 const API = "https://btitquxwtprlpngzclnx.supabase.co/functions/v1/quiz-battle-api";
 const KEY = "sb_publishable_xLCKTso6eMPaMRrHlnAoRQ_29t_3CyG";
 const $ = s => document.querySelector(s);
-const state = { session:null, snapshot:null, poll:null, clock:null, sound:true, audio:null, publicMode:false, publicCode:null, submitted:false, autoRevealFor:null, localQuestions:[], localIndex:0, localBuzzTeamId:null, localAttemptedTeams:[] };
+const state = { session:null, snapshot:null, poll:null, clock:null, sound:true, audio:null, publicMode:false, publicCode:null, submitted:false, autoRevealFor:null, localQuestions:[], localIndex:0, localBuzzTeamId:null, localAttemptedTeams:[], localAdvanceFor:null };
 const colors = ["#ef4444","#2878e5","#16a36a","#9256d8","#f59e0b","#ec4899"];
 let customQuestions=[];
 try{customQuestions=JSON.parse(localStorage.getItem("tsnt-quiz-custom-questions")||"[]");if(!Array.isArray(customQuestions))customQuestions=[];}catch{customQuestions=[];}
@@ -141,7 +141,7 @@ function renderGame(s){
    }else{
     state.localAttemptedTeams.push(id);
     state.localFeedback="Raté pour "+team.name+" ! À l’autre équipe de jouer.";$("#answer-feedback").textContent=state.localFeedback;
-    if(teams.every(t=>state.localAttemptedTeams.includes(t.id))){s.room.revealed=true;s.room.questionDeadline=null;state.localFeedback="Personne n’a trouvé ! ";$("#answer-feedback").textContent=state.localFeedback+"La bonne réponse était : "+q.correctAnswer;}
+    if(teams.every(t=>state.localAttemptedTeams.includes(t.id))){s.room.revealed=true;s.room.questionDeadline=null;state.localFeedback="Personne n’a trouvé ! ";$("#answer-feedback").textContent=state.localFeedback+"La bonne réponse était : "+q.correctAnswer;if(state.localAdvanceFor!==q.id){state.localAdvanceFor=q.id;setTimeout(()=>{const current=state.snapshot;if(state.session?.localMode&&current?.question?.id===q.id&&current.room?.status==="running"&&current.room.revealed)action("next");},2500);}}
     playTone(220,.2);
    }
    renderRoom();
