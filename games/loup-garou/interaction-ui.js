@@ -1,6 +1,6 @@
 /**
- * Interface plein écran des actions secrètes de rôle.
- * Le téléphone est présenté au joueur concerné puis rendu au maître du jeu.
+ * Interface guidée par le narrateur pour les actions secrètes.
+ * Le narrateur lit la consigne, observe le geste du joueur et enregistre son choix.
  */
 
 import { createInteractionSession } from "./interactions.js";
@@ -44,20 +44,20 @@ export function mountRoleInteraction(root, {
 
     root.innerHTML = `<section class="lg-private-screen" aria-label="Interaction secrète">
       <header class="lg-private-top">
-        <span class="lg-night-indicator"><i></i> ACTION SECRÈTE</span>
+        <span class="lg-night-indicator"><i></i> ACTION DU NARRATEUR</span>
         <span class="lg-step-count">${view.stepNumber} / ${view.stepCount}</span>
       </header>
       <div class="lg-private-content">
         <div class="lg-role-emblem" aria-hidden="true">${icon}</div>
         <p class="lg-private-eyebrow">${escapeHtml(view.title)}</p>
-        <p class="lg-private-intro">${escapeHtml(view.intro ?? "")}</p>
+        <p class="lg-private-intro">Lis la consigne au joueur concerné, observe son geste ou sa réponse, puis sélectionne son choix ici.</p>
         <h1>${escapeHtml(view.stepTitle)}</h1>
         <p class="lg-private-description">${escapeHtml(view.description)}</p>
         <div class="lg-choice-list ${view.multiple ? "is-multiple" : ""}">${options}</div>
-        <p class="lg-private-hint">${view.multiple ? "Sélectionnez les joueurs souhaités." : "Touchez votre choix pour le sélectionner."}</p>
+        <p class="lg-private-hint">${view.multiple ? "Le narrateur sélectionne les joueurs indiqués." : "Le narrateur enregistre le choix du joueur."}</p>
       </div>
       <footer class="lg-private-footer">
-        <button class="lg-secondary-button" type="button" data-cancel>Retour au maître du jeu</button>
+        <button class="lg-secondary-button" type="button" data-cancel>Annuler et revenir à la table</button>
         <button class="lg-primary-button" type="button" data-next>Valider <span aria-hidden="true">→</span></button>
       </footer>
     </section>`;
@@ -96,7 +96,7 @@ export function mountRoleInteraction(root, {
           <div class="lg-finished-seal">✓</div>
           <p class="lg-private-eyebrow">ACTION ENREGISTRÉE</p>
           <h1>Merci.</h1>
-          <p class="lg-private-description">${escapeHtml(result.privateMessage ?? "Votre choix a bien été enregistré. Rendez le téléphone au maître du jeu.")}</p>
+          <p class="lg-private-description">${escapeHtml(result.privateMessage ?? "Le choix a bien été enregistré. Le narrateur peut poursuivre la nuit.")}</p>
           <button class="lg-primary-button" type="button" data-return>Continuer la partie →</button>
         </section>`;
         root.querySelector("[data-return]")?.addEventListener("click", () => onComplete(result));
