@@ -22,7 +22,7 @@ function settings() {
   return {
     mode: $("#game-mode").value,
     playStyle: $("#play-style").value,
-    hunterCount: Math.max(1, Number($("#hunter-count").value) || 1),
+    hunterCount: $("#play-style").value === "teams" ? Math.max(1, Number($("#hunter-team-count").value) || 1) : Math.max(1, Number($("#hunter-count").value) || 1),
     teamCount: Math.max(2, Number($("#team-count").value) || 2),
     initialInfected: Math.max(1, Number($("#infected-count").value) || 1),
     durationMinutes: Number($("#duration").value),
@@ -36,6 +36,7 @@ function updateSettings() {
   $("#infected-count-wrap").classList.toggle("hidden", !infected);
   $("#hunter-count-wrap").classList.toggle("hidden", infected || teams);
   $("#team-count-wrap").classList.toggle("hidden", !teams);
+  $("#hunter-team-count-wrap").classList.toggle("hidden", !teams || infected);
 }
 async function api(action, body = {}, session = state.session) {
   const headers = { "Content-Type": "application/json", apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}` };
@@ -184,8 +185,8 @@ function renderRoom(snapshot) {
     $("#live-map-wrap").classList.toggle("hidden", !hunter);
     renderLiveMap(snapshot);
   } else $("#live-map-wrap").classList.add("hidden");
-  const winner = getWinner(players, snapshot.room.mode, false);
-  if (winner && snapshot.room.status === "running") {
+  const winner = snapshot.winner || getWinner(players, snapshot.room.mode, snapshot.room.finishedReason === "time");
+  if (winner && ["running","finished"].includes(snapshot.room.status)) {
     $("#room-status").textContent = winner === "hunters" || winner === "infected" ? "🏆 Victoire des chasseurs / infectés !" : "🏆 Victoire des joueurs cachés / survivants !";
   }
   if (snapshot.room.status === "finished") $("#room-status").textContent = "🏁 Partie terminée · consultez le bilan des joueurs ci-dessus.";
@@ -303,7 +304,7 @@ $("#create-room").addEventListener("click", async () => {
 $("#join-room").addEventListener("click", async () => {
   const code = $("#join-code").value.trim().toUpperCase();
   const name = $("#join-name").value.trim();
-  if (code.length !== 6 || !name) return message("#join-message", "Renseigne le code à 6 caractères et ton prénom.");
+  if (code.length !== 8 || !name) return message("#join-message", "Renseigne le code à 8 caractères et ton prénom.");
   $("#join-room").disabled = true; message("#join-message", "Connexion au salon…");
   try {
     const result = await api("join", { code, name }, null);
