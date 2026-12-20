@@ -1274,3 +1274,51 @@ test("la seconde attaque du Grand Méchant Loup déclenche l'épée rouillée du
   const result = resolveNight(game);
   assert.equal(result.rustedWolfId, wolves[1].id);
 });
+
+
+test("l'épée rouillée du Chevalier s'active aussi après une élimination par le village", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "chevalier-epee-rouillee", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false });
+  const knight = game.players.find(player => player.roleId === "chevalier-epee-rouillee");
+  const wolf = game.players.find(player => player.roleId === "loup-garou");
+  knight.votes = 2;
+  game.phase = "day";
+  const result = resolveVote(game);
+  assert.equal(result.rustedWolfId, wolf.id);
+});
+
+test("la Servante qui prend le rôle du Chevalier hérite de son pouvoir au lieu de déclencher l'épée", () => {
+  let game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "servante-devouee", count: 1 },
+    { roleId: "chevalier-epee-rouillee", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const servant = game.players.find(player => player.roleId === "servante-devouee");
+  const knight = game.players.find(player => player.roleId === "chevalier-epee-rouillee");
+  knight.votes = 1;
+  game.phase = "day";
+  game = resolveVote(game);
+  game = resolveServanteChoice(game, true);
+  assert.equal(game.players.find(player => player.id === servant.id).roleId, "chevalier-epee-rouillee");
+  assert.equal(game.rustedWolfId, undefined);
+});
+
+test("la Servante qui refuse le rôle du Chevalier déclenche son épée rouillée", () => {
+  let game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "servante-devouee", count: 1 },
+    { roleId: "chevalier-epee-rouillee", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false });
+  const knight = game.players.find(player => player.roleId === "chevalier-epee-rouillee");
+  const wolf = game.players.find(player => player.roleId === "loup-garou");
+  knight.votes = 1;
+  game.phase = "day";
+  game = resolveVote(game);
+  game = resolveServanteChoice(game, false);
+  assert.equal(game.rustedWolfId, wolf.id);
+});
