@@ -22,6 +22,9 @@ const state = {
   exchangeUnlocked: false,
   exchangeRemainingSeconds: 42,
   captainEnabled: true,
+  gardeChampetreEnabled: true,
+  comedianRoleIds: ["voyante", "renard", "corbeau"],
+  sectarianGroups: { Ana: "A", "Léo": "B" },
 };
 
 test("snapshot versionné conserve les données nécessaires à la reprise", () => {
@@ -60,4 +63,12 @@ test("la suppression efface la sauvegarde", () => {
 
 test("les sessions incomplètes sont rejetées", () => {
   assert.equal(validateSessionSnapshot({ schemaVersion: 1, savedAt: 1 }), false);
+});
+
+
+test("la sauvegarde conserve les options avancées de préparation", () => {
+  const snapshot = createSessionSnapshot(state, 1234);
+  assert.equal(snapshot.gardeChampetreEnabled, true);
+  assert.deepEqual(snapshot.comedianRoleIds, ["voyante", "renard", "corbeau"]);
+  assert.deepEqual(snapshot.sectarianGroups, { Ana: "A", "Léo": "B" });
 });
