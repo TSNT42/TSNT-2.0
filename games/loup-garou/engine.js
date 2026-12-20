@@ -593,6 +593,7 @@ export function resolveServanteChoice(source, takeRole) {
     if (inherited.roleId === "sorciere") servant.potions = { save: true, kill: true };
     else delete servant.potions;
     servant.ancientLives = inherited.roleId === "ancien" ? 1 : 0;
+    if (inherited.roleId === "salvateur") game.lastProtectedId = null;
     victim.roleId = "servante-devouee";
     victim.roleName = role("servante-devouee")?.name || "Servante Dévouée";
     victim.camp = "village";
