@@ -1074,3 +1074,12 @@ test("la Gitane ne peut pas écraser une séance de Spiritisme encore en attente
   const first = applyRoleAction(night, { roleId: "gitane", action: "use-spiritism", targetId: spirite.id }, gitane.id);
   assert.throws(() => applyRoleAction(first, { roleId: "gitane", action: "use-spiritism", targetId: spirite.id }, gitane.id), /séance de Spiritisme en cours/);
 });
+
+
+test("la composition conseillée respecte les seuils officiels de Loups-Garous", () => {
+  const expected = new Map([[8, 2], [9, 2], [10, 2], [11, 2], [12, 3], [13, 3], [14, 3], [15, 3], [16, 3], [17, 3], [18, 3]]);
+  for (const [players, wolves] of expected) {
+    const composition = suggestComposition(players);
+    assert.equal(composition.find(item => item.roleId === "loup-garou").count, wolves, "joueurs : " + players);
+  }
+});
