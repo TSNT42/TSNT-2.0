@@ -29,6 +29,9 @@ function renderTeams(teams){
  return (teams||[]).map(t=>'<div class="team-card" style="--team:'+t.color+'"><strong>'+escapeHtml(t.name)+'</strong><small>'+Number(t.score||0)+' points</small></div>').join("");
 }
 function renderLobby(s){
+ $("#start-panel").classList.toggle("hidden",state.session.role!=="organizer");
+ $("#start-game").disabled=s.players.length<2;
+ $("#start-game").textContent=s.players.length<2?"En attente de 2 joueurs minimum":"🚀 Lancer la Quiz Battle";
  $("#lobby-teams").innerHTML=renderTeams(s.teams);
  $("#player-total").textContent=s.players.length+" joueur"+(s.players.length>1?"s":"");
  const manual=state.session.role==="organizer"&&state.session.teamMode==="manual";
