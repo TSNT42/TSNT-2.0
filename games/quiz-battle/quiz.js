@@ -97,6 +97,7 @@ function scoreBoard(s){
 }
 function renderRoom(){
  const s=state.snapshot;if(!s)return;
+ document.body.classList.toggle("local-duel-active",Boolean(state.session?.localMode&&["running","paused"].includes(s.room.status)));
  $("#room-name").textContent=s.room.name;$("#room-code").textContent=s.room.code;
  $("#lobby-panel").classList.toggle("hidden",s.room.status!=="lobby");
  $("#game-panel").classList.toggle("hidden",!["running","paused"].includes(s.room.status));
