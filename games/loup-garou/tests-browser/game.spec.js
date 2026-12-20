@@ -10,6 +10,8 @@ test("préparer une partie et réaliser une interaction privée", async ({ page 
   await expect(page.locator(".phase-chip")).toHaveText("PRÉPARATION");
   await page.locator("#begin-night").click();
   await expect(page.locator(".phase-chip")).toHaveText("LA NUIT");
+  const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(horizontalOverflow).toBe(false);
   await expect(page.locator("#interact")).toBeVisible();
 
   await page.locator("#interact").click();
