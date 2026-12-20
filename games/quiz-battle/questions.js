@@ -73,7 +73,7 @@ export function buildQuestions(categories, count, extras = [], difficulty = "all
     if(type==="true_false"){
       const candidate=Math.random()<.5?originalAnswer:(cleanOptions.filter(option=>option!==originalAnswer)[Math.floor(Math.random()*Math.max(1,cleanOptions.length-1))]||originalAnswer);
       const isTrue=candidate===originalAnswer;
-      prompt="Vrai ou faux : « "+candidate+" » est la bonne réponse à la question : "+q.prompt;
+      prompt="Vrai ou faux : « "+candidate+" » répond à : "+q.prompt;
       options=["Vrai","Faux"];answer=isTrue?"Vrai":"Faux";
       explanation="La réponse attendue à la question était : "+originalAnswer+".";
     }
