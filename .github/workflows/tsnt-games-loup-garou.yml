@@ -3,6 +3,7 @@ name: TSNT Games — Loup-Garou
 on:
   push:
     branches:
+      - main
       - feature/tsnt-games-loup-garou
     paths:
       - "games/loup-garou/**"
@@ -27,3 +28,9 @@ jobs:
       - run: node --check app.js
       - run: node --check engine.js
       - run: node --check interactions.js
+      - name: Install browser test runner
+        run: npm install --no-save @playwright/test
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run mobile browser acceptance tests
+        run: npm run test:e2e
