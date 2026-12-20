@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173b32">
+  <meta name="description" content="Prépare une partie de Cache-cache avec TSNT Games.">
+  <title>Cache-cache — TSNT Games</title>
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="./cache.css">
+</head>
+<body class="cache-page">
+  <header class="cache-header">
+    <a href="../../" class="cache-brand">← TSNT Games</a>
+    <div><span class="cache-mark">📍</span><strong>CACHE-CACHE</strong></div>
+    <span class="cache-version">BÊTA</span>
+  </header>
+  <main class="cache-main">
+    <section class="cache-intro">
+      <div class="eyebrow">TSNT GAMES · JEU EN PLEIN AIR</div>
+      <h1>Prêts à vous cacher ?</h1>
+      <p>Préparez votre terrain, choisissez votre mode et lancez la partie.</p>
+    </section>
+    <section class="cache-panel" id="setup-panel">
+      <div class="cache-step-title"><span>1</span><div><h2>Préparer la partie</h2><p>Les réglages peuvent être modifiés avant le départ.</p></div></div>
+      <div class="cache-form-grid">
+        <label>Nom de la partie<input id="game-name" maxlength="50" value="Cache-cache TSNT"></label>
+        <label>Mode de jeu<select id="game-mode"><option value="classic">🏃 Classique</option><option value="infected">🧟 Infecté</option></select></label>
+        <label>Organisation<select id="play-style"><option value="individual">Joueurs individuels</option><option value="teams">Par équipes</option></select></label>
+        <label>Durée de la partie<select id="duration"><option value="10">10 minutes</option><option value="15" selected>15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 heure</option></select></label>
+        <label id="hunter-count-wrap">Nombre de chasseurs<input id="hunter-count" type="number" min="1" max="20" value="2"></label>
+        <label id="team-count-wrap" class="hidden">Nombre d'équipes<input id="team-count" type="number" min="2" max="10" value="2"></label>
+        <label id="infected-count-wrap" class="hidden">Infectés au départ<input id="infected-count" type="number" min="1" max="20" value="1"></label>
+        <label>Temps de préparation<select id="prep-time"><option value="30">30 secondes</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select></label>
+        <label>Temps de tolérance hors zone<select id="grace-time"><option value="15">15 secondes</option><option value="30" selected>30 secondes</option><option value="45">45 secondes</option><option value="60">1 minute</option></select></label>
+      </div>
+      <div class="cache-step-title cache-player-heading"><span>2</span><div><h2>Les joueurs</h2><p>Ajoutez les participants avant de répartir les rôles.</p></div></div>
+      <div class="cache-add-player"><input id="player-name" maxlength="30" placeholder="Prénom du joueur"><button class="cache-button cache-button-light" id="add-player" type="button">+ Ajouter</button></div>
+      <div id="players-list" class="cache-player-list"><p class="cache-empty">Ajoutez au moins 3 joueurs pour commencer.</p></div>
+      <div class="cache-actions"><button class="cache-button cache-button-secondary" id="random-teams" type="button">🎲 Répartir les équipes</button><button class="cache-button cache-button-primary" id="assign-roles" type="button">Répartir les rôles</button></div>
+      <div id="assignment-preview" class="cache-preview hidden" aria-live="polite"></div>
+    </section>
+    <section class="cache-panel">
+      <div class="cache-step-title"><span>3</span><div><h2>Définir le terrain</h2><p>Déplacez la carte sur votre lieu de jeu, puis dessinez le périmètre autorisé.</p></div></div>
+      <div class="cache-map-toolbar"><button class="cache-button cache-button-light" id="locate-me" type="button">◎ Me localiser</button><button class="cache-button cache-button-light" id="draw-zone" type="button">✏️ Dessiner la zone</button><button class="cache-button cache-button-light" id="undo-point" type="button">↶ Annuler point</button><button class="cache-button cache-button-danger" id="clear-zone" type="button">Effacer</button></div>
+      <div id="cache-map" role="application" aria-label="Carte pour définir le terrain de jeu"></div>
+      <p id="map-status" class="cache-map-status">Carte OpenStreetMap · Appuyez sur « Dessiner la zone », puis placez au moins trois points.</p>
+      <div class="cache-note"><strong>⚠️ Sécurité :</strong> choisissez uniquement un espace où les participants peuvent circuler sans danger. Évitez les routes, parkings ouverts, cours d'eau et propriétés privées. La carte ne remplace pas la surveillance d'un adulte.</div>
+    </section>
+    <section class="cache-panel cache-launch-panel">
+      <div><h2>Tout est prêt ?</h2><p>La partie multi-téléphones, les positions GPS partagées et les alertes en direct seront activés après la mise en place du service de synchronisation sécurisé.</p></div>
+      <button class="cache-button cache-button-primary" id="save-setup" type="button">Enregistrer la préparation</button>
+      <p id="setup-message" class="cache-message" role="status"></p>
+    </section>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script type="module" src="./cache.js"></script>
+</body>
+</html>
