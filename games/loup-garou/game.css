@@ -126,3 +126,36 @@
 .seer-role-reveal h3{font-size:clamp(30px,5vw,42px);margin:14px 0}
 .seer-role-reveal p{font-size:15px;line-height:1.6}
 .seer-private-note{text-align:center;color:var(--gold2);font-size:12px}
+
+
+/* Interface de partie simplifiée : la table n'apparaît que sur demande. */
+.table-layout.table-hidden{display:block;width:min(100%,760px);margin:clamp(12px,4vh,38px) auto}
+.table-layout.table-hidden .table-stage{display:none}
+.table-layout.table-hidden .control-panel{width:100%;max-width:760px;margin:0 auto;padding:clamp(16px,3vw,26px)}
+.table-toggle{border:1px solid var(--line);border-radius:999px;background:#ffffff0a;color:var(--gold2);padding:9px 13px;font-size:11px;font-weight:850;white-space:nowrap;cursor:pointer}
+.table-toggle:disabled{opacity:.85;cursor:default;border-color:#c5a36b66;background:#c5a36b18}
+.control-panel .section-kicker{font-size:11px;letter-spacing:.12em}
+.narration-box{padding:clamp(15px,2.4vw,22px)}
+.narration-box p{font-size:clamp(16px,2vw,20px);line-height:1.55}
+.action-card{gap:14px;padding:clamp(16px,2.5vw,22px)}
+.action-card h2{font-size:clamp(21px,2.5vw,28px)}
+.action-card p{font-size:14px;line-height:1.6}
+.action-card .gold-button,.action-card .soft-button{min-height:48px;font-size:14px}
+.panel-bottom{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.text-button{font-size:12px;padding:9px}
+@media(orientation:landscape) and (max-height:650px) and (min-width:560px){
+  .game-shell{height:100dvh;min-height:0;max-height:100dvh;overflow:auto}
+  .table-layout.table-visible{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(290px,.85fr);gap:14px;align-items:center}
+  .table-layout.table-visible .table-stage{min-height:0}
+  .table-layout.table-visible .village-table{width:min(100%,calc((100dvh - 115px)*1.45));max-height:calc(100dvh - 120px)}
+  .table-layout.table-visible .control-panel{max-height:calc(100dvh - 100px);overflow:auto}
+}
+@media(orientation:portrait) and (max-width:900px){
+  .game-shell:before{display:none!important}
+}
+@media(max-width:560px){
+  .table-toggle{padding:8px 10px;font-size:10px}
+  .game-topbar{gap:7px;flex-wrap:wrap}
+  .topbar-actions{gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .table-layout.table-hidden{margin:12px auto}
+}
