@@ -3,25 +3,41 @@
 Module indépendant du Loup-Garou.
 
 ## Architecture
-- `index.html` : interface autonome.
+- `index.html` : interface de création, de connexion et de jeu.
 - `cache.css` : styles isolés.
-- `cache.js` : interface, configuration et carte.
+- `cache.js` : interface, géolocalisation, compte à rebours, sons et carte.
+- `config.js` : URL Supabase et clé publique (aucun secret serveur).
 - `engine.js` : règles pures (équipes, rôles, indices, infection, géofence).
-- `engine.test.js` : tests unitaires Node.
+- `engine.test.js` : tests unitaires.
+- `api.test.js` : tests d'intégration contre le backend de test/projet.
+- `supabase/functions/cache-game-api/index.ts` : API serveur avec jetons de salon/joueur.
 
-## Carte
-Leaflet + tuiles OpenStreetMap. L'organisateur peut tracer un périmètre polygonal et le modifier avant le lancement.
+## Carte et terrain
+Leaflet + tuiles OpenStreetMap. Le périmètre est un polygone GPS, éditable avant la création du salon. Les positions des joueurs ne sont jamais lues directement depuis le Data API.
 
-## Architecture multi-téléphones — décision technique
-GitHub Pages ne fournit ni base de données ni serveur temps réel. Un jeu multi-téléphones ne peut donc pas être synchronisé de façon fiable avec du seul JavaScript statique. Le moteur et l'interface restent indépendants du transport réseau ; une couche de transport dédiée devra fournir les salons, la présence, la synchronisation serveur des indices et les positions privées. Aucun service externe ni aucune donnée de localisation ne sont activés dans cette première étape.
+## Synchronisation et sécurité
+- Un organisateur crée un salon et partage un code aléatoire à 8 caractères.
+- Chaque téléphone rejoint avec son propre prénom et reçoit un jeton aléatoire éphémère.
+- Les jetons sont stockés sous forme de hash côté serveur ; les jetons en clair restent dans `sessionStorage` sur l'appareil concerné.
+- Les tables `cache_rooms`, `cache_players` et `cache_events` ont RLS activé et aucun droit de lecture/écriture accordé à `anon` ou `authenticated`. Seule l'Edge Function utilise la clé secrète côté serveur.
+- Les positions sont accessibles à l'organisateur et aux chasseurs/infectés pour les joueurs encore cachés. Les joueurs cachés ne reçoivent ni la position des chasseurs, ni celle des autres joueurs.
+- Les codes font 8 caractères ; les salons expirent au bout de 12 heures. Les données GPS sont effacées à la fin de la partie, l'historique des statuts est conservé.
+- Les téléphones interrogent le serveur toutes les 3 secondes et transmettent les positions GPS lorsqu'ils sont actifs. Les indices sont calculés depuis l'heure serveur de départ, pas depuis l'ouverture de l'écran.
 
-Avant d'activer le jeu réel multi-appareils, il faudra sélectionner et sécuriser un transport (par exemple un canal temps réel avec authentification éphémère et règles d'accès). Le module ne doit pas exposer les positions cachées aux survivants ni les secrets de partie à un participant non autorisé.
+## Limites mobiles à ne pas masquer
+Les navigateurs mobiles peuvent suspendre le GPS, les minuteries et l'audio lorsque l'application passe en arrière-plan ou que l'écran est verrouillé. Le son est débloqué par une action explicite du joueur ; une alerte en arrière-plan ne peut pas être garantie depuis une PWA seule. Un test réel sur iOS et Android reste nécessaire.
 
 ## État
-- [x] Module séparé créé sur une branche de développement.
-- [x] Moteur des règles initial (équipes, mode classique/infecté, indices synchronisés sur un temps de départ, sortie de zone, contamination).
-- [x] Carte OpenStreetMap interactive et dessin du périmètre.
-- [ ] Salons multi-téléphones et transport temps réel sécurisé.
-- [ ] GPS en direct et contrôle anti-fausse sortie.
-- [ ] Son et notifications en arrière-plan sur Android/iOS.
-- [ ] Recette terrain multi-téléphones.
+- [x] Module séparé créé sur une branche dédiée.
+- [x] Modes classique et infecté ; individuel et équipes équilibrées.
+- [x] Carte OpenStreetMap et périmètre ajustable.
+- [x] Backend de salons multi-téléphones avec codes, jetons et présence.
+- [x] Répartition des rôles et affichage privé du rôle du joueur.
+- [x] Envoi GPS et visibilité des positions limitée aux chasseurs et à l'organisateur.
+- [x] Compte à rebours synchronisé et signal sonore au changement d'indice (application active).
+- [x] Tolérance de sortie de zone côté serveur et contamination.
+- [x] Historique de trouvé/contaminé et suppression des positions à la fin.
+- [x] Tests unitaires et tests d'intégration automatisés.
+- [ ] Recette terrain multi-téléphones sur iOS et Android.
+- [ ] Validation des comportements GPS/audio en arrière-plan.
+- [ ] QR code d'invitation et limitation anti-abus avancée des tentatives de code.
