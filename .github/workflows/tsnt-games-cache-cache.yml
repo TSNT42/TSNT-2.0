@@ -24,5 +24,6 @@ jobs:
         with:
           node-version: 20
       - run: npm test
+      - run: npm run test:api
       - run: node --check cache.js
       - run: node --check engine.js
