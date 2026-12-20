@@ -217,6 +217,7 @@ export function buildInteractionContext(game, action) {
     singeHasStarted: Boolean(actor?.singeHasStarted),
     singeSeenIds: actor?.singeSeenIds || [],
     spiritismCardsRemaining: game.spiritismCardsRemaining || 0,
+    spiritismPending: Boolean(game.pendingSpiritism),
     availableRoles: (game.hiddenCards || []).map((card, index) => ({ id: card.roleId, name: card.roleName, camp: card.camp, index, summary: role(card.roleId)?.summary || "" })),
     modelId: actor?.modelId || null,
     relatedPlayers: actor && ["deux-soeurs", "trois-freres"].includes(actor.roleId)
@@ -281,6 +282,7 @@ export function applyRoleAction(source, result, actorId) {
     }
   } else if (result.roleId === "gitane" && action === "use-spiritism") {
     if (actor.roleId !== "gitane" || game.spiritismCardsRemaining <= 0) throw new Error("La Gitane n’a plus de carte Spiritisme disponible.");
+    if (game.pendingSpiritism) throw new Error("Terminez la séance de Spiritisme en cours avant d’en utiliser une autre.");
     const spirite = byId(game, result.targetId);
     if (!spirite?.alive) throw new Error("Choisis un Spirite encore en vie.");
     game.spiritismCardsRemaining -= 1;
