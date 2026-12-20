@@ -1114,3 +1114,16 @@ test("la Servante réinitialise les pouvoirs uniques lorsqu'elle hérite d'un r�
   const nextNight = startNight(game);
   assert.ok(nextNight.nightQueue.some(action => action.roleId === "pyromane" && action.actorIds.includes(servant.id)));
 });
+
+
+test("les trois rôles réservés au Comédien ne sont pas distribués aux joueurs", () => {
+  const game = createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "comedien", count: 1 },
+    { roleId: "voyante", count: 1 },
+    { roleId: "simple-villageois", count: 5 },
+  ], { captainEnabled: false, comedianRoleIds: ["voyante", "renard", "corbeau"] });
+  assert.equal(game.players.some(player => player.roleId === "voyante"), false);
+  assert.equal(game.players.filter(player => player.roleId === "simple-villageois").length, 6);
+  assert.deepEqual(game.comedianRoles.map(item => item.roleId), ["voyante", "renard", "corbeau"]);
+});
