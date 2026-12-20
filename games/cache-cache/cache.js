@@ -160,11 +160,16 @@ function renderManualAssignment(players, room) {
   const panel = $("#manual-assignment");
   const roles = room.mode === "infected" ? [["infected","Infecté"],["survivor","Survivant"]] : [["hunter","Chasseur"],["hider","Joueur caché"]];
   const teamCount = Math.max(2, Number(room.settings?.teamCount || 2));
-  const teams = Array.from({ length: teamCount }, (_, index) => "Équipe " + (index + 1));
+  const existingTeams = [...new Set(players.map(player => player.team).filter(Boolean))];
+  const teams = Array.from({ length: teamCount }, (_, index) => existingTeams[index] || ("Équipe " + (index + 1)));
   const roleOptions = role => roles.map(([value,label]) => '<option value="' + value + '"' + (role === value ? " selected" : "") + '>' + label + '</option>').join("");
   const teamOptions = selected => '<option value="">Choisir une équipe</option>' + teams.map((name,index) => '<option value="' + (index + 1) + '"' + (selected === name ? " selected" : "") + '>' + escapeHtml(name) + '</option>').join("");
   const teamEditor = room.playStyle === "teams" ? '<div class="cache-team-names"><strong>Noms des équipes</strong>' + teams.map((name,index) => '<label>Équipe ' + (index + 1) + '<input maxlength="30" data-manual-team-name="' + (index + 1) + '" value="' + escapeHtml(name) + '"></label>').join("") + '</div>' : '';
   panel.innerHTML = teamEditor + '<strong>Répartition personnalisée</strong>' + players.map(player => '<div class="cache-manual-row"><span><strong>' + escapeHtml(player.name) + '</strong></span>' + '<select aria-label="Rôle de ' + escapeHtml(player.name) + '" data-manual-role="' + player.id + '">' + roleOptions(player.role === "unassigned" ? roles[1][0] : player.role) + '</select>' + (room.playStyle === "teams" ? '<select aria-label="Équipe de ' + escapeHtml(player.name) + '" data-manual-team="' + player.id + '">' + teamOptions(player.team) + '</select>' : '') + '</div>').join("") + '<p class="cache-map-status">Choisissez le rôle de chaque joueur et, en mode équipes, son équipe. Les changements ne sont appliqués qu’après enregistrement.</p>';
+  panel.querySelectorAll("[data-manual-team-name]").forEach(input => input.addEventListener("input", () => {
+    const value = input.value.trim() || ("Équipe " + input.dataset.manualTeamName);
+    panel.querySelectorAll('select[data-manual-team] option[value="' + input.dataset.manualTeamName + '"]').forEach(option => { option.textContent = value; });
+  }));
 }
 function renderRoom(snapshot) {
   state.snapshot = snapshot;
