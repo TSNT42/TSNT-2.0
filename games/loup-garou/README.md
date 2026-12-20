@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [x] Catalogue des rôles du périmètre actuel structuré ; les fonctions et rôles nécessitant des cartes physiques sont signalés.
-- [x] Moteur local étendu ; 71 tests automatisés (66 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
+- [x] Moteur local étendu ; 72 tests automatisés (67 tests moteur + 5 tests de sauvegarde) ; le dernier contrôle CI est en cours.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -175,7 +175,7 @@ Quand le rôle est présent, le maître du jeu répartit les joueurs en deux gro
 
 ## Comédien
 
-La préparation exige trois jetons de pouvoirs compatibles : Voyante, Renard, Corbeau ou Salvateur. Si l'un de ces rôles figure aussi dans la composition, sa carte est mise de côté et remplacée par un Simple Villageois afin qu'elle ne soit pas distribuée deux fois. Le Comédien est appelé chaque nuit tant qu'il lui reste des jetons. Il choisit un jeton, puis utilise immédiatement l'interaction correspondante sur le téléphone. Le jeton utilisé est consommé et ne peut pas être repris ; les autres restent disponibles pour les nuits suivantes. Cette première intégration limite volontairement les choix à quatre pouvoirs nocturnes dont l'action est déjà prise en charge par le moteur, afin d'éviter de proposer des rôles dont les règles ne sont pas exécutées.
+La préparation exige trois jetons de pouvoirs compatibles : Voyante, Renard, Corbeau ou Salvateur. Si l'un de ces rôles figure aussi dans la composition, sa carte est mise de côté et remplacée par un Simple Villageois afin qu'elle ne soit pas distribuée deux fois. Le Comédien est appelé chaque nuit tant qu'il lui reste des jetons. Il choisit un jeton, puis utilise immédiatement l'interaction correspondante sur le téléphone. Le jeton utilisé est consommé et ne peut pas être repris ; les autres restent disponibles pour les nuits suivantes. Après le troisième pouvoir, le Comédien devient Simple Villageois. Cette première intégration limite volontairement les choix à quatre pouvoirs nocturnes dont l'action est déjà prise en charge par le moteur, afin d'éviter de proposer des rôles dont les règles ne sont pas exécutées.
 
 
 ## Rôles de l’édition anniversaire
