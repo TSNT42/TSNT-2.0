@@ -137,10 +137,11 @@ Deno.serve(async req => {
       const code = String(body.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
       const name = String(body.name || "").trim().slice(0, 30);
       if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code) || !name) return fail("Code ou prénom invalide.");
-      const { data: room } = await db.from("cache_rooms").select("id,code,name,status,mode,play_style").eq("code", code).maybeSingle();
+      const { data: room } = await db.from("cache_rooms").select("id,code,name,status,mode,play_style,settings").eq("code", code).maybeSingle();
       if (!room || room.status !== "lobby") return fail("Cette partie n'existe pas ou a déjà commencé.", 404);
       const { count } = await db.from("cache_players").select("id", { count: "exact", head: true }).eq("room_id", room.id).eq("status", "connected");
-      if ((count || 0) >= 40) return fail("Cette partie a atteint sa limite de 40 joueurs.", 409);
+      const expectedPlayers = Number(room.settings?.expectedPlayers || 0);
+      if ((count || 0) >= (expectedPlayers || 40)) return fail("Cette partie est complète : le nombre de joueurs prévu est atteint.", 409);
       const playerToken = randomToken();
       const { data: player, error } = await db.from("cache_players").insert({
         room_id: room.id, name, token_hash: await hash(playerToken),
@@ -314,10 +315,11 @@ Deno.serve(async req => {
     if (action === "start") {
       if (actor !== "organizer" || room.status !== "lobby") return fail("Seul l'organisateur peut lancer la partie.", 403);
       const { data: players = [] } = await db.from("cache_players").select("id,role,ready,location_allowed,location_updated_at,last_seen_at").eq("room_id", roomId).eq("status", "connected");
-      if (players.length < 3 || players.some((p: any) => !p.ready || !p.location_allowed ||
+      const expectedPlayers = Number(room.settings?.expectedPlayers || 0);
+      if (players.length < 3 || (expectedPlayers > 0 && players.length !== expectedPlayers) || players.some((p: any) => !p.ready || !p.location_allowed ||
         !p.location_updated_at || Date.now() - new Date(p.location_updated_at).getTime() > 120000 || !p.last_seen_at || Date.now() - new Date(p.last_seen_at).getTime() > 30000 ||
         !["hunter", "hider", "infected", "survivor"].includes(p.role))) {
-        return fail("Tous les joueurs doivent avoir un rôle, autoriser le GPS et être prêts.");
+        return fail(expectedPlayers > 0 && players.length !== expectedPlayers ? "Tous les joueurs prévus doivent avoir rejoint la partie." : "Tous les joueurs doivent avoir un rôle, autoriser le GPS et être prêts.");
       }
       const hunters = players.filter((p: any) => ["hunter", "infected"].includes(p.role)).length;
       const hiders = players.filter((p: any) => ["hider", "survivor"].includes(p.role)).length;
