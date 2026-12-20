@@ -185,3 +185,37 @@ test("sortie de zone : tolérance, retour et alerte organisateur", async () => {
   assert.ok(hostView.data.events.some(item => item.event_type === "player_found" && item.player_id === hiderA.playerId));
   await call("finish", { roomId }, host);
 });
+
+test("pause et reprise : le serveur conserve le temps écoulé", async () => {
+  const polygon = [[4,46],[4.1,46],[4.1,46.1],[4,46.1]];
+  const created = await call("create", {
+    name:"Test API pause",
+    mode:"classic", playStyle:"individual", polygon,
+    settings:{ hunterCount:1, durationMinutes:15, preparationSeconds:0 }
+  });
+  assert.equal(created.response.status, 200);
+  const roomId = created.data.room.id;
+  const host = { organizerToken:created.data.organizerToken };
+  const joined = await Promise.all(["Pause chasseur","Pause caché A","Pause caché B"].map(name => call("join", { code:created.data.room.code, name })));
+  joined.forEach(result => assert.equal(result.response.status, 200));
+  const players = joined.map(result => ({ playerToken:result.data.playerToken, playerId:result.data.player.id }));
+  await call("assign", { roomId, assignments:players.map((p,index) => ({ id:p.playerId, role:index ? "hider" : "hunter" })) }, host);
+  for (const player of players) {
+    await call("location", { roomId, latitude:46.05, longitude:4.05, accuracy:5 }, player);
+    await call("ready", { roomId, ready:true }, player);
+  }
+  assert.equal((await call("start", { roomId }, host)).response.status, 200);
+  assert.equal((await call("pause", { roomId }, host)).response.status, 200);
+  const paused = await call("poll", { roomId }, host);
+  assert.equal(paused.data.room.status, "paused");
+  assert.ok(paused.data.room.pausedAt);
+  await new Promise(resolve => setTimeout(resolve, 1200));
+  const pausedAgain = await call("poll", { roomId }, host);
+  assert.equal(pausedAgain.data.room.pausedAt, paused.data.room.pausedAt);
+  assert.equal((await call("resume", { roomId }, host)).response.status, 200);
+  const resumed = await call("poll", { roomId }, host);
+  assert.equal(resumed.data.room.status, "running");
+  assert.equal(resumed.data.room.pausedAt, null);
+  assert.ok(Number(resumed.data.room.pausedTotalMs) >= 1000);
+  await call("finish", { roomId }, host);
+});
