@@ -188,7 +188,7 @@ async function action(name,body={}){
    if(state.localIndex>=state.localQuestions.length-1){r.status="finished";r.revealed=true;r.questionDeadline=null;}
    else{state.localIndex++;s.question={...state.localQuestions[state.localIndex],position:state.localIndex};r.revealed=false;r.hintsShown=0;r.buzzerTeamId=null;r.questionDeadline=new Date(Date.now()+Number(r.secondsPerQuestion)*1000).toISOString();}
   }else if(name==="score_adjust"){const t=s.teams.find(x=>x.id===body.teamId);if(t)t.score+=Number(body.points)||0;}
-  else if(name==="resolve_buzzer"){const t=s.teams.find(x=>x.id===r.buzzerTeamId);if(t&&body.correct)t.score+=Number(body.points)||10;r.revealed=true;r.questionDeadline=null;}
+  else if(name==="resolve_buzzer"){const t=s.teams.find(x=>x.id===r.buzzerTeamId);if(body.correct){if(t)t.score+=Number(body.points)||10;r.revealed=true;r.questionDeadline=null;}else{r.buzzerTeamId=null;}}
   renderRoom();return;
  }
  try{await api(name,{roomId:state.session.roomId,...body});await poll();}catch(e){toast(e.message);}
