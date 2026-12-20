@@ -6,7 +6,7 @@ const state = {
   polygon: [], drawing: false, polygonLayer: null, vertexMarkers: [], myLocationMarker: null,
   session: null, snapshot: null, liveMap: null, livePolygon: null, liveMarkers: new Map(),
   locationWatch: null, locationTimer: null, lastLocationSent: 0, soundEnabled: false, audioContext: null,
-  lastHintNumber: null, manualAssignmentOpen: false, serverOffset: 0, polling: false, pollTimer: null, clockTimer: null,
+  lastHintNumber: null, lastEventId: null, manualAssignmentOpen: false, serverOffset: 0, polling: false, pollTimer: null, clockTimer: null,
 };
 const map = L.map("cache-map", { zoomControl: true }).setView([46.036, 4.066], 15);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -54,6 +54,7 @@ function saveSession(session) {
     for (const marker of state.liveMarkers.values()) state.liveMap.removeLayer(marker);
     state.liveMarkers.clear();
   }
+  if (newRoom) state.lastEventId = null;
   state.session = session;
   sessionStorage.setItem("tsnt-cache-session", JSON.stringify(session));
   $("#setup-panel").classList.add("hidden");
@@ -91,7 +92,7 @@ function clearSession() {
   if (state.pollTimer) clearInterval(state.pollTimer);
   if (state.clockTimer) clearInterval(state.clockTimer);
   sessionStorage.removeItem("tsnt-cache-session");
-  state.session = null; state.snapshot = null; state.lastHintNumber = null;
+  state.session = null; state.snapshot = null; state.lastHintNumber = null; state.lastEventId = null;
   $("#room-panel").classList.add("hidden");
   $("#setup-panel").classList.remove("hidden");
   $("#join-panel").classList.remove("hidden");
@@ -199,6 +200,20 @@ function renderRoom(snapshot) {
     $("#enable-gps").textContent = me.locationAllowed ? "✓ Localisation activée" : "◎ Activer ma localisation";
   } else $("#role-card").classList.add("hidden");
   const isHost = state.session.role === "organizer";
+  const events = snapshot.events || [];
+  const maxEventId = events.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
+  if (state.lastEventId === null) state.lastEventId = maxEventId;
+  else {
+    const freshEvents = events.filter(item => Number(item.id) > state.lastEventId).sort((a,b) => Number(a.id) - Number(b.id));
+    for (const item of freshEvents) {
+      const affected = players.find(p => p.id === item.player_id);
+      if (item.event_type === "player_outside_zone") message("#gps-warning", "⚠️ " + (affected?.name || "Un joueur") + " est sorti de la zone. Délai de tolérance en cours.");
+      if (item.event_type === "player_returned_zone") message("#gps-warning", "✅ " + (affected?.name || "Un joueur") + " est revenu dans la zone.");
+      if (item.event_type === "player_found") message("#gps-warning", "🔎 " + (affected?.name || "Un joueur") + " a été trouvé.");
+      if (item.event_type === "player_infected") message("#gps-warning", "🧟 " + (affected?.name || "Un joueur") + " vient d’être contaminé.");
+    }
+    state.lastEventId = Math.max(state.lastEventId, maxEventId);
+  }
   $("#assign-online").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3);
   $("#edit-assignments").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3);
   const canEdit = isHost && state.manualAssignmentOpen && snapshot.room.status === "lobby" && players.length >= 3;
