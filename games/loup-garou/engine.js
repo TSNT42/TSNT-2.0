@@ -717,12 +717,36 @@ export function resolveNight(source) {
   }
   const extraWolf = byId(game, game.night.extraWolfVictimId);
   if (extraWolf?.alive && !extraWolf.protected) {
-    deaths.push(...eliminate(game, extraWolf.id, "grand-mechant-loup"));
-    if (extraWolf.roleId === "colosse") {
-      const attackers = (game.night.wolfActorIds || []).filter((id) => byId(game, id)?.alive);
-      if (attackers.length) {
-        game.pendingReactions = game.pendingReactions || [];
-        game.pendingReactions.unshift({ type: "colossus-choice", playerId: extraWolf.id, wolfIds: attackers });
+    if (extraWolf.roleId === "marionnettiste" && !extraWolf.puppetUsed) {
+      extraWolf.puppetUsed = true;
+      extraWolf.revealed = true;
+      extraWolf.publiclyKnown = true;
+      extraWolf.silenced = true;
+      game.history.push({ type: "puppet-sacrifice", day: game.day, text: extraWolf.name + " survit grâce à sa marionnette, mais ne peut plus parler." });
+    } else if (extraWolf.roleId === "ancien" && extraWolf.ancientLives > 0) {
+      extraWolf.ancientLives -= 1;
+    } else {
+      deaths.push(...eliminate(game, extraWolf.id, "grand-mechant-loup"));
+      if (extraWolf.roleId === "colosse") {
+        const attackers = (game.night.wolfActorIds || []).filter((id) => byId(game, id)?.alive);
+        if (attackers.length) {
+          game.pendingReactions = game.pendingReactions || [];
+          game.pendingReactions.unshift({ type: "colossus-choice", playerId: extraWolf.id, wolfIds: attackers });
+        }
+      }
+      if (extraWolf.roleId === "chevalier-epee-rouillee") {
+        const sorted = [...game.players].sort((a, b) => a.seat - b.seat);
+        const index = sorted.findIndex((player) => player.id === extraWolf.id);
+        const attackers = new Set(game.night.wolfActorIds || []);
+        let infectedWolf = null;
+        for (let step = 1; step < sorted.length; step += 1) {
+          const candidate = sorted[(index - step + sorted.length) % sorted.length];
+          if (attackers.has(candidate.id) && isWolf(candidate)) { infectedWolf = candidate; break; }
+        }
+        if (infectedWolf) {
+          game.rustedWolfId = infectedWolf.id;
+          game.history.push({ type: "rust-infection", day: game.day, text: "L’épée rouillée du Chevalier contamine un Loup-Garou après la seconde attaque." });
+        }
       }
     }
   }
