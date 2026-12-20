@@ -1194,3 +1194,12 @@ test("le Loup-Garou Blanc n'est pas compté deux fois dans la parité du camp de
   assert.equal(result.winner, null);
   assert.equal(result.phase, "setup");
 });
+
+
+test("la préparation du Sectaire refuse une répartition sans deux groupes", () => {
+  assert.throws(() => createGame(names, [
+    { roleId: "loup-garou", count: 1 },
+    { roleId: "abominable-sectaire", count: 1 },
+    { roleId: "simple-villageois", count: 6 },
+  ], { captainEnabled: false, sectarianGroups: ["A", "A", "A", "A", "A", "A", "A", "A"] }), /deux groupes publics/);
+});
