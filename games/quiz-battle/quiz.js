@@ -77,10 +77,10 @@ function renderLobby(s){
  $("#manual-hint").classList.toggle("hidden",!host||state.session.teamMode!=="manual");
  $("#lobby-teams").innerHTML=host?s.teams.map(t=>'<div class="team-card team-edit" style="--team:'+t.color+'"><input data-team-name="'+t.id+'" aria-label="Nom de l’équipe" value="'+escapeHtml(t.name)+'"><div class="team-edit-bottom"><small>'+Number(t.score||0)+' points</small><select data-team-color="'+t.id+'" aria-label="Couleur de l’équipe">'+colors.map(c=>'<option value="'+c+'" '+(c===t.color?'selected':'')+'>'+c+'</option>').join("")+'</select></div></div>').join(""):renderTeams(s.teams);
  $("#lobby-teams").querySelectorAll("[data-team-name]").forEach(input=>input.addEventListener("change",async()=>{
-  const team=s.teams.find(t=>t.id===input.dataset.teamName);try{await api("team_update",{roomId:s.room.id,teamId:team.id,name:input.value,color:team.color});await poll();}catch(e){toast(e.message);}
+  const team=s.teams.find(t=>t.id===input.dataset.teamName);if(state.session.localMode){team.name=input.value;renderRoom();return;}try{await api("team_update",{roomId:s.room.id,teamId:team.id,name:input.value,color:team.color});await poll();}catch(e){toast(e.message);}
  }));
  $("#lobby-teams").querySelectorAll("[data-team-color]").forEach(sel=>sel.addEventListener("change",async()=>{
-  const team=s.teams.find(t=>t.id===sel.dataset.teamColor);try{await api("team_update",{roomId:s.room.id,teamId:team.id,name:team.name,color:sel.value});await poll();}catch(e){toast(e.message);}
+  const team=s.teams.find(t=>t.id===sel.dataset.teamColor);if(state.session.localMode){team.color=sel.value;renderRoom();return;}try{await api("team_update",{roomId:s.room.id,teamId:team.id,name:team.name,color:sel.value});await poll();}catch(e){toast(e.message);}
  }));
  $("#player-total").textContent=s.players.length+" joueur"+(s.players.length>1?"s":"");
  $("#lobby-players").innerHTML=local?'<p class="form-note">Toutes les équipes jouent ensemble. L’animateur utilise ce téléphone pour afficher les questions et gérer les points.</p>':s.players.map(p=>{
