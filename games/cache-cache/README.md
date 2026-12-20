@@ -22,7 +22,7 @@ Leaflet + tuiles OpenStreetMap. Le périmètre est un polygone GPS, éditable av
 - Les jetons sont stockés sous forme de hash côté serveur ; les jetons en clair restent dans `sessionStorage` sur l'appareil concerné.
 - Les tables `cache_rooms`, `cache_players` et `cache_events` ont RLS activé et aucun droit de lecture/écriture accordé à `anon` ou `authenticated`. Seule l'Edge Function utilise la clé secrète côté serveur.
 - Les positions sont accessibles à l'organisateur et aux chasseurs/infectés pour les joueurs encore cachés. Les joueurs cachés ne reçoivent ni la position des chasseurs, ni celle des autres joueurs.
-- Les codes font 8 caractères ; les salons expirent au bout de 12 heures. Les données GPS sont effacées à la fin de la partie, l'historique des statuts est conservé.
+- Les codes font 8 caractères ; les créations et tentatives de connexion sont limitées par IP (IP hachée côté serveur) ; les salons expirent au bout de 12 heures. Les données GPS sont effacées à la fin de la partie, l’historique des statuts est conservé.
 - Les téléphones interrogent le serveur toutes les 3 secondes et transmettent les positions GPS lorsqu'ils sont actifs. Les indices sont calculés depuis l'heure serveur de départ, pas depuis l'ouverture de l'écran.
 
 ## Limites mobiles à ne pas masquer
@@ -38,6 +38,7 @@ Les navigateurs mobiles peuvent suspendre le GPS, les minuteries et l'audio lors
 - [x] Envoi GPS et visibilité des positions limitée aux chasseurs et à l'organisateur.
 - [x] Compte à rebours synchronisé et signal sonore au changement d'indice (application active).
 - [x] Tolérance de sortie de zone côté serveur, alertes organisateur et contamination.
+- [x] Limitation des tentatives de création et de connexion par IP hachée.
 - [x] Historique horodaté des joueurs trouvés, contaminés et incidents de zone.
 - [x] Historique de trouvé/contaminé et suppression des positions à la fin.
 - [x] Tests unitaires et tests d’intégration automatisés.
