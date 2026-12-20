@@ -195,6 +195,7 @@ function renderRoom(snapshot) {
   if (me) {
     const roleCard = $("#role-card");
     roleCard.classList.remove("hidden");
+    roleCard.classList.toggle("cache-contaminated", snapshot.room.mode === "infected" && me.role === "infected" && Boolean(me.foundAt));
     roleCard.innerHTML = `<small>TON RÔLE</small><strong>${escapeHtml(roleLabel(me.role))}</strong><span>${escapeHtml(me.team || "Tu joues en solo")}</span><p>${me.status === "found" ? (snapshot.room.mode === "infected" ? "Tu as été contaminé ! Tu rejoins les infectés." : "Tu as été trouvé.") : me.role === "unassigned" ? "L'organisateur va bientôt distribuer les rôles." : "Garde ton téléphone avec toi et reste dans la zone."}</p>`;
     $("#ready-toggle").textContent = me.ready ? "✓ Prêt (annuler)" : "Je suis prêt";
     $("#enable-gps").textContent = me.locationAllowed ? "✓ Localisation activée" : "◎ Activer ma localisation";
