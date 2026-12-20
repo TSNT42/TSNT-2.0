@@ -149,6 +149,7 @@ function renderLiveMap(snapshot) {
       marker = L.marker(latlng).addTo(state.liveMap);
       state.liveMarkers.set(p.id, marker);
     } else marker.setLatLng(latlng);
+    marker.bindTooltip(escapeHtml(p.name), { permanent:true, direction:"top", className:"cache-player-tooltip" });
     marker.bindPopup(escapeHtml(label));
   }
   for (const [id, marker] of state.liveMarkers) {
