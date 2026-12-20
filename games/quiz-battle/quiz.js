@@ -48,7 +48,7 @@ async function importCustomQuestions(file){
  try{
   const parsed=JSON.parse(await file.text());
   if(!Array.isArray(parsed))throw new Error("Le fichier doit contenir une liste de questions.");
-  const valid=parsed.filter(q=>q&&typeof q.prompt==="string"&&typeof q.correctAnswer==="string"&&Array.isArray(q.options)&&q.options.length>=2);
+  const valid=parsed.filter(q=>q&&typeof q.prompt==="string"&&typeof q.correctAnswer==="string"&&Array.isArray(q.options)&&q.options.map(x=>String(x??"").trim()).filter(Boolean).length>=2&&q.options.map(x=>String(x??"").trim()).includes(q.correctAnswer.trim()));
   if(!valid.length)throw new Error("Aucune question valide trouvée.");
   customQuestions=[...customQuestions,...valid.slice(0,200)].slice(0,300);saveCustomQuestions();toast(valid.length+" question(s) importée(s).");
  }catch(e){toast(e.message||"Fichier JSON invalide.");}
