@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test engine.test.js",
     "test:api": "node --test api.test.js"
   }
 }
