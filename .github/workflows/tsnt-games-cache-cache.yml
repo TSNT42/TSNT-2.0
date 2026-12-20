@@ -1,5 +1,9 @@
 name: TSNT Games — Cache-cache
 
+concurrency:
+  group: cache-cache-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
