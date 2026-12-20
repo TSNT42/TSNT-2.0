@@ -120,6 +120,7 @@ export function createGame(names, composition, options = {}) {
     gardeChampetreEnabled: Boolean(options.gardeChampetreEnabled),
     gardeChampetreId: null,
     gardeChampetreAppointedDay: null,
+    gardeChampetreLastEventDay: null,
     judgeSecondVoteRequested: false,
     settings: { revealRolesOnDeath: true, captainEnabled: options.captainEnabled !== false },
   };
@@ -411,6 +412,7 @@ function eliminate(game, playerId, cause) {
   if (game.gardeChampetreId === player.id) {
     game.gardeChampetreId = null;
     game.gardeChampetreAppointedDay = null;
+    game.gardeChampetreLastEventDay = null;
     game.history.push({ type: "garde-champetre-vacant", day: game.day, text: "Le Garde Champêtre a été éliminé ; le Capitaine peut nommer un successeur." });
   }
   if (!game.firstEliminatedId) {
@@ -898,7 +900,7 @@ export function electCaptain(source, playerId) {
   if (game.phase !== "captain-election") throw new Error("L'élection du Capitaine n'est pas en cours.");
   if (!byId(game, playerId)?.alive) throw new Error("Le Capitaine doit être choisi parmi les joueurs encore en vie.");
   game.captainId = playerId;
-  if (game.gardeChampetreId === playerId) { game.gardeChampetreId = null; game.gardeChampetreAppointedDay = null; }
+  if (game.gardeChampetreId === playerId) { game.gardeChampetreId = null; game.gardeChampetreAppointedDay = null; game.gardeChampetreLastEventDay = null; }
   game.history.push({ type: "captain-elected", day: game.day, text: byId(game, playerId).name + " est élu Capitaine du village." });
   game.phase = "day";
   return game;
