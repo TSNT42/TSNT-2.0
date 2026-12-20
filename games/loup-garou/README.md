@@ -60,7 +60,7 @@ Les noms des personnages peuvent être référencés pour identifier les rôles.
 - [x] Dépôt et architecture actuelle inspectés.
 - [x] Projet Supabase TSNT-2.0 identifié en lecture seule.
 - [x] Catalogue des rôles du périmètre actuel structuré ; les fonctions et rôles nécessitant des cartes physiques sont signalés.
-- [x] Moteur local étendu ; 86 tests unitaires (80 moteur + 6 sauvegarde) et 6 passages de recette navigateur (3 scénarios sur ordinateur et mobile paysage) ; contrôle CI à valider.
+- [x] Moteur local étendu ; 86 tests unitaires (80 moteur + 6 sauvegarde) et 8 passages de recette navigateur (4 scénarios sur ordinateur et mobile paysage) ; contrôle CI à valider.
 - [x] Interface de préparation et table circulaire du maître du jeu.
 - [x] Temps d’échange configurable au lancement : 1 minute par défaut, de 30 secondes à 10 minutes ou sans minuterie ; compte à rebours automatique à chaque réveil du village et passage anticipé au vote possible.
 - [x] Première base des interactions privées (Sorcière, Voyante, Cupidon, Renard, Voleur, Chasseur, Joueur de Flûte, Corbeau, Loups-Garous, Salvateur).
@@ -211,4 +211,4 @@ Le plan de recette manuelle est dans [MANUAL_TEST_PLAN.md](./MANUAL_TEST_PLAN.md
 
 ## Vérification navigateur
 
-Le workflow GitHub Actions exécute les tests unitaires du moteur et de la sauvegarde, vérifie la syntaxe JavaScript, puis lance trois scénarios Playwright sur Chromium ordinateur et mobile en paysage : préparation et action privée, rejet des prénoms en double, sauvegarde et reprise après actualisation. Les résultats détaillés sont conservés comme artefact du workflow en cas d’échec.
+Le workflow GitHub Actions exécute les tests unitaires du moteur et de la sauvegarde, vérifie la syntaxe JavaScript, puis lance quatre scénarios Playwright sur Chromium ordinateur et mobile en paysage : préparation et action privée, rejet des prénoms en double, sauvegarde et reprise après actualisation, présence du point d’entrée TSNT Games dans l’application associative. Les résultats détaillés sont conservés comme artefact du workflow en cas d’échec.
