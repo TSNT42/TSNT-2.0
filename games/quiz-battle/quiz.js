@@ -3,7 +3,7 @@ const API = "https://btitquxwtprlpngzclnx.supabase.co/functions/v1/quiz-battle-a
 const KEY = "sb_publishable_xLCKTso6eMPaMRrHlnAoRQ_29t_3CyG";
 const $ = s => document.querySelector(s);
 const state = { session:null, snapshot:null, poll:null, clock:null, sound:true, audio:null, publicMode:false, publicCode:null, submitted:false };
-const colors = ["#ef4444","#2878e5","#16a36a","#9256d8","#f59e0b","#ec4899"];
+const colors = ["#ef4444","#2878e5","#16a36a","#9256d8","#f59e0b","#ec4899"];\nlet customQuestions=[];\ntry{customQuestions=JSON.parse(localStorage.getItem("tsnt-quiz-custom-questions")||"[]");if(!Array.isArray(customQuestions))customQuestions=[];}catch{customQuestions=[];}
 const typeLabels = {classic:"QUIZ CLASSIQUE",true_false:"VRAI OU FAUX",buzzer:"BUZZER",mystery:"QUESTION MYSTÈRE",final:"GRANDE FINALE"};
 function escapeHtml(v=""){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
@@ -18,8 +18,42 @@ async function api(action,body={},session=state.session){
  return data;
 }
 function showScreen(name){["home-screen","room-screen","public-screen"].forEach(id=>$("#"+id).classList.toggle("hidden",id!==name));}
-function categoryUI(){
- $("#category-list").innerHTML=CATEGORIES.map((c,i)=>'<label class="category-chip"><input type="checkbox" value="'+escapeHtml(c)+'" '+(i<8?'checked':'')+'><span>'+escapeHtml(c)+'</span></label>').join("");
+
+function renderCustomQuestions(){
+ $("#custom-count").textContent=customQuestions.length+" question"+(customQuestions.length>1?"s":"")+" personnelle"+(customQuestions.length>1?"s":"");
+ $("#custom-question-list").innerHTML=customQuestions.map((q,i)=>'<div class="custom-question-row"><span>'+escapeHtml(q.prompt)+'</span><button type="button" data-custom-remove="'+i+'" aria-label="Supprimer">×</button></div>').join("")||'<p class="form-note">Aucune question personnelle enregistrée.</p>';
+ $("#custom-question-list").querySelectorAll("[data-custom-remove]").forEach(btn=>btn.addEventListener("click",()=>{
+  customQuestions.splice(Number(btn.dataset.customRemove),1);saveCustomQuestions();
+ }));
+}
+function saveCustomQuestions(){
+ localStorage.setItem("tsnt-quiz-custom-questions",JSON.stringify(customQuestions));
+ categoryUI();renderCustomQuestions();
+}
+function addCustomQuestion(e){
+ e.preventDefault();
+ const options=["a","b","c","d"].map(k=>$("#custom-"+k).value.trim());
+ const correct=options[Number($("#custom-correct").value)];
+ const prompt=$("#custom-prompt").value.trim();
+ if(!prompt||options.some(x=>!x)||!correct){toast("Complète la question et ses quatre réponses.");return;}
+ customQuestions.push({category:$("#custom-category").value.trim()||"Personnalisé",difficulty:$("#custom-difficulty").value,prompt,options,correctAnswer:correct,explanation:$("#custom-explanation").value.trim()});
+ saveCustomQuestions();e.target.reset();$("#custom-category").value="Personnalisé";toast("Question ajoutée à ta banque personnelle !");
+}
+function exportCustomQuestions(){
+ const blob=new Blob([JSON.stringify(customQuestions,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="quiz-battle-questions-tsnt.json";a.click();URL.revokeObjectURL(url);
+}
+async function importCustomQuestions(file){
+ try{
+  const parsed=JSON.parse(await file.text());
+  if(!Array.isArray(parsed))throw new Error("Le fichier doit contenir une liste de questions.");
+  const valid=parsed.filter(q=>q&&typeof q.prompt==="string"&&typeof q.correctAnswer==="string"&&Array.isArray(q.options)&&q.options.length>=2);
+  if(!valid.length)throw new Error("Aucune question valide trouvée.");
+  customQuestions=[...customQuestions,...valid.slice(0,200)].slice(0,300);saveCustomQuestions();toast(valid.length+" question(s) importée(s).");
+ }catch(e){toast(e.message||"Fichier JSON invalide.");}
+}
+\nfunction categoryUI(){
+ $("#category-list").innerHTML=[...new Set([...CATEGORIES,...customQuestions.map(q=>q.category)])].sort((a,b)=>a.localeCompare(b,"fr")).map((c,i)=>'<label class="category-chip"><input type="checkbox" value="'+escapeHtml(c)+'" '+(i<8?'checked':'')+'><span>'+escapeHtml(c)+'</span></label>').join("");
 }
 function sessionSave(s){state.session=s;sessionStorage.setItem("tsnt-quiz-session",JSON.stringify(s));}
 function stopPolling(){if(state.poll)clearInterval(state.poll);if(state.clock)clearInterval(state.clock);state.poll=null;state.clock=null;}
@@ -140,7 +174,7 @@ async function createGame(e){
  e.preventDefault();
  const teamCount=Number($("#team-count").value),categories=[...$("#category-list").querySelectorAll("input:checked")].map(x=>x.value);
  if(!categories.length){toast("Choisis au moins un thème.");return;}
- const questions=buildQuestions(categories,Number($("#question-count").value));
+ const questions=buildQuestions(categories,Number($("#question-count").value),customQuestions);
  const teams=Array.from({length:teamCount},(_,i)=>({name:i===0?"Les Rouges":i===1?"Les Bleus":"Équipe "+(i+1),color:colors[i]}));
  const settings={secondsPerQuestion:Number($("#question-time").value),teamMode:$("#team-mode").value,maxPlayers:40};
  try{
@@ -163,7 +197,7 @@ function initPublic(code){
  const pollPublic=async()=>{try{const s=await api("public_snapshot",{code},null);state.snapshot=s;$("#public-scores").innerHTML=scoreBoard(s);const q=s.question;if(q){$("#public-question").innerHTML='<span>'+escapeHtml(typeLabels[q.type]||"MANCHE")+' · '+escapeHtml(q.category)+'</span><h1>'+escapeHtml(q.prompt)+'</h1>'+(s.room.revealed&&q.correctAnswer?'<p>Bonne réponse : <b>'+escapeHtml(q.correctAnswer)+'</b></p>':"")+(q.options?.length?'<div class="answer-options">'+q.options.map((o,i)=>'<div class="answer-btn"><span>'+String.fromCharCode(65+i)+'</span>'+escapeHtml(o)+'</div>').join("")+'</div>':"");}else $("#public-question").innerHTML='<span>EN ATTENTE DE LA PROCHAINE QUESTION</span><h1>Que la meilleure équipe gagne !</h1>';const left=s.room.questionDeadline?Math.max(0,Math.ceil((new Date(s.room.questionDeadline).getTime()-Date.now())/1000)):0;$("#public-timer").textContent=s.room.status==="paused"?"PAUSE":s.room.status==="finished"?"FIN DE PARTIE":left+" s";}catch(e){$("#public-question").textContent=e.message;}};
  pollPublic();state.poll=setInterval(pollPublic,2200);
 }
-$("#create-form").addEventListener("submit",createGame);
+$("#create-form").addEventListener("submit",createGame);\n$("#custom-question-form").addEventListener("submit",addCustomQuestion);\n$("#custom-export").addEventListener("click",exportCustomQuestions);\n$("#custom-import").addEventListener("change",e=>{if(e.target.files?.[0])importCustomQuestions(e.target.files[0]);e.target.value="";});
 $("#join-form").addEventListener("submit",joinGame);
 $("#sound-toggle").addEventListener("click",()=>{state.sound=!state.sound;$("#sound-toggle").textContent=state.sound?"🔊":"🔇";if(state.sound)playTone();});
 $("#copy-code").addEventListener("click",()=>navigator.clipboard?.writeText(state.session?.code||"").then(()=>toast("Code copié !")));
