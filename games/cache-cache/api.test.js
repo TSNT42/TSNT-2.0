@@ -59,8 +59,11 @@ test("salon distant : création, accès privé, rôles, GPS et joueur trouvé", 
 
   const hunterView = await call("poll", { roomId }, hunter);
   assert.equal(hunterView.response.status, 200);
-  assert.ok(hunterView.data.players.find(p => p.id === hiderA.playerId).location,
-    "Le chasseur doit recevoir les positions des joueurs cachés.");
+  assert.equal(hunterView.data.players.find(p => p.id === hiderA.playerId).location, undefined,
+    "Le chasseur ne doit pas recevoir de position avant le premier indice de trois minutes.");
+  const organizerView = await call("poll", { roomId }, host);
+  assert.ok(organizerView.data.players.find(p => p.id === hiderA.playerId).location,
+    "L'organisateur conserve la vue de supervision en direct.");
 
   const found = await call("found", { roomId, playerId:hiderA.playerId }, hunter);
   assert.equal(found.response.status, 200, JSON.stringify(found.data));
