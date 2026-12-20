@@ -2,7 +2,7 @@ import { ROLE_CATALOG } from "./roles.js";
 import { suggestComposition, createGame, startNight, currentNightAction, buildInteractionContext, applyRoleAction, resolveNight, advanceNight, addVote, undoVote, clearVotes, resolveVote, resolveTie, currentDeathReaction, resolveDeathReaction, resolveScapegoatChoice, resolveServanteChoice, castVote, electCaptain, resolveCaptainSuccession, requestJudgeSecondVote } from "./engine.js";
 import { mountRoleInteraction } from "./interaction-ui.js";
 import { loadSession, saveSession, clearSession } from "./session-store.js";
-// After role distribution, the narrator is the only person who operates the shared phone.
+// Players handle the phone only for their private role reveal; after that, only the narrator operates it.
 
 const root = document.querySelector("#werewolf-app");
 let game = null;
