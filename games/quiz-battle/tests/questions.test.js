@@ -19,6 +19,10 @@ test("la génération crée les cinq types de manches", () => {
   const questions = buildQuestions([], 30);
   const types = new Set(questions.map(q => q.type));
   for (const type of ["classic", "true_false", "buzzer", "mystery", "final"]) assert.ok(types.has(type));
+  for (const q of questions.filter(q => q.type === "true_false")) {
+    assert.deepEqual(q.options, ["Vrai", "Faux"]);
+    assert.ok(q.options.includes(q.correctAnswer));
+  }
 });
 
 test("les questions mystère ont trois indices progressifs", () => {
