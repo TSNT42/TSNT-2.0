@@ -9,7 +9,8 @@ Module indépendant du Loup-Garou.
 - `config.js` : URL Supabase et clé publique (aucun secret serveur).
 - `engine.js` : règles pures (équipes, rôles, indices, infection, géofence).
 - `engine.test.js` : tests unitaires.
-- `api.test.js` : tests d'intégration contre le backend de test/projet.
+- `api.test.js` : tests d’intégration contre le backend de test/projet.
+- `tests-browser/cache-cache.spec.js` : tests Playwright mobile et multi-téléphones.
 - `supabase/functions/cache-game-api/index.ts` : API serveur avec jetons de salon/joueur.
 
 ## Carte et terrain
@@ -38,7 +39,8 @@ Les navigateurs mobiles peuvent suspendre le GPS, les minuteries et l'audio lors
 - [x] Compte à rebours synchronisé et signal sonore au changement d'indice (application active).
 - [x] Tolérance de sortie de zone côté serveur et contamination.
 - [x] Historique de trouvé/contaminé et suppression des positions à la fin.
-- [x] Tests unitaires et tests d'intégration automatisés.
+- [x] Tests unitaires et tests d’intégration automatisés.
+- [ ] Tests navigateur multi-appareils à valider dans la CI.
 - [ ] Recette terrain multi-téléphones sur iOS et Android.
 - [ ] Validation des comportements GPS/audio en arrière-plan.
 - [ ] QR code d'invitation et limitation anti-abus avancée des tentatives de code.
