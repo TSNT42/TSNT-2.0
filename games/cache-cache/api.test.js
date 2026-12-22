@@ -221,3 +221,39 @@ test("pause et reprise : le serveur conserve le temps écoulé", async () => {
   assert.ok(Number(resumed.data.room.pausedTotalMs) >= 1000);
   await call("finish", { roomId }, host);
 });
+
+
+test("l'organisateur joue aussi et une partie à deux peut démarrer", async () => {
+  const polygon = [[4,46],[4.1,46],[4.1,46.1],[4,46.1]];
+  const created = await call("create", {
+    name:"Test organisateur joueur",
+    organizerName:"Organisateur test",
+    mode:"classic", playStyle:"individual", polygon,
+    settings:{ expectedPlayers:2, hunterCount:1, durationMinutes:15, preparationSeconds:0, graceSeconds:30 }
+  });
+  assert.equal(created.response.status, 200, JSON.stringify(created.data));
+  assert.ok(created.data.playerToken);
+  assert.equal(created.data.player.name, "Organisateur test");
+  const roomId = created.data.room.id;
+  const host = { organizerToken:created.data.organizerToken, playerToken:created.data.playerToken };
+  const joined = await call("join", { code:created.data.room.code, name:"Deuxième joueur" });
+  assert.equal(joined.response.status, 200, JSON.stringify(joined.data));
+  const guest = { playerToken:joined.data.playerToken };
+  const roster = await call("poll", { roomId }, host);
+  assert.equal(roster.data.players.length, 2);
+  assert.equal(roster.data.me.id, created.data.player.id);
+  const assigned = await call("assign", { roomId, assignments:[
+    { id:created.data.player.id, role:"hunter", team:null },
+    { id:joined.data.player.id, role:"hider", team:null },
+  ] }, host);
+  assert.equal(assigned.response.status, 200, JSON.stringify(assigned.data));
+  for (const token of [host, guest]) {
+    const location = await call("location", { roomId, latitude:46.05, longitude:4.05, accuracy:6 }, token);
+    assert.equal(location.response.status, 200, JSON.stringify(location.data));
+    const ready = await call("ready", { roomId, ready:true }, token);
+    assert.equal(ready.response.status, 200, JSON.stringify(ready.data));
+  }
+  const started = await call("start", { roomId }, host);
+  assert.equal(started.response.status, 200, JSON.stringify(started.data));
+  await call("finish", { roomId }, host);
+});
