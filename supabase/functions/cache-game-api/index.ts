@@ -81,12 +81,13 @@ async function authorize(req: Request, roomId: string) {
   const room = await roomById(roomId);
   if (!room) return { error: "Partie introuvable ou expirée." };
   const hostToken = req.headers.get("x-organizer-token") || "";
-  if (hostToken && await hash(hostToken) === room.organizer_token_hash) return { room, actor: "organizer", player: null };
+  const isOrganizer = Boolean(hostToken && await hash(hostToken) === room.organizer_token_hash);
   const playerToken = req.headers.get("x-player-token") || "";
   if (playerToken) {
     const { data: player } = await db.from("cache_players").select("*").eq("room_id", roomId).eq("token_hash", await hash(playerToken)).maybeSingle();
-    if (player && player.status !== "left") return { room, actor: "player", player };
+    if (player && player.status !== "left") return { room, actor: isOrganizer ? "organizer" : "player", player };
   }
+  if (isOrganizer) return { room, actor: "organizer", player: null };
   return { error: "Accès refusé. Rejoignez à nouveau la partie." };
 }
 function publicPlayer(p: any, revealLocation = false) {
@@ -113,12 +114,13 @@ Deno.serve(async req => {
       await db.from("cache_rooms").delete().lt("expires_at", nowIso());
       await db.from("cache_api_attempts").delete().lt("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
       const name = String(body.name || "Cache-cache TSNT").trim().slice(0, 50);
+      const organizerName = String(body.organizerName || "Organisateur").trim().slice(0, 30) || "Organisateur";
       const mode = body.mode === "infected" ? "infected" : "classic";
       const playStyle = body.playStyle === "teams" ? "teams" : "individual";
       if (!validPolygon(body.polygon)) return fail("Le périmètre doit contenir au moins trois points GPS valides.");
       const settings = body.settings && typeof body.settings === "object" ? body.settings : {};
       const expectedPlayers = Number(settings.expectedPlayers || 0);
-      if (expectedPlayers && (expectedPlayers < 3 || expectedPlayers > 40 || !Number.isInteger(expectedPlayers))) return fail("Le nombre de joueurs doit être compris entre 3 et 40.");
+      if (expectedPlayers && (expectedPlayers < 2 || expectedPlayers > 40 || !Number.isInteger(expectedPlayers))) return fail("Le nombre total de joueurs, organisateur compris, doit être compris entre 2 et 40.");
       const organizerToken = randomToken();
       let created: any = null;
       for (let attempt = 0; attempt < 5 && !created; attempt++) {
@@ -131,8 +133,14 @@ Deno.serve(async req => {
         else if (error.code !== "23505") throw error;
       }
       if (!created) throw new Error("Impossible de générer un code de partie.");
+      const playerToken = randomToken();
+      const { data: organizerPlayer, error: playerError } = await db.from("cache_players").insert({
+        room_id: created.id, name: organizerName, token_hash: await hash(playerToken),
+      }).select("id,name,role,status,ready").single();
+      if (playerError) throw playerError;
       await event(created.id, "room_created");
-      return json({ room: created, organizerToken });
+      await event(created.id, "player_joined", organizerPlayer.id, { name: organizerName, organizer: true });
+      return json({ room: created, organizerToken, playerToken, player: organizerPlayer });
     }
 
     if (action === "join") {
@@ -248,13 +256,13 @@ Deno.serve(async req => {
           hintNumber: currentRoom.hint_number, expiresAt: currentRoom.expires_at, finishedReason: currentRoom.finished_reason,
           pausedAt: currentRoom.paused_at, pausedTotalMs: currentRoom.paused_total_ms,
         },
-        me: actor === "player" ? publicPlayer(player) : null,
+        me: player ? publicPlayer(player) : null,
         players: visible, events,
       });
     }
 
     if (action === "location") {
-      if (actor !== "player") return fail("Action réservée aux joueurs.", 403);
+      if (actor !== "player" && !(actor === "organizer" && player)) return fail("Action réservée aux joueurs.", 403);
       if (room.status === "finished") return fail("La partie est terminée : le GPS est arrêté.", 409);
       const lat = Number(body.latitude), lng = Number(body.longitude), accuracy = Number(body.accuracy);
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(accuracy) ||
@@ -322,7 +330,7 @@ Deno.serve(async req => {
       if (actor !== "organizer" || room.status !== "lobby") return fail("Seul l'organisateur peut lancer la partie.", 403);
       const { data: players = [] } = await db.from("cache_players").select("id,role,ready,location_allowed,location_updated_at,last_seen_at,accuracy_m").eq("room_id", roomId).eq("status", "connected");
       const expectedPlayers = Number(room.settings?.expectedPlayers || 0);
-      if (players.length < 3 || (expectedPlayers > 0 && players.length !== expectedPlayers) || players.some((p: any) => !p.ready || !p.location_allowed ||
+      if (players.length < 2 || (expectedPlayers > 0 && players.length !== expectedPlayers) || players.some((p: any) => !p.ready || !p.location_allowed ||
         !p.location_updated_at || Date.now() - new Date(p.location_updated_at).getTime() > 120000 || !p.last_seen_at || Date.now() - new Date(p.last_seen_at).getTime() > 30000 || Number(p.accuracy_m) > 35 ||
         !["hunter", "hider", "infected", "survivor"].includes(p.role))) {
         return fail(expectedPlayers > 0 && players.length !== expectedPlayers ? "Tous les joueurs prévus doivent avoir rejoint la partie." : "Tous les joueurs doivent avoir un rôle, autoriser le GPS et être prêts.");
