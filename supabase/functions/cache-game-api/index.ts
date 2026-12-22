@@ -114,7 +114,7 @@ Deno.serve(async req => {
       await db.from("cache_rooms").delete().lt("expires_at", nowIso());
       await db.from("cache_api_attempts").delete().lt("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
       const name = String(body.name || "Cache-cache TSNT").trim().slice(0, 50);
-      const organizerName = String(body.organizerName || "Organisateur").trim().slice(0, 30) || "Organisateur";
+      const organizerName = String(body.organizerName || "").trim().slice(0, 30);
       const mode = body.mode === "infected" ? "infected" : "classic";
       const playStyle = body.playStyle === "teams" ? "teams" : "individual";
       if (!validPolygon(body.polygon)) return fail("Le périmètre doit contenir au moins trois points GPS valides.");
@@ -133,13 +133,18 @@ Deno.serve(async req => {
         else if (error.code !== "23505") throw error;
       }
       if (!created) throw new Error("Impossible de générer un code de partie.");
-      const playerToken = randomToken();
-      const { data: organizerPlayer, error: playerError } = await db.from("cache_players").insert({
-        room_id: created.id, name: organizerName, token_hash: await hash(playerToken),
-      }).select("id,name,role,status,ready").single();
-      if (playerError) throw playerError;
+      let playerToken: string | null = null;
+      let organizerPlayer: any = null;
+      if (organizerName) {
+        playerToken = randomToken();
+        const { data, error: playerError } = await db.from("cache_players").insert({
+          room_id: created.id, name: organizerName, token_hash: await hash(playerToken),
+        }).select("id,name,role,status,ready").single();
+        if (playerError) throw playerError;
+        organizerPlayer = data;
+      }
       await event(created.id, "room_created");
-      await event(created.id, "player_joined", organizerPlayer.id, { name: organizerName, organizer: true });
+      if (organizerPlayer) await event(created.id, "player_joined", organizerPlayer.id, { name: organizerName, organizer: true });
       return json({ room: created, organizerToken, playerToken, player: organizerPlayer });
     }
 
