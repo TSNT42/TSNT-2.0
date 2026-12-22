@@ -323,7 +323,7 @@ async function pollRoom() {
   try {
     const snapshot = await api("poll", { roomId: state.session.roomId });
     const hint = Number(snapshot.room.hintNumber || 0);
-    if (state.lastHintNumber !== null && hint > state.lastHintNumber && state.session.role === "player" &&
+    if (state.lastHintNumber !== null && hint > state.lastHintNumber && state.session.playerToken &&
       ["hunter","infected"].includes(snapshot.me?.role)) {
       beep();
       message("#gps-warning", "🔔 Nouvel indice GPS disponible sur la carte !");
@@ -502,7 +502,7 @@ $("#finish-game").addEventListener("click", async () => {
 $("#refresh-room").addEventListener("click", pollRoom);
 $("#leave-room").addEventListener("click", async () => {
   if (!confirm("Quitter ce salon sur cet appareil ?")) return;
-  try { if (state.session.role === "player") await api("leave", { roomId: state.session.roomId }); }
+  try { if (state.session.playerToken) await api("leave", { roomId: state.session.roomId }); }
   catch { /* Le salon peut déjà être fermé. */ }
   clearSession();
 });
