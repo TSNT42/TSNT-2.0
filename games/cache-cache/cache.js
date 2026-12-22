@@ -241,7 +241,7 @@ function renderRoom(snapshot) {
     state.lastEventId = Math.max(state.lastEventId, maxEventId);
   }
   $("#assign-online").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 2);
-  $("#edit-assignments").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3);
+  $("#edit-assignments").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 2);
   const canEdit = isHost && state.manualAssignmentOpen && snapshot.room.status === "lobby" && players.length >= 2;
   $("#manual-assignment").classList.toggle("hidden", !canEdit);
   $("#save-manual-assignment").classList.toggle("hidden", !canEdit);
@@ -452,7 +452,7 @@ $("#edit-assignments").addEventListener("click", () => {
 $("#save-manual-assignment").addEventListener("click", async () => {
   const players = state.snapshot?.players?.filter(p => p.status === "connected") || [];
   const room = state.snapshot?.room;
-  if (!room || players.length < 3) return;
+  if (!room || players.length < 2) return;
   const teamNames = Array.from($("#manual-assignment").querySelectorAll("[data-manual-team-name]")).map(input => input.value.trim().slice(0,30));
   const assignments = players.map(player => {
     const teamChoice = $("#manual-assignment").querySelector('[data-manual-team="' + player.id + '"]')?.value || "";
