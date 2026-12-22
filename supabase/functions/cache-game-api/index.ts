@@ -299,7 +299,7 @@ Deno.serve(async req => {
     }
 
     if (action === "ready") {
-      if (actor !== "player") return fail("Action réservée aux joueurs.", 403);
+      if (actor !== "player" && !(actor === "organizer" && player)) return fail("Action réservée aux joueurs.", 403);
       const { data: fresh } = await db.from("cache_players").select("location_updated_at,location_allowed").eq("id", player.id).single();
       if (!fresh?.location_allowed || !fresh.location_updated_at || Date.now() - new Date(fresh.location_updated_at).getTime() > 120000) {
         return fail("Activez la localisation et attendez une position GPS récente avant de vous déclarer prêt.");
