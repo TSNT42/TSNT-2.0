@@ -25,7 +25,7 @@ function settings() {
     hunterCount: $("#play-style").value === "teams" ? Math.max(1, Number($("#hunter-team-count").value) || 1) : Math.max(1, Number($("#hunter-count").value) || 1),
     teamCount: Math.max(2, Number($("#team-count").value) || 2),
     initialInfected: Math.max(1, Number($("#infected-count").value) || 1),
-    expectedPlayers: Math.max(3, Math.min(40, Number($("#expected-players").value) || 6)),
+    expectedPlayers: Math.max(2, Math.min(40, (Number($("#expected-players").value) || 5) + 1)),
     durationMinutes: Number($("#duration").value),
     preparationSeconds: Number($("#prep-time").value),
     graceSeconds: Number($("#grace-time").value),
@@ -69,6 +69,11 @@ function saveSession(session) {
     $("#start-game").classList.remove("hidden");
     $("#finish-game").classList.remove("hidden");
     $("#pause-game").classList.remove("hidden");
+    if (session.playerToken) {
+      $("#enable-gps").classList.remove("hidden");
+      $("#enable-sound").classList.remove("hidden");
+      $("#ready-toggle").classList.remove("hidden");
+    }
   } else {
     $("#enable-gps").classList.remove("hidden");
     $("#enable-sound").classList.remove("hidden");
@@ -79,7 +84,7 @@ function saveSession(session) {
   pollRoom();
   // Après un rechargement, reprendre le suivi uniquement si le navigateur
   // a déjà accordé la permission ; sinon le joueur utilise le bouton GPS.
-  if (session.role === "player" && navigator.permissions?.query) {
+  if (session.playerToken && navigator.permissions?.query) {
     navigator.permissions.query({ name: "geolocation" }).then(permission => {
       if (permission.state === "granted" && state.session === session && state.locationWatch === null) requestLocation();
     }).catch(() => {});
@@ -235,16 +240,16 @@ function renderRoom(snapshot) {
     }
     state.lastEventId = Math.max(state.lastEventId, maxEventId);
   }
-  $("#assign-online").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3);
+  $("#assign-online").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 2);
   $("#edit-assignments").classList.toggle("hidden", !isHost || snapshot.room.status !== "lobby" || players.length < 3);
-  const canEdit = isHost && state.manualAssignmentOpen && snapshot.room.status === "lobby" && players.length >= 3;
+  const canEdit = isHost && state.manualAssignmentOpen && snapshot.room.status === "lobby" && players.length >= 2;
   $("#manual-assignment").classList.toggle("hidden", !canEdit);
   $("#save-manual-assignment").classList.toggle("hidden", !canEdit);
   if (canEdit) renderManualAssignment(players, snapshot.room);
   const startButton = $("#start-game");
   const connected = players.filter(p => p.status === "connected");
   const blockers = [];
-  if (connected.length < 3) blockers.push("au moins 3 joueurs");
+  if (connected.length < 2) blockers.push("au moins 2 joueurs (toi compris)");
   if (expectedCount && connected.length !== expectedCount) blockers.push("joueurs " + connected.length + "/" + expectedCount);
   if (connected.some(p => p.role === "unassigned")) blockers.push("distribuer les rôles");
   if (connected.some(p => !p.locationAllowed || p.online === false || Number(p.accuracyM) > 35 || !p.ready)) blockers.push("GPS et joueurs prêts");
@@ -256,12 +261,12 @@ function renderRoom(snapshot) {
   $("#pause-game").textContent = snapshot.room.status === "paused" ? "Reprendre la partie" : "Mettre en pause";
   $("#pause-game").classList.toggle("hidden", !isHost || !["running","paused"].includes(snapshot.room.status));
   $("#finish-game").classList.toggle("hidden", !isHost || snapshot.room.status === "finished");
-  $("#enable-gps").classList.toggle("hidden", isHost || snapshot.room.status === "finished");
-  $("#ready-toggle").classList.toggle("hidden", isHost || snapshot.room.status !== "lobby" || !me?.locationAllowed || me?.role === "unassigned");
-  $("#enable-sound").classList.toggle("hidden", isHost || !["hunter","infected","hider","survivor"].includes(me?.role));
+  $("#enable-gps").classList.toggle("hidden", !me || snapshot.room.status === "finished");
+  $("#ready-toggle").classList.toggle("hidden", !me || snapshot.room.status !== "lobby" || !me?.locationAllowed || me?.role === "unassigned");
+  $("#enable-sound").classList.toggle("hidden", !me || !["hunter","infected","hider","survivor"].includes(me?.role));
   $("#enable-sound").textContent = state.soundEnabled ? "🔔 Son activé" : "🔔 Activer le son";
   $("#sound-volume").value = String(Math.round(state.soundVolume * 100));
-  $("#sound-volume-wrap").classList.toggle("hidden", isHost || !["hunter","infected","hider","survivor"].includes(me?.role));
+  $("#sound-volume-wrap").classList.toggle("hidden", !me || !["hunter","infected","hider","survivor"].includes(me?.role));
   if (snapshot.room.status === "running") {
     const hunter = isHost || ["hunter","infected"].includes(me?.role);
     $("#live-map-wrap").classList.toggle("hidden", !hunter);
@@ -396,9 +401,10 @@ $("#create-room").addEventListener("click", async () => {
   try {
     const result = await api("create", {
       name: $("#game-name").value.trim() || "Cache-cache TSNT",
+      organizerName: $("#organizer-name").value.trim() || "Organisateur",
       mode: config.mode, playStyle: config.playStyle, polygon: state.polygon, settings: config,
     }, null);
-    saveSession({ role: "organizer", roomId: result.room.id, code: result.room.code, roomName: result.room.name, organizerToken: result.organizerToken });
+    saveSession({ role: "organizer", roomId: result.room.id, code: result.room.code, roomName: result.room.name, organizerToken: result.organizerToken, playerToken: result.playerToken, playerId: result.player.id, playerName: result.player.name });
   } catch (error) { message("#setup-message", error.message); }
   finally { setCreateBusy(false); }
 });
@@ -466,7 +472,7 @@ $("#save-manual-assignment").addEventListener("click", async () => {
 });
 $("#assign-online").addEventListener("click", async () => {
   const players = state.snapshot?.players?.filter(p => p.status === "connected") || [];
-  if (players.length < 3) return message("#gps-warning", "Il faut au moins trois joueurs connectés.");
+  if (players.length < 2) return message("#gps-warning", "Il faut au moins deux joueurs connectés, organisateur compris.");
   try {
     const room = state.snapshot.room, config = room.settings || {};
     const assigned = assignPlayers(players, {
