@@ -390,7 +390,7 @@ Deno.serve(async req => {
     }
 
     if (action === "leave") {
-      if (actor !== "player") return fail("Action réservée aux joueurs.", 403);
+      if (actor !== "player" && !(actor === "organizer" && player)) return fail("Action réservée aux joueurs.", 403);
       await db.from("cache_players").update({ status: "left", token_hash: randomToken(), location: null, hint_location: null, hint_accuracy_m: null, hint_location_updated_at: null, hint_number: 0 }).eq("id", player.id);
       await event(roomId, "player_left", player.id);
       return json({ ok: true });
